@@ -100,8 +100,8 @@ namespace Microsoft.Data.OData
             ODataFormat format;
 
             // get the supported and default media types for the specified payload kind
-            MediaTypeWithFormat[] supportedMediaTypes = mediaTypeResolver.GetMediaTypesForPayloadKind(payloadKind);
-            if (supportedMediaTypes == null || supportedMediaTypes.Length == 0)
+            IList<MediaTypeWithFormat> supportedMediaTypes = mediaTypeResolver.GetMediaTypesForPayloadKind(payloadKind);
+            if (supportedMediaTypes == null || supportedMediaTypes.Count == 0)
             {
                 throw new ODataContentTypeException(Strings.MediaTypeUtils_DidNotFindMatchingMediaType(null, settings.AcceptableMediaTypes));
             }
@@ -121,9 +121,13 @@ namespace Microsoft.Data.OData
                 // parse the accept header into its parts
                 IList<KeyValuePair<MediaType, string>> specifiedTypes = HttpUtils.MediaTypesFromString(settings.AcceptableMediaTypes);
 
-                if (settings.Version == ODataVersion.V3)
+                // Starting in V3 we replace all occurrences of application/json with application/json;odata=minimalmetadata
+                // before handing the acceptable media types to the conneg code. This is necessary because for an accept
+                // header 'application/json, application/json;odata=verbose' we want to the result to be 'application/json;odata=minimalmetadata'
+                // although this is not compliant with the default conneg rules (where application/json;odata=verbose would win).
+                if (settings.Version >= ODataVersion.V3)
                 {
-                    specifiedTypes = RemoveApplicationJsonFromAcceptableMediaTypes(specifiedTypes, supportedMediaTypes, settings.AcceptableMediaTypes);
+                    ConvertApplicationJsonInAcceptableMediaTypes(specifiedTypes);
                 }
 
                 MediaTypeWithFormat selectedMediaTypeWithFormat;
@@ -139,7 +143,7 @@ namespace Microsoft.Data.OData
                     if (matchInfo == null)
                     {
                         // We're calling the ToArray here since not all platforms support the string.Join which takes IEnumerable.
-                        string supportedTypesAsString = string.Join(", ", supportedMediaTypes.Select(mt => mt.MediaType.ToText()).ToArray());
+                        string supportedTypesAsString = String.Join(", ", supportedMediaTypes.Select(mt => mt.MediaType.ToText()).ToArray());
                         throw new ODataContentTypeException(Strings.MediaTypeUtils_DidNotFindMatchingMediaType(supportedTypesAsString, settings.AcceptableMediaTypes));
                     }
 
@@ -240,7 +244,7 @@ namespace Microsoft.Data.OData
         internal static IList<ODataPayloadKindDetectionResult> GetPayloadKindsForContentType(string contentTypeHeader, MediaTypeResolver mediaTypeResolver, out MediaType contentType, out Encoding encoding)
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(!string.IsNullOrEmpty(contentTypeHeader), "Content-Type header must not be null or empty.");
+            Debug.Assert(!String.IsNullOrEmpty(contentTypeHeader), "Content-Type header must not be null or empty.");
 
             string charset;
             encoding = null;
@@ -249,7 +253,7 @@ namespace Microsoft.Data.OData
 
             List<ODataPayloadKindDetectionResult> payloadKinds = new List<ODataPayloadKindDetectionResult>();
 
-            MediaTypeWithFormat[] mediaTypesForKind = null;
+            IList<MediaTypeWithFormat> mediaTypesForKind = null;
             for (int i = 0; i < allSupportedPayloadKinds.Length; ++i)
             {
                 // get the supported and default media types for the current payload kind
@@ -266,7 +270,7 @@ namespace Microsoft.Data.OData
                 }
             }
 
-            if (!string.IsNullOrEmpty(charset))
+            if (!String.IsNullOrEmpty(charset))
             {
                 encoding = HttpUtils.GetEncodingFromCharsetName(charset);
             }
@@ -305,6 +309,43 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Checks whether the specified media type has a parameter with the expected value.
+        /// </summary>
+        /// <param name="mediaType">The media type to check the parameters for.</param>
+        /// <param name="parameterName">The name of the expected parameter.</param>
+        /// <param name="parameterValue">The value of the expected parameter.</param>
+        /// <returns>true if the <paramref name="mediaType"/> has a parameter called <paramref name="parameterName"/> 
+        /// with value <paramref name="parameterValue"/>; otherwise false.</returns>
+        internal static bool MediaTypeHasParameterWithValue(this MediaType mediaType, string parameterName, string parameterValue)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(mediaType != null, "mediaType != null");
+            Debug.Assert(parameterName != null, "parameterName != null");
+
+            if (mediaType.Parameters == null)
+            {
+                return false;
+            }
+
+            return mediaType.Parameters.Any(p =>
+                HttpUtils.CompareMediaTypeParameterNames(p.Key, parameterName) &&
+                String.Compare(p.Value, parameterValue, StringComparison.OrdinalIgnoreCase) == 0);
+        }
+
+        /// <summary>
+        /// Determines whether the media type has a 'streaming' parameter with the value 'true'.
+        /// </summary>
+        /// <param name="mediaType">The media type to check.</param>
+        /// <returns>
+        ///   <c>true</c> if  the media type has a 'streaming' parameter with the value 'true'; otherwise, <c>false</c>.
+        /// </returns>
+        internal static bool HasStreamingSetToTrue(this MediaType mediaType)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return mediaType.MediaTypeHasParameterWithValue(MimeConstants.MimeStreamingParameterName, MimeConstants.MimeStreamingParameterValueTrue);
+        }
+
+        /// <summary>
         /// Checks for wildcard characters in the <see cref="MediaType"/>.
         /// </summary>
         /// <param name="mediaType">The <see cref="MediaType"/> to check.</param>
@@ -316,8 +357,29 @@ namespace Microsoft.Data.OData
             if (HttpUtils.CompareMediaTypeNames(MimeConstants.MimeStar, mediaType.TypeName) ||
                 HttpUtils.CompareMediaTypeNames(MimeConstants.MimeStar, mediaType.SubTypeName))
             {
-                throw new ODataException(Strings.ODataMessageReader_WildcardInContentType(mediaType.FullTypeName));
+                throw new ODataContentTypeException(Strings.ODataMessageReader_WildcardInContentType(mediaType.FullTypeName));
             }
+        }
+
+        /// <summary>
+        /// JSONP - instead of writing 'application/json', we write 'text/javascript'. In all other ways we pretend it is JSON
+        /// </summary>
+        /// <param name="contentType">Original content-type value string.</param>
+        /// <returns>New content-type value string.</returns>
+        internal static string AlterContentTypeForJsonPadding(string contentType)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            if (contentType.StartsWith(MimeConstants.MimeApplicationJson, StringComparison.OrdinalIgnoreCase))
+            {
+                return contentType.Remove(0, MimeConstants.MimeApplicationJson.Length).Insert(0, MimeConstants.TextJavaScript);
+            }
+
+            if (contentType.StartsWith(MimeConstants.MimeTextPlain, StringComparison.OrdinalIgnoreCase))
+            {
+                return contentType.Remove(0, MimeConstants.MimeTextPlain.Length).Insert(0, MimeConstants.TextJavaScript);
+            }
+
+            throw new ODataException(Strings.ODataMessageWriter_JsonPaddingOnInvalidContentType(contentType));
         }
 
         /// <summary>
@@ -348,33 +410,33 @@ namespace Microsoft.Data.OData
             mediaType = ParseContentType(contentTypeName, out charset);
 
             // Special code to handle unsupported media types that cannot be caught by conneg
-            // since they are sub-types of valid media types (i.e., application/json;odata=light would
-            // match application/json).
-            // NOTE: once we start supporting Json Light we have to make this check version-aware.
-            FailOnUnsupportedMediaTypes(mediaType, contentTypeName, supportedPayloadKinds, mediaTypeResolver);
-
-            MediaTypeWithFormat[] supportedMediaTypes = null;
-            for (int i = 0; i < supportedPayloadKinds.Length; ++i)
+            // since they are sub-types of valid media types (i.e., application/json;odata=minimalmetadata would
+            // match application/json but application/json;odata=minimalmetadata is not supported in V1 and V2
+            // while application/json has to be in the media type table).
+            if (!mediaTypeResolver.IsIllegalMediaType(mediaType))
             {
-                // get the supported and default media types for the current payload kind
-                ODataPayloadKind supportedPayloadKind = supportedPayloadKinds[i];
-                supportedMediaTypes = mediaTypeResolver.GetMediaTypesForPayloadKind(supportedPayloadKind);
-
-                // match the specified media types against the supported/default ones
-                // and get the format
-                MediaTypeMatchInfo matchInfo = MatchMediaTypes(supportedMediaTypes.Select(smt => smt.MediaType), new MediaType[] { mediaType });
-                if (matchInfo != null)
+                IList<MediaTypeWithFormat> supportedMediaTypes = null;
+                for (int i = 0; i < supportedPayloadKinds.Length; ++i)
                 {
-                    Debug.Assert(matchInfo.TargetTypeIndex == 0, "Invalid target type index detected.");
-                    selectedPayloadKind = supportedPayloadKind;
-                    encoding = GetEncoding(charset, selectedPayloadKind, mediaType, /*useDefaultEncoding*/ false);
-                    return supportedMediaTypes[matchInfo.SourceTypeIndex].Format;
+                    // get the supported and default media types for the current payload kind
+                    ODataPayloadKind supportedPayloadKind = supportedPayloadKinds[i];
+                    supportedMediaTypes = mediaTypeResolver.GetMediaTypesForPayloadKind(supportedPayloadKind);
+
+                    // match the specified media types against the supported/default ones
+                    // and get the format
+                    MediaTypeMatchInfo matchInfo = MatchMediaTypes(supportedMediaTypes.Select(smt => smt.MediaType), new MediaType[] { mediaType });
+                    if (matchInfo != null)
+                    {
+                        Debug.Assert(matchInfo.TargetTypeIndex == 0, "Invalid target type index detected.");
+                        selectedPayloadKind = supportedPayloadKind;
+                        encoding = GetEncoding(charset, selectedPayloadKind, mediaType, /*useDefaultEncoding*/ false);
+                        return supportedMediaTypes[matchInfo.SourceTypeIndex].Format;
+                    }
                 }
             }
 
             // We're calling the ToArray here since not all platforms support the string.Join which takes IEnumerable.
-            Debug.Assert(supportedMediaTypes != null, "supportedMediaTypes != null");
-            string supportedTypesAsString = string.Join(", ", supportedPayloadKinds.SelectMany(pk => mediaTypeResolver.GetMediaTypesForPayloadKind(pk).Select(mt => mt.MediaType.ToText())).ToArray());
+            string supportedTypesAsString = String.Join(", ", supportedPayloadKinds.SelectMany(pk => mediaTypeResolver.GetMediaTypesForPayloadKind(pk).Select(mt => mt.MediaType.ToText())).ToArray());
             throw new ODataContentTypeException(Strings.MediaTypeUtils_CannotDetermineFormatFromContentType(supportedTypesAsString, contentTypeName));
         }
 
@@ -386,13 +448,13 @@ namespace Microsoft.Data.OData
         /// <returns>The <see cref="MediaType"/> of the parsed <paramref name="contentTypeHeader"/>.</returns>
         private static MediaType ParseContentType(string contentTypeHeader, out string charset)
         {
-            Debug.Assert(!string.IsNullOrEmpty(contentTypeHeader), "!string.IsNullOrEmpty(contentTypeHeader)");
+            Debug.Assert(!String.IsNullOrEmpty(contentTypeHeader), "!string.IsNullOrEmpty(contentTypeHeader)");
 
             // parse the content type header into its parts, make sure we only allow one content type to be specified.
             IList<KeyValuePair<MediaType, string>> specifiedTypes = HttpUtils.MediaTypesFromString(contentTypeHeader);
             if (specifiedTypes.Count != 1)
             {
-                throw new ODataException(Strings.MediaTypeUtils_NoOrMoreThanOneContentTypeSpecified(contentTypeHeader));
+                throw new ODataContentTypeException(Strings.MediaTypeUtils_NoOrMoreThanOneContentTypeSpecified(contentTypeHeader));
             }
 
             MediaType contentType = specifiedTypes[0].Key;
@@ -402,46 +464,21 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Fails early on unsupported content types that cannot be caught by content negotiation/resolution.
-        /// </summary>
-        /// <param name="contentType">The parsed media type from the <paramref name="contentTypeName"/>.</param>
-        /// <param name="contentTypeName">The name of the content type to be checked (for error reporting only).</param>
-        /// <param name="supportedPayloadKinds">All possible kinds of payload that can be read with this content type (for error reporting only).</param>
-        /// <param name="mediaTypeResolver">The media type resolver to use when interpreting the content type (for error reporting only).</param>
-        private static void FailOnUnsupportedMediaTypes(MediaType contentType, string contentTypeName, ODataPayloadKind[] supportedPayloadKinds, MediaTypeResolver mediaTypeResolver)
-        {
-            // We currently fail for application/json;odata=light for all version.
-            // Once we support Json Light, we will only fail for V1 and V2 where Json Light continues to not be supported.
-            // NOTE: once we support custom formats and custom content negotiation, we will have to move this logic into
-            //       the format itself (i.e., also register Json Light for V1 and V2 but make it fail).
-            if (HttpUtils.CompareMediaTypeNames(contentType.SubTypeName, MimeConstants.MimeJsonSubType) &&
-                HttpUtils.CompareMediaTypeNames(contentType.TypeName, MimeConstants.MimeApplicationType) &&
-                contentType.Parameters != null &&
-                contentType.Parameters.Where(p =>
-                    HttpUtils.CompareMediaTypeParameterNames(p.Key, MimeConstants.MimeODataParameterName) &&
-                    string.Compare(MimeConstants.MimeODataParameterValueLight, p.Value, StringComparison.OrdinalIgnoreCase) == 0).Any())
-            {
-                string supportedTypesAsString = string.Join(", ", supportedPayloadKinds.SelectMany(pk => mediaTypeResolver.GetMediaTypesForPayloadKind(pk).Select(mt => mt.MediaType.ToText())).ToArray());
-                throw new ODataContentTypeException(Strings.MediaTypeUtils_CannotDetermineFormatFromContentType(supportedTypesAsString, contentTypeName));
-            }
-        }
-
-        /// <summary>
         /// Gets the default media type for a given payload kind in a given format.
         /// </summary>
-        /// <param name="supportedMediaTypes">An array of supported media types and formats.</param>
+        /// <param name="supportedMediaTypes">A list of supported media types and formats.</param>
         /// <param name="specifiedFormat">The user-specified format in which to write the payload (can be null).</param>
         /// <param name="actualFormat">The default format for the specified payload kind</param>
         /// <returns>The default media type for the given payload kind and format.</returns>
         private static MediaType GetDefaultMediaType(
-            MediaTypeWithFormat[] supportedMediaTypes,
+            IList<MediaTypeWithFormat> supportedMediaTypes,
             ODataFormat specifiedFormat, 
             out ODataFormat actualFormat)
         {
-            for (int i = 0; i < supportedMediaTypes.Length; ++i)
+            for (int i = 0; i < supportedMediaTypes.Count; ++i)
             {
                 // NOTE: the supportedMediaTypes are sorted (desc) by format and media type; so the 
-                //       default format and media type is the first entry in the array
+                //       default format and media type is the first entry in the list
                 MediaTypeWithFormat supportedMediaType = supportedMediaTypes[i];
                 if (specifiedFormat == null || supportedMediaType.Format == specifiedFormat)
                 {
@@ -535,59 +572,42 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Removes the application/json media type from the set of specified types since it is not supported in V3 initially
-        /// and must not be matched to application/json;odata=verbose.
-        /// If no other media types are left, the method will throw.
+        /// Converts all occurrences of the 'application/json' media type to 'application/json;odata=minimalmetadata'.
+        /// This is necessary because for an accept header 'application/json, application/json;odata=verbose' 
+        /// we want the result to be 'application/json;odata=minimalmetadata' although this is not compliant with the 
+        /// default conneg rules (where application/json;odata=verbose would win).
         /// </summary>
         /// <param name="specifiedTypes">The parsed acceptable media types.</param>
-        /// <param name="supportedMediaTypes">The set of supported media types.</param>
-        /// <param name="acceptableMediaTypes">The string version of the acceptable media types (for error reporting).</param>
-        /// <returns>If nothing was removed the unmodified <paramref name="specifiedTypes"/>; otherwise a cloned list with the unsupported types removed.</returns>
-        private static IList<KeyValuePair<MediaType, string>> RemoveApplicationJsonFromAcceptableMediaTypes(
-            IList<KeyValuePair<MediaType, string>> specifiedTypes, 
-            MediaTypeWithFormat[] supportedMediaTypes, 
-            string acceptableMediaTypes)
+        private static void ConvertApplicationJsonInAcceptableMediaTypes(IList<KeyValuePair<MediaType, string>> specifiedTypes)
         {
             if (specifiedTypes == null)
             {
-                return null;
+                return;
             }
 
-            List<KeyValuePair<MediaType, string>> filteredTypes = null;
-            for (int i = specifiedTypes.Count - 1; i >= 0; --i)
+            for (int i = 0; i < specifiedTypes.Count; ++i)
             {
                 MediaType mediaType = specifiedTypes[i].Key;
                 if (HttpUtils.CompareMediaTypeNames(mediaType.SubTypeName, MimeConstants.MimeJsonSubType) &&
                     HttpUtils.CompareMediaTypeNames(mediaType.TypeName, MimeConstants.MimeApplicationType))
                 {
-                    if (mediaType.Parameters == null || 
-                        !mediaType.Parameters.Where(p => HttpUtils.CompareMediaTypeParameterNames(p.Key, MimeConstants.MimeODataParameterName)).Any())
+                    if (mediaType.Parameters == null ||
+                        !mediaType.Parameters.Any(p => HttpUtils.CompareMediaTypeParameterNames(p.Key, MimeConstants.MimeODataParameterName)))
                     {
-                        // application/json detected; remove it from the list
-                        if (filteredTypes == null)
+                        // application/json detected; convert it to Json Light
+                        IList<KeyValuePair<string, string>> existingParams = mediaType.Parameters;
+                        int newCount = existingParams == null ? 1 : existingParams.Count + 1;
+                        List<KeyValuePair<string, string>> newParams = new List<KeyValuePair<string, string>>(newCount);
+                        newParams.Add(new KeyValuePair<string, string>(MimeConstants.MimeODataParameterName, MimeConstants.MimeODataParameterValueMinimalMetadata));
+                        if (existingParams != null)
                         {
-                            filteredTypes = new List<KeyValuePair<MediaType, string>>(specifiedTypes);
+                            newParams.AddRange(existingParams);
                         }
 
-                        filteredTypes.RemoveAt(i);
+                        specifiedTypes[i] = new KeyValuePair<MediaType, string>(new MediaType(mediaType.TypeName, mediaType.SubTypeName, newParams), specifiedTypes[i].Value);
                     }
                 }
             }
-
-            if (filteredTypes == null)
-            {
-                return specifiedTypes;
-            }
-
-            if (filteredTypes.Count == 0)
-            {
-                // If we modified the list make sure we still have acceptable media types left; otherwise fail.
-                // We're calling the ToArray here since not all platforms support the string.Join which takes IEnumerable.
-                string supportedTypesAsString = string.Join(", ", supportedMediaTypes.Select(mt => mt.MediaType.ToText()).ToArray());
-                throw new ODataContentTypeException(Strings.MediaTypeUtils_DidNotFindMatchingMediaType(supportedTypesAsString, acceptableMediaTypes));
-            }
-
-            return filteredTypes;
         }
 
         /// <summary>
@@ -784,7 +804,7 @@ namespace Microsoft.Data.OData
             /// <returns>True if a parameter with the specified <paramref name="parameterName"/> was found; otherwise false.</returns>
             private static bool TryFindMediaTypeParameter(IList<KeyValuePair<string, string>> parameters, string parameterName, out string parameterValue)
             {
-                Debug.Assert(!string.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
+                Debug.Assert(!String.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
 
                 parameterValue = null;
 
@@ -879,7 +899,7 @@ namespace Microsoft.Data.OData
                             //       are more relaxed in ODL and allow case insensitive values.
                             string parameterValue;
                             if (TryFindMediaTypeParameter(targetParameters, parameterName, out parameterValue) &&
-                                string.Compare(sourceParameters[i].Value.Trim(), parameterValue.Trim(), StringComparison.OrdinalIgnoreCase) == 0)
+                                String.Compare(sourceParameters[i].Value.Trim(), parameterValue.Trim(), StringComparison.OrdinalIgnoreCase) == 0)
                             {
                                 this.MatchingParameterCount++;
                             }

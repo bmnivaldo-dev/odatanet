@@ -25,6 +25,8 @@ using Microsoft.Data.Edm.Values;
 
 namespace Microsoft.Data.Edm.Csdl
 {
+    using System.Diagnostics;
+
     /// <summary>
     /// Represents whether a vocabulary annotation should be serialized within the element it applies to or in a seperate section of the CSDL.
     /// </summary>
@@ -410,14 +412,14 @@ namespace Microsoft.Data.Edm.Csdl
             EdmUtil.CheckArgumentNull(entitySet, "entitySet");
             EdmUtil.CheckArgumentNull(property, "property");
             
-            Dictionary<string, string> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<string, string>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetNameAnnotation);
+            Dictionary<IEdmNavigationProperty, string> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<IEdmNavigationProperty, string>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetNameAnnotation);
             if (navigationPropertyMappings == null)
             {
-                navigationPropertyMappings = new Dictionary<string, string>();
+                navigationPropertyMappings = new Dictionary<IEdmNavigationProperty, string>(EdmNavigationPropertyHashComparer.Instance);
                 model.SetAnnotationValue(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetNameAnnotation, navigationPropertyMappings);
             }
 
-            navigationPropertyMappings[property.Name] = associationSet;
+            navigationPropertyMappings[property] = associationSet;
         }
 
         /// <summary>
@@ -434,8 +436,8 @@ namespace Microsoft.Data.Edm.Csdl
             EdmUtil.CheckArgumentNull(property, "property");
             
             string associationSetName;
-            Dictionary<string, string> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<string, string>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetNameAnnotation);
-            if (navigationPropertyMappings == null || !navigationPropertyMappings.TryGetValue(property.Name, out associationSetName))
+            Dictionary<IEdmNavigationProperty, string> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<IEdmNavigationProperty, string>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetNameAnnotation);
+            if (navigationPropertyMappings == null || !navigationPropertyMappings.TryGetValue(property, out associationSetName))
             {
                 associationSetName = model.GetAssociationName(property) + "Set";
             }
@@ -460,14 +462,14 @@ namespace Microsoft.Data.Edm.Csdl
 
             if ((annotations != null && annotations.FirstOrDefault() != null) || (end1Annotations != null && end1Annotations.FirstOrDefault() != null) || (end2Annotations != null && end2Annotations.FirstOrDefault() != null))
             {
-                Dictionary<string, AssociationSetAnnotations> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<string, AssociationSetAnnotations>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetAnnotationsAnnotation);
+                Dictionary<IEdmNavigationProperty, AssociationSetAnnotations> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<IEdmNavigationProperty, AssociationSetAnnotations>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetAnnotationsAnnotation);
                 if (navigationPropertyMappings == null)
                 {
-                    navigationPropertyMappings = new Dictionary<string, AssociationSetAnnotations>();
+                    navigationPropertyMappings = new Dictionary<IEdmNavigationProperty, AssociationSetAnnotations>(EdmNavigationPropertyHashComparer.Instance);
                     model.SetAnnotationValue(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetAnnotationsAnnotation, navigationPropertyMappings);
                 }
 
-                navigationPropertyMappings[property.Name] = new AssociationSetAnnotations { Annotations = annotations, End1Annotations = end1Annotations, End2Annotations = end2Annotations };
+                navigationPropertyMappings[property] = new AssociationSetAnnotations { Annotations = annotations, End1Annotations = end1Annotations, End2Annotations = end2Annotations };
             }
         }
 
@@ -487,8 +489,8 @@ namespace Microsoft.Data.Edm.Csdl
             EdmUtil.CheckArgumentNull(property, "property");
             
             AssociationSetAnnotations associationSetAnnotations;
-            Dictionary<string, AssociationSetAnnotations> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<string, AssociationSetAnnotations>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetAnnotationsAnnotation);
-            if (navigationPropertyMappings != null && navigationPropertyMappings.TryGetValue(property.Name, out associationSetAnnotations))
+            Dictionary<IEdmNavigationProperty, AssociationSetAnnotations> navigationPropertyMappings = model.GetAnnotationValue<Dictionary<IEdmNavigationProperty, AssociationSetAnnotations>>(entitySet, EdmConstants.InternalUri, CsdlConstants.AssociationSetAnnotationsAnnotation);
+            if (navigationPropertyMappings != null && navigationPropertyMappings.TryGetValue(property, out associationSetAnnotations))
             {
                 annotations = associationSetAnnotations.Annotations ?? Enumerable.Empty<IEdmDirectValueAnnotation>();
                 end1Annotations = associationSetAnnotations.End1Annotations ?? Enumerable.Empty<IEdmDirectValueAnnotation>();
@@ -707,6 +709,44 @@ namespace Microsoft.Data.Edm.Csdl
             public IEnumerable<IEdmDirectValueAnnotation> End1Annotations { get; set; }
 
             public IEnumerable<IEdmDirectValueAnnotation> End2Annotations { get; set; }
+        }
+
+        private class EdmNavigationPropertyHashComparer : EqualityComparer<IEdmNavigationProperty>
+        {
+            private static EdmNavigationPropertyHashComparer instance = new EdmNavigationPropertyHashComparer();
+
+            private EdmNavigationPropertyHashComparer()
+            {
+            }
+
+            internal static EdmNavigationPropertyHashComparer Instance
+            {
+                get { return instance; }
+            }
+
+            public override bool Equals(IEdmNavigationProperty left, IEdmNavigationProperty right)
+            {
+                Debug.Assert(right != null, "right != null");
+                Debug.Assert(left != null, "left != null");
+
+                string rightHash = GenerateHash(right);
+                string leftHash = GenerateHash(left);
+                return rightHash == leftHash;
+            }
+
+            public override int GetHashCode(IEdmNavigationProperty obj)
+            {
+                Debug.Assert(obj != null, "obj != null");
+
+                string hash = GenerateHash(obj);
+                return hash.GetHashCode();
+            }
+
+            private static string GenerateHash(IEdmNavigationProperty prop)
+            {
+                Debug.Assert(prop.DeclaringType is IEdmEntityType, "DeclaringType must be EntityType to get its name.");
+                return prop.Name + "_" + prop.DeclaringEntityType().FullName();
+            }
         }
     }
 }

@@ -38,13 +38,13 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
             if (String.IsNullOrEmpty(contentType))
             {
-                throw new ODataException(Strings.HttpUtils_ContentTypeMissing);
+                throw new ODataContentTypeException(Strings.HttpUtils_ContentTypeMissing);
             }
 
             IList<KeyValuePair<MediaType, string>> mediaTypes = ReadMediaTypes(contentType);
             if (mediaTypes.Count != 1)
             {
-                throw new ODataException(Strings.HttpUtils_NoOrMoreThanOneContentTypeSpecified(contentType));
+                throw new ODataContentTypeException(Strings.HttpUtils_NoOrMoreThanOneContentTypeSpecified(contentType));
             }
 
             MediaType mediaType = mediaTypes[0].Key;            
@@ -201,7 +201,7 @@ namespace Microsoft.Data.OData
                     qualityValue = 1;
                     break;
                 default:
-                    throw new ODataException(Strings.HttpUtils_InvalidQualityValueStartChar(text, digit));
+                    throw new ODataContentTypeException(Strings.HttpUtils_InvalidQualityValueStartChar(text, digit));
             }
 
             if (textIndex < text.Length && text[textIndex] == '.')
@@ -230,76 +230,12 @@ namespace Microsoft.Data.OData
                 if (qualityValue > 1000)
                 {
                     // Too high of a value in qvalue.
-                    throw new ODataException(Strings.HttpUtils_InvalidQualityValue(qualityValue / 1000, text));
+                    throw new ODataContentTypeException(Strings.HttpUtils_InvalidQualityValue(qualityValue / 1000, text));
                 }
             }
             else
             {
                 qualityValue *= 1000;
-            }
-        }
-
-        /// <summary>
-        /// Converts the given <see cref="MediaType"/> to a string representation suitable for use in a content-type header.
-        /// </summary>
-        /// <param name="mediaType">The media type to convert to text.</param>
-        /// <returns>The string representation of the provided <paramref name="mediaType"/>.</returns>
-        internal static string ToText(this MediaType mediaType)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            return mediaType.ToText(null);
-        }
-
-        /// <summary>
-        /// Converts the given <see cref="MediaType"/> to a string representation suitable for use in a content-type header.
-        /// </summary>
-        /// <param name="mediaType">The media type to convert to text.</param>
-        /// <param name="encoding">The encoding to use when converting the <paramref name="mediaType"/> into text.</param>
-        /// <returns>The string representation of the provided <paramref name="mediaType"/>.</returns>
-        internal static string ToText(this MediaType mediaType, Encoding encoding)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            // TODO: for now we include all the parameters since we know that we will not have accept parameters (after the quality value)
-            //       that needed to be ignored.
-            if (mediaType.Parameters == null || mediaType.Parameters.Count == 0)
-            {
-                string typeName = mediaType.FullTypeName;
-                if (encoding != null)
-                {
-                    typeName = string.Concat(typeName, ";", ODataConstants.Charset, "=", encoding.WebName);
-                }
-
-                return typeName;
-            }
-            else
-            {
-                StringBuilder builder = new StringBuilder(mediaType.FullTypeName);
-                for (int i = 0; i < mediaType.Parameters.Count; ++i)
-                {
-                    KeyValuePair<string, string> parameter = mediaType.Parameters[i];
-
-                    // ignore the char set if specified in the parameters; we write the one from the encoding
-                    if (!HttpUtils.CompareMediaTypeParameterNames(ODataConstants.Charset, parameter.Key))
-                    {
-                        builder.Append(";");
-                        builder.Append(parameter.Key);
-                        builder.Append("=");
-                        builder.Append(parameter.Value);
-                    }
-                }
-
-                // write the encoding (if any)
-                if (encoding != null)
-                {
-                    builder.Append(";");
-                    builder.Append(ODataConstants.Charset);
-                    builder.Append("=");
-                    builder.Append(encoding.WebName);
-                }
-
-                return builder.ToString();
             }
         }
 
@@ -321,6 +257,17 @@ namespace Microsoft.Data.OData
             {
                 throw new ODataException(Strings.HttpUtils_InvalidHttpMethodString(httpMethodString));
             }
+        }
+
+        /// <summary>
+        /// Determines whether the given HTTP method is one that is accepted for queries. GET is accepted for queries.
+        /// </summary>
+        /// <param name="httpMethod">The HTTP method to check.</param>
+        /// <returns>True if the given httpMethod is GET.</returns>
+        internal static bool IsQueryMethod(string httpMethod)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return string.CompareOrdinal(httpMethod, ODataConstants.MethodGet) == 0;
         }
 
         /// <summary>
@@ -433,7 +380,7 @@ namespace Microsoft.Data.OData
 
             try
             {
-#if SILVERLIGHT
+#if SILVERLIGHT || PORTABLELIB
                 // The default behavior without the fallbacks is to use either replacement or best-fit for unencodable characters.
                 // That would be the wrong behavior for us. On the other hand in Silverlight the only supported encodings
                 // are UTF-8 and UTF-16 (LE and BE), all of which can encode any character, so the fallbacks are never used.
@@ -449,6 +396,123 @@ namespace Microsoft.Data.OData
                 // set isn't supported.
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Reads a token or quoted-string value from the header.
+        /// </summary>
+        /// <param name="headerName">Name of the header.</param>
+        /// <param name="headerText">Header text.</param>
+        /// <param name="textIndex">Parsing index in <paramref name="headerText"/>.</param>
+        /// <param name="isQuotedString">Returns true if the value is a quoted-string, false if the value is a token.</param>
+        /// <param name="createException">Func to create the appropriate exception to throw from the given error message.</param>
+        /// <returns>The token or quoted-string value that was read from the header.</returns>
+        internal static string ReadTokenOrQuotedStringValue(string headerName, string headerText, ref int textIndex, out bool isQuotedString, Func<string, Exception> createException)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            //// NOTE: See RFC 2616, Sections 3.6 and 2.2 for the full grammar for HTTP parameter values
+            ////
+            //// parameter-value    =   token | quoted-string
+            //// token              = 1*<any CHAR except CTLs or separators>
+            //// CHAR               = <any US-ASCII character (octets 0 - 127)>
+            //// CTL                = <any US-ASCII control character
+            ////                      (octets 0 - 31) and DEL (127)>
+            //// separators         = "(" | ")" | "<" | ">" | "@"
+            ////                    | "," | ";" | ":" | "\" | <">
+            ////                    | "/" | "[" | "]" | "?" | "="
+            ////                    | "{" | "}" | SP | HT
+            //// quoted-string      = ( <"> *(qdtext | quoted-pair ) <"> )
+            //// qdtext             = <any TEXT except <">>
+            //// TEXT               = <any OCTET except CTLs, but including LWS>
+            //// quoted-pair        = "\" CHAR
+
+            StringBuilder parameterValue = new StringBuilder();
+
+            // Check if the value is quoted.
+            isQuotedString = false;
+            if (textIndex < headerText.Length)
+            {
+                if (headerText[textIndex] == '\"')
+                {
+                    textIndex++;
+                    isQuotedString = true;
+                }
+            }
+
+            char currentChar = default(char);
+            while (textIndex < headerText.Length)
+            {
+                currentChar = headerText[textIndex];
+
+                if (currentChar == '\\' || currentChar == '\"')
+                {
+                    if (!isQuotedString)
+                    {
+                        throw createException(Strings.HttpUtils_EscapeCharWithoutQuotes(headerName, headerText, textIndex, currentChar));
+                    }
+
+                    textIndex++;
+
+                    // End of quoted parameter value.
+                    if (currentChar == '\"')
+                    {
+                        break;
+                    }
+
+                    if (textIndex >= headerText.Length)
+                    {
+                        throw createException(Strings.HttpUtils_EscapeCharAtEnd(headerName, headerText, textIndex, currentChar));
+                    }
+
+                    currentChar = headerText[textIndex];
+                }
+                else
+                {
+                    if (!isQuotedString && !IsHttpToken(currentChar))
+                    {
+                        // If the given character is special, we stop processing.
+                        break;
+                    }
+
+                    if (isQuotedString && !IsValidInQuotedHeaderValue(currentChar))
+                    {
+                        throw createException(Strings.HttpUtils_InvalidCharacterInQuotedParameterValue(headerName, headerText, textIndex, currentChar));
+                    }
+                }
+
+                parameterValue.Append(currentChar);
+                textIndex++;
+            }
+
+            if (isQuotedString && currentChar != '\"')
+            {
+                throw createException(Strings.HttpUtils_ClosingQuoteNotFound(headerName, headerText, textIndex));
+            }
+
+            return parameterValue.ToString();
+        }
+
+        /// <summary>
+        /// Skips whitespace in the specified text by advancing an index to
+        /// the next non-whitespace character.
+        /// </summary>
+        /// <param name="text">Text to scan.</param>
+        /// <param name="textIndex">Index to begin scanning from.</param>
+        /// <returns>true if the end of the string was reached, false otherwise.</returns>
+        internal static bool SkipWhitespace(string text, ref int textIndex)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(text != null, "text != null");
+            Debug.Assert(text.Length >= 0, "text >= 0");
+            Debug.Assert(textIndex <= text.Length, "text <= text.Length");
+
+            while (textIndex < text.Length && Char.IsWhiteSpace(text, textIndex))
+            {
+                textIndex++;
+            }
+
+            return (textIndex == text.Length);
         }
 
         /// <summary>
@@ -489,7 +553,7 @@ namespace Microsoft.Data.OData
                 if (commaRequired)
                 {
                     // Comma missing between charset elements.
-                    throw new ODataException(Strings.HttpUtils_MissingSeparatorBetweenCharsets(headerValue));
+                    throw new ODataContentTypeException(Strings.HttpUtils_MissingSeparatorBetweenCharsets(headerValue));
                 }
 
                 headerStart = headerIndex;
@@ -499,7 +563,7 @@ namespace Microsoft.Data.OData
                 if (headerNameEnd == headerIndex)
                 {
                     // Invalid (empty) charset name.
-                    throw new ODataException(Strings.HttpUtils_InvalidCharsetName(headerValue));
+                    throw new ODataContentTypeException(Strings.HttpUtils_InvalidCharsetName(headerValue));
                 }
 
                 if (endReached)
@@ -517,7 +581,7 @@ namespace Microsoft.Data.OData
                             if (ReadLiteral(headerValue, headerNameEnd, ";q="))
                             {
                                 // Unexpected end of qvalue.
-                                throw new ODataException(Strings.HttpUtils_UnexpectedEndOfQValue(headerValue));
+                                throw new ODataContentTypeException(Strings.HttpUtils_UnexpectedEndOfQValue(headerValue));
                             }
 
                             headerEnd = headerNameEnd + 3;
@@ -532,7 +596,7 @@ namespace Microsoft.Data.OData
                     else
                     {
                         // Invalid separator character.
-                        throw new ODataException(Strings.HttpUtils_InvalidSeparatorBetweenCharsets(headerValue));
+                        throw new ODataContentTypeException(Strings.HttpUtils_InvalidSeparatorBetweenCharsets(headerValue));
                     }
                 }
 
@@ -573,7 +637,7 @@ namespace Microsoft.Data.OData
 
                     if (text[textIndex] != ';')
                     {
-                        throw new ODataException(Strings.HttpUtils_MediaTypeRequiresSemicolonBeforeParameter(text));
+                        throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeRequiresSemicolonBeforeParameter(text));
                     }
 
                     textIndex++;
@@ -610,22 +674,23 @@ namespace Microsoft.Data.OData
 
             if (parameterName.Length == 0)
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeMissingParameterName);
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeMissingParameterName);
             }
 
             if (eof)
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeMissingParameterValue(parameterName));
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeMissingParameterValue(parameterName));
             }
 
             if (text[textIndex] != '=')
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeMissingParameterValue(parameterName));
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeMissingParameterValue(parameterName));
             }
 
             textIndex++;
 
-            string parameterValue = ReadQuotedParameterValue(parameterName, text, ref textIndex);
+            bool isQuotedString;
+            string parameterValue = ReadTokenOrQuotedStringValue(ODataConstants.ContentTypeHeader, text, ref textIndex, out isQuotedString, message => new ODataContentTypeException(message));
 
             if (CompareMediaTypeParameterNames(ODataConstants.Charset, parameterName))
             {
@@ -654,12 +719,12 @@ namespace Microsoft.Data.OData
             int textStart = textIndex;
             if (ReadToken(mediaTypeName, ref textIndex))
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeUnspecified(mediaTypeName));
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeUnspecified(mediaTypeName));
             }
 
             if (mediaTypeName[textIndex] != '/')
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeRequiresSlash(mediaTypeName));
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeRequiresSlash(mediaTypeName));
             }
 
             type = mediaTypeName.Substring(textStart, textIndex - textStart);
@@ -670,102 +735,12 @@ namespace Microsoft.Data.OData
 
             if (textIndex == subTypeStart)
             {
-                throw new ODataException(Strings.HttpUtils_MediaTypeRequiresSubType(mediaTypeName));
+                throw new ODataContentTypeException(Strings.HttpUtils_MediaTypeRequiresSubType(mediaTypeName));
             }
 
             subType = mediaTypeName.Substring(subTypeStart, textIndex - subTypeStart);
         }
 
-        /// <summary>
-        /// Reads media type parameter value for a particular parameter in the Content-Type/Accept headers.
-        /// </summary>
-        /// <param name="parameterName">Name of parameter.</param>
-        /// <param name="headerText">Header text.</param>
-        /// <param name="textIndex">Parsing index in <paramref name="headerText"/>.</param>
-        /// <returns>String representing the value of the <paramref name="parameterName"/> parameter.</returns>
-        private static string ReadQuotedParameterValue(string parameterName, string headerText, ref int textIndex)
-        {
-            //// NOTE: See RFC 2616, Sections 3.6 and 2.2 for the full grammar for HTTP parameter values
-            ////
-            //// parameter-value    =   token | quoted-string
-            //// token              = 1*<any CHAR except CTLs or separators>
-            //// CHAR               = <any US-ASCII character (octets 0 - 127)>
-            //// CTL                = <any US-ASCII control character
-            ////                      (octets 0 - 31) and DEL (127)>
-            //// separators         = "(" | ")" | "<" | ">" | "@"
-            ////                    | "," | ";" | ":" | "\" | <">
-            ////                    | "/" | "[" | "]" | "?" | "="
-            ////                    | "{" | "}" | SP | HT
-            //// quoted-string      = ( <"> *(qdtext | quoted-pair ) <"> )
-            //// qdtext             = <any TEXT except <">>
-            //// TEXT               = <any OCTET except CTLs, but including LWS>
-            //// quoted-pair        = "\" CHAR
-
-            StringBuilder parameterValue = new StringBuilder();
-
-            // Check if the value is quoted.
-            bool valueIsQuoted = false;
-            if (textIndex < headerText.Length)
-            {
-                if (headerText[textIndex] == '\"')
-                {
-                    textIndex++;
-                    valueIsQuoted = true;
-                }
-            }
-
-            while (textIndex < headerText.Length)
-            {
-                char currentChar = headerText[textIndex];
-
-                if (currentChar == '\\' || currentChar == '\"')
-                {
-                    if (!valueIsQuoted)
-                    {
-                        throw new ODataException(Strings.HttpUtils_EscapeCharWithoutQuotes(parameterName));
-                    }
-
-                    textIndex++;
-
-                    // End of quoted parameter value.
-                    if (currentChar == '\"')
-                    {
-                        valueIsQuoted = false;
-                        break;
-                    }
-
-                    if (textIndex >= headerText.Length)
-                    {
-                        throw new ODataException(Strings.HttpUtils_EscapeCharAtEnd(parameterName));
-                    }
-
-                    currentChar = headerText[textIndex];
-                }
-                else
-                {
-                    if (!valueIsQuoted && !IsHttpToken(currentChar))
-                    {
-                        // If the given character is special, we stop processing.
-                        break;
-                    }
-                    else if (valueIsQuoted && !IsValidInQuotedHeaderValue(currentChar))
-                    {
-                        throw new ODataException(Strings.HttpUtils_InvalidCharacterInQuotedParameterValue(headerText, currentChar, textIndex));
-                    }
-                }
-
-                parameterValue.Append(currentChar);
-                textIndex++;
-            }
-
-            if (valueIsQuoted)
-            {
-                throw new ODataException(Strings.HttpUtils_ClosingQuoteNotFound(parameterName));
-            }
-
-            return parameterValue.ToString();
-        }
-        
         /// <summary>
         /// Determines whether the specified character is a valid HTTP header token character.
         /// </summary>
@@ -824,27 +799,6 @@ namespace Microsoft.Data.OData
         private static bool ReadToken(string text, ref int textIndex)
         {
             while (textIndex < text.Length && IsHttpToken(text[textIndex]))
-            {
-                textIndex++;
-            }
-
-            return (textIndex == text.Length);
-        }
-
-        /// <summary>
-        /// Skips whitespace in the specified text by advancing an index to
-        /// the next non-whitespace character.
-        /// </summary>
-        /// <param name="text">Text to scan.</param>
-        /// <param name="textIndex">Index to begin scanning from.</param>
-        /// <returns>true if the end of the string was reached, false otherwise.</returns>
-        private static bool SkipWhitespace(string text, ref int textIndex)
-        {
-            Debug.Assert(text != null, "text != null");
-            Debug.Assert(text.Length >= 0, "text >= 0");
-            Debug.Assert(textIndex <= text.Length, "text <= text.Length");
-
-            while (textIndex < text.Length && Char.IsWhiteSpace(text, textIndex))
             {
                 textIndex++;
             }

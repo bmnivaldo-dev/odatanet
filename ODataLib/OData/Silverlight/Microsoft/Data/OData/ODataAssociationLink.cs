@@ -17,6 +17,7 @@ namespace Microsoft.Data.OData
     #region Namespaces
     using System;
     using System.Diagnostics;
+    using Microsoft.Data.OData.Evaluation;
     #endregion Namespaces
 
     /// <summary>
@@ -25,9 +26,17 @@ namespace Microsoft.Data.OData
     [DebuggerDisplay("{Name}")]
     public sealed class ODataAssociationLink : ODataAnnotatable
     {
-        /// <summary>
-        /// The name of the association ink.
-        /// </summary>
+        /// <summary>the metadata builder for this association link.</summary>
+        private ODataEntityMetadataBuilder metadataBuilder;
+
+        /// <summary>URI representing the Unified Resource Locator (Url) of the link.</summary>
+        private Uri url;
+
+        /// <summary>true if the association link has been set by the user or seen on the wire or computed by the metadata builder, false otherwise.</summary>
+        private bool hasAssociationLinkUrl;
+
+        /// <summary>Gets or sets the name of the association link.</summary>
+        /// <returns>The name of the associate link.</returns>
         /// <remarks>This is the name of the navigation property to which the association link belongs.</remarks>
         public string Name
         {
@@ -35,15 +44,40 @@ namespace Microsoft.Data.OData
             set;
         }
 
-        /// <summary>
-        /// URI representing the Unified Resource Locator (Url) of the link.
-        /// </summary>
+        /// <summary>Gets or sets the URI representing the Unified Resource Locator (URL) of the link.</summary>
+        /// <returns>The URI representing the Unified Resource Locator (URL) of the link.</returns>
         /// <remarks>This URL should point to a resource which can be used to retrieve or modify the association itself
         /// not the URL to traverse the navigation property.</remarks>
         public Uri Url
         {
-            get;
-            set;
+            get
+            {
+                if (this.metadataBuilder != null)
+                {
+                    this.url = this.metadataBuilder.GetAssociationLinkUri(this.Name, this.url, this.hasAssociationLinkUrl);
+                    this.hasAssociationLinkUrl = true;
+                }
+
+                return this.url;
+            }
+
+            set
+            {
+                this.url = value;
+                this.hasAssociationLinkUrl = true;
+            }
+        }
+
+        /// <summary>
+        /// Sets the metadata builder for this association link.
+        /// </summary>
+        /// <param name="builder">The metadata builder used to compute values from model annotations.</param>
+        internal void SetMetadataBuilder(ODataEntityMetadataBuilder builder)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(builder != null, "builder != null");
+
+            this.metadataBuilder = builder;
         }
     }
 }

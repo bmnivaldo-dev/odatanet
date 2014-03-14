@@ -19,7 +19,9 @@ namespace Microsoft.Data.Edm {
     using System.Resources;
     using System.Text;
     using System.Threading;
+#if !PORTABLELIB
     using System.Security.Permissions;
+#endif
 
     
 
@@ -171,6 +173,7 @@ namespace Microsoft.Data.Edm {
         internal const string EdmModel_Validator_Semantic_CannotInferEntitySetWithMultipleSetsPerType = "EdmModel_Validator_Semantic_CannotInferEntitySetWithMultipleSetsPerType";
         internal const string EdmModel_Validator_Semantic_EntitySetRecursiveNavigationPropertyMappingsMustPointBackToSourceEntitySet = "EdmModel_Validator_Semantic_EntitySetRecursiveNavigationPropertyMappingsMustPointBackToSourceEntitySet";
         internal const string EdmModel_Validator_Semantic_NavigationPropertyEntityMustNotIndirectlyContainItself = "EdmModel_Validator_Semantic_NavigationPropertyEntityMustNotIndirectlyContainItself";
+        internal const string EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext = "EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext";
         internal const string EdmModel_Validator_Semantic_EntitySetNavigationPropertyMappingMustPointToValidTargetForProperty = "EdmModel_Validator_Semantic_EntitySetNavigationPropertyMappingMustPointToValidTargetForProperty";
         internal const string EdmModel_Validator_Syntactic_MissingName = "EdmModel_Validator_Syntactic_MissingName";
         internal const string EdmModel_Validator_Syntactic_EdmModel_NameIsTooLong = "EdmModel_Validator_Syntactic_EdmModel_NameIsTooLong";
@@ -234,6 +237,7 @@ namespace Microsoft.Data.Edm {
         internal const string EdmxParser_EdmxDataServiceVersionInvalid = "EdmxParser_EdmxDataServiceVersionInvalid";
         internal const string EdmxParser_EdmxMaxDataServiceVersionInvalid = "EdmxParser_EdmxMaxDataServiceVersionInvalid";
         internal const string EdmxParser_BodyElement = "EdmxParser_BodyElement";
+        internal const string EdmParseException_ErrorsEncounteredInEdmx = "EdmParseException_ErrorsEncounteredInEdmx";
         internal const string ValueParser_InvalidBoolean = "ValueParser_InvalidBoolean";
         internal const string ValueParser_InvalidInteger = "ValueParser_InvalidInteger";
         internal const string ValueParser_InvalidLong = "ValueParser_InvalidLong";
@@ -342,12 +346,13 @@ namespace Microsoft.Data.Edm {
             usedFallback = false;
             return GetString(name);
         }
-
+#if !PORTABLELIB
         public static object GetObject(string name) {
             EntityRes sys = GetLoader();
             if (sys == null)
                 return null;
             return sys.resources.GetObject(name, EntityRes.Culture);
         }
+#endif
     }
 }

@@ -27,7 +27,7 @@ namespace Microsoft.Data.OData.Metadata
     using Microsoft.Data.Edm.Library.Values;
     using Microsoft.Data.Edm.Values;
     using Microsoft.Data.OData.Atom;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -227,7 +227,7 @@ namespace Microsoft.Data.OData.Metadata
             else
             {
                 Debug.Assert(
-                    property.Type.IsODataComplexTypeKind() || property.Type.IsNonEntityODataCollectionTypeKind(),
+                    property.Type.IsODataComplexTypeKind() || property.Type.IsNonEntityCollectionType(),
                     "Only primitive, complex or collectionValue properties can have EPM defined on them.");
 
                 removePrefix = true;
@@ -354,7 +354,7 @@ namespace Microsoft.Data.OData.Metadata
                 case SyndicationItemProperty.Summary: return EpmConstants.PropertyMappingTargetPathSummary;
                 case SyndicationItemProperty.Title: return EpmConstants.PropertyMappingTargetPathTitle;
                 default:
-                    throw new ArgumentException(o.Strings.EntityPropertyMapping_EpmAttribute("targetSyndicationItem"));
+                    throw new ArgumentException(ODataErrorStrings.EntityPropertyMapping_EpmAttribute("targetSyndicationItem"));
             }
         }
 
@@ -475,7 +475,7 @@ namespace Microsoft.Data.OData.Metadata
                 case SyndicationItemProperty.Title: return EpmConstants.ODataSyndItemTitle;
                 case SyndicationItemProperty.CustomProperty: // fall through
                 default:
-                    throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmExtensionMethods_ToAttributeValue_SyndicationItemProperty));
+                    throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmExtensionMethods_ToAttributeValue_SyndicationItemProperty));
             }
         }
 
@@ -505,8 +505,8 @@ namespace Microsoft.Data.OData.Metadata
                 case EpmConstants.ODataSyndContentKindXHtml: return SyndicationTextContentKind.Xhtml;
                 default:
                     string errorMessage = propertyName == null
-                        ? o.Strings.EpmExtensionMethods_InvalidTargetTextContentKindOnType(EpmConstants.ODataEpmContentKind + attributeSuffix, typeName)
-                        : o.Strings.EpmExtensionMethods_InvalidTargetTextContentKindOnProperty(EpmConstants.ODataEpmContentKind + attributeSuffix, propertyName, typeName);
+                        ? ODataErrorStrings.EpmExtensionMethods_InvalidTargetTextContentKindOnType(EpmConstants.ODataEpmContentKind + attributeSuffix, typeName)
+                        : ODataErrorStrings.EpmExtensionMethods_InvalidTargetTextContentKindOnProperty(EpmConstants.ODataEpmContentKind + attributeSuffix, propertyName, typeName);
                     throw new ODataException(errorMessage);
             }
         }
@@ -591,7 +591,7 @@ namespace Microsoft.Data.OData.Metadata
                         }
                         else
                         {
-                            throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.ODataUtils_ParseSerializableEpmAnnotations_UnreachableCodePath));
+                            throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.ODataUtils_ParseSerializableEpmAnnotations_UnreachableCodePath));
                         }
                     }
                 }
@@ -609,7 +609,7 @@ namespace Microsoft.Data.OData.Metadata
                             if (property == null)
                             {
                                 string attributeName = EpmConstants.ODataEpmSourcePath + annotationValues.AttributeSuffix;
-                                throw new ODataException(o.Strings.EpmExtensionMethods_MissingAttributeOnType(attributeName, typeName));
+                                throw new ODataException(ODataErrorStrings.EpmExtensionMethods_MissingAttributeOnType(attributeName, typeName));
                             }
 
                             annotationValues.SourcePath = property.Name;
@@ -653,8 +653,8 @@ namespace Microsoft.Data.OData.Metadata
             {
                 string attributeName = EpmConstants.ODataEpmTargetPath + annotationValues.AttributeSuffix;
                 string errorMessage = property == null
-                    ? o.Strings.EpmExtensionMethods_MissingAttributeOnType(attributeName, typeName)
-                    : o.Strings.EpmExtensionMethods_MissingAttributeOnProperty(attributeName, property.Name, typeName);
+                    ? ODataErrorStrings.EpmExtensionMethods_MissingAttributeOnType(attributeName, typeName)
+                    : ODataErrorStrings.EpmExtensionMethods_MissingAttributeOnProperty(attributeName, property.Name, typeName);
                 throw new ODataException(errorMessage);
             }
 
@@ -667,8 +667,8 @@ namespace Microsoft.Data.OData.Metadata
                 {
                     string attributeName = EpmConstants.ODataEpmKeepInContent + annotationValues.AttributeSuffix;
                     throw new InvalidOperationException(property == null 
-                        ? o.Strings.EpmExtensionMethods_InvalidKeepInContentOnType(attributeName, typeName) 
-                        : o.Strings.EpmExtensionMethods_InvalidKeepInContentOnProperty(attributeName, property.Name, typeName));
+                        ? ODataErrorStrings.EpmExtensionMethods_InvalidKeepInContentOnType(attributeName, typeName) 
+                        : ODataErrorStrings.EpmExtensionMethods_InvalidKeepInContentOnProperty(attributeName, property.Name, typeName));
                 }
             }
 
@@ -680,8 +680,8 @@ namespace Microsoft.Data.OData.Metadata
                 {
                     string attributeName = EpmConstants.ODataEpmContentKind + annotationValues.AttributeSuffix;
                     string errorMessage = property == null
-                        ? o.Strings.EpmExtensionMethods_AttributeNotAllowedForCustomMappingOnType(attributeName, typeName)
-                        : o.Strings.EpmExtensionMethods_AttributeNotAllowedForCustomMappingOnProperty(attributeName, property.Name, typeName);
+                        ? ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForCustomMappingOnType(attributeName, typeName)
+                        : ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForCustomMappingOnProperty(attributeName, property.Name, typeName);
                     throw new ODataException(errorMessage);
                 }
 
@@ -698,8 +698,8 @@ namespace Microsoft.Data.OData.Metadata
                 {
                     string attributeName = EpmConstants.ODataEpmNsUri + annotationValues.AttributeSuffix;
                     string errorMessage = property == null
-                        ? o.Strings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnType(attributeName, typeName)
-                        : o.Strings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnProperty(attributeName, property.Name, typeName);
+                        ? ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnType(attributeName, typeName)
+                        : ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnProperty(attributeName, property.Name, typeName);
                     throw new ODataException(errorMessage);
                 }
 
@@ -707,8 +707,8 @@ namespace Microsoft.Data.OData.Metadata
                 {
                     string attributeName = EpmConstants.ODataEpmNsPrefix + annotationValues.AttributeSuffix;
                     string errorMessage = property == null
-                        ? o.Strings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnType(attributeName, typeName)
-                        : o.Strings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnProperty(attributeName, property.Name, typeName);
+                        ? ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnType(attributeName, typeName)
+                        : ODataErrorStrings.EpmExtensionMethods_AttributeNotAllowedForAtomPubMappingOnProperty(attributeName, property.Name, typeName);
                     throw new ODataException(errorMessage);
                 }
 
@@ -812,7 +812,7 @@ namespace Microsoft.Data.OData.Metadata
                 return stringValue.Value;
             }
 
-            throw new ODataException(o.Strings.EpmExtensionMethods_CannotConvertEdmAnnotationValue(annotation.NamespaceUri, annotation.Name, annotation.GetType().FullName));
+            throw new ODataException(ODataErrorStrings.EpmExtensionMethods_CannotConvertEdmAnnotationValue(annotation.NamespaceUri, annotation.Name, annotation.GetType().FullName));
         }
 
         /// <summary>

@@ -12,7 +12,11 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+#if ODATALIB_QUERY
+namespace Microsoft.Data.Experimental.OData
+#else
 namespace Microsoft.Data.OData
+#endif
 {
     #region Namespaces
     using System;

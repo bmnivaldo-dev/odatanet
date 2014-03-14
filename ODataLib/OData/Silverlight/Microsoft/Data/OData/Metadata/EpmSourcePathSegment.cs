@@ -56,7 +56,7 @@ namespace Microsoft.Data.OData.Metadata
         /// <summary>
         /// Constructor creates a source path segment with the name set to <paramref name="propertyName"/>
         /// </summary>
-        /// <param name="propertyName">Segment property name</param>
+        /// <param name="propertyName">StartPath property name</param>
         internal EpmSourcePathSegment(string propertyName)
         {
             DebugUtils.CheckNoExternalCallers();

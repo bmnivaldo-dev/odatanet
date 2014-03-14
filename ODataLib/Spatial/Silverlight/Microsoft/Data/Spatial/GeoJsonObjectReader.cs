@@ -177,6 +177,7 @@ namespace Microsoft.Data.Spatial
                 {
                     throw new FormatException(Strings.GeoJsonReader_ExpectedArray);
                 }
+
                 if (value is IDictionary || value is IDictionary<string, object>)
                 {
                     // These are typically signatures of json objects though they can be looked at as IEnumerable,

@@ -20,12 +20,34 @@ namespace Microsoft.Data.OData
     public sealed class ODataCollectionStart : ODataAnnotatable
     {
         /// <summary>
-        /// The name of the collection (ATOM only).
+        /// Provides additional serialization information to the <see cref="ODataCollectionWriter"/> for this <see cref="ODataCollectionStart"/>.
         /// </summary>
+        private ODataCollectionStartSerializationInfo serializationInfo;
+
+        /// <summary>Gets or sets the name of the collection (ATOM only).</summary>
+        /// <returns>The name of the collection.</returns>
         public string Name
         {
             get;
             set;
+        }
+        
+        /// <summary>
+        /// Provides additional serialization information to the <see cref="ODataCollectionWriter"/> for this <see cref="ODataCollectionStart"/>.
+        /// </summary>
+        internal ODataCollectionStartSerializationInfo SerializationInfo
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.serializationInfo;
+            }
+
+            set
+            {
+                DebugUtils.CheckNoExternalCallers();
+                this.serializationInfo = ODataCollectionStartSerializationInfo.Validate(value);
+            }
         }
     }
 }

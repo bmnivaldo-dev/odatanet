@@ -26,9 +26,7 @@ namespace Microsoft.Data.OData
     /// </summary>
     public interface IODataRequestMessageAsync : IODataRequestMessage
     {
-        /// <summary>
-        /// Asynchronously get the stream backing this message.
-        /// </summary>
+        /// <summary>Asynchronously get the stream backing for this message.</summary>
         /// <returns>The stream for this message.</returns>
         [SuppressMessage("Microsoft.Design", "CA1024:UsePropertiesWhereAppropriate", Justification = "This is intentionally a method.")]
         Task<Stream> GetStreamAsync();

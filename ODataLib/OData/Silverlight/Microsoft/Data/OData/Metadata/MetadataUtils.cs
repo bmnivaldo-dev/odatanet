@@ -18,6 +18,7 @@ namespace Microsoft.Data.OData.Metadata
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Diagnostics.CodeAnalysis;
     using System.Linq;
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Annotations;
@@ -25,7 +26,7 @@ namespace Microsoft.Data.OData.Metadata
     using Microsoft.Data.Edm.Library.Values;
     using Microsoft.Data.Edm.Values;
     using Microsoft.Data.OData.Atom;
-    using Strings = Microsoft.Data.OData.Strings;  
+    using Strings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -112,10 +113,28 @@ namespace Microsoft.Data.OData.Metadata
         }
 
         /// <summary>
+        /// Gets the EDM type of an OData instance from the <see cref="ODataTypeAnnotation"/> of the instance (if available).
+        /// </summary>
+        /// <param name="annotatable">The OData instance to get the EDM type for.</param>
+        /// <returns>The EDM type of the <paramref name="annotatable"/> if available in the <see cref="ODataTypeAnnotation"/> annotation.</returns>
+        internal static IEdmTypeReference GetEdmType(this ODataAnnotatable annotatable)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (annotatable == null)
+            {
+                return null;
+            }
+
+            ODataTypeAnnotation typeAnnotation = annotatable.GetAnnotation<ODataTypeAnnotation>();
+            return typeAnnotation == null ? null : typeAnnotation.Type;
+        }
+
+        /// <summary>
         /// Resolves the name of a primitive, complex, entity or collection type to the respective type. Uses the semantics used by writers.
         /// Thus it implements the strict speced behavior.
         /// </summary>
-        /// <param name="model">The model to use or null if no model is available.</param>
+        /// <param name="model">The model to use.</param>
         /// <param name="typeName">The name of the type to resolve.</param>
         /// <returns>The <see cref="IEdmType"/> representing the type specified by the <paramref name="typeName"/>;
         /// or null if no such type could be found.</returns>
@@ -134,7 +153,7 @@ namespace Microsoft.Data.OData.Metadata
         /// Resolves the name of a primitive, complex, entity or collection type to the respective type. Uses the semantics used be readers.
         /// Thus it can be a bit looser.
         /// </summary>
-        /// <param name="model">The model to use or null if no model is available.</param>
+        /// <param name="model">The model to use.</param>
         /// <param name="expectedType">The expected type for the type name being resolved, or null if none is available.</param>
         /// <param name="typeName">The name of the type to resolve.</param>
         /// <param name="readerBehavior">Reader behavior if the caller is a reader, null if no reader behavior is available.</param>
@@ -163,7 +182,7 @@ namespace Microsoft.Data.OData.Metadata
         /// <summary>
         /// Resolves the name of a primitive, complex, entity or collection type to the respective type.
         /// </summary>
-        /// <param name="model">The model to use or null if no model is available.</param>
+        /// <param name="model">The model to use.</param>
         /// <param name="expectedType">The expected type for the type name being resolved, or null if none is available.</param>
         /// <param name="typeName">The name of the type to resolve.</param>
         /// <param name="customTypeResolver">Custom type resolver to use, if null the model is used directly.</param>
@@ -172,7 +191,8 @@ namespace Microsoft.Data.OData.Metadata
         /// even if the method returns null, for example for Collection types with item types which are not recognized.</param>
         /// <returns>The <see cref="IEdmType"/> representing the type specified by the <paramref name="typeName"/>;
         /// or null if no such type could be found.</returns>
-        private static IEdmType ResolveTypeName(
+        [SuppressMessage("DataWeb.Usage", "AC0003:MethodCallNotAllowed", Justification = "IEdmModel.FindType is allowed here and all other places should call this method to get to the type.")]
+        internal static IEdmType ResolveTypeName(
             IEdmModel model,
             IEdmType expectedType,
             string typeName,
@@ -180,6 +200,8 @@ namespace Microsoft.Data.OData.Metadata
             ODataVersion version,
             out EdmTypeKind typeKind)
         {
+            DebugUtils.CheckNoExternalCallers();
+
             Debug.Assert(model != null, "model != null");
             Debug.Assert(typeName != null, "typeName != null");
             IEdmType resolvedType = null;
@@ -232,6 +254,78 @@ namespace Microsoft.Data.OData.Metadata
             }
 
             return resolvedType;
+        }
+
+        /// <summary>
+        /// Calculates the operations that are always bindable to the given type.
+        /// </summary>
+        /// <param name="bindingType">The binding type in question.</param>
+        /// <param name="model">The model to search for operations.</param>
+        /// <param name="edmTypeResolver">The edm type resolver to get the parameter type.</param>
+        /// <returns>An enumeration of operations that are always bindable to the given type.</returns>
+        internal static IEdmFunctionImport[] CalculateAlwaysBindableOperationsForType(IEdmType bindingType, IEdmModel model, EdmTypeResolver edmTypeResolver)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(model != null, "model != null");
+            Debug.Assert(edmTypeResolver != null, "edmTypeResolver != null");
+
+            List<IEdmFunctionImport> operations = new List<IEdmFunctionImport>();
+            foreach (IEdmEntityContainer container in model.EntityContainers())
+            {
+                foreach (IEdmFunctionImport functionImport in container.FunctionImports())
+                {
+                    if (!functionImport.IsBindable || !model.IsAlwaysBindable(functionImport))
+                    {
+                        continue;
+                    }
+
+                    IEdmFunctionParameter bindingParameter = functionImport.Parameters.FirstOrDefault();
+                    if (bindingParameter == null)
+                    {
+                        continue;
+                    }
+
+                    IEdmType resolvedBindingType = edmTypeResolver.GetParameterType(bindingParameter).Definition;
+                    if (resolvedBindingType.IsAssignableFrom(bindingType))
+                    {
+                        operations.Add(functionImport);
+                    }
+                }
+            }
+
+            return operations.ToArray();
+        }
+
+        /// <summary>
+        /// Looks up the given term name in the given model, and returns the term's type if a matching term was found.
+        /// </summary>
+        /// <param name="qualifiedTermName">The name of the term to lookup, including the namespace.</param>
+        /// <param name="model">The model to look in.</param>
+        /// <returns>The type of the term in the model, or null if no matching term was found.</returns>
+        internal static IEdmTypeReference LookupTypeOfValueTerm(string qualifiedTermName, IEdmModel model)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(model != null, "model != null");
+
+            IEdmTypeReference typeFromModel = null;
+            IEdmValueTerm termFromModel = model.FindValueTerm(qualifiedTermName);
+            if (termFromModel != null)
+            {
+                typeFromModel = termFromModel.Type;
+            }
+
+            return typeFromModel;
+        }
+
+        /// <summary>
+        /// Gets the nullable type reference for a payload type; if the payload type is null, uses Edm.String.
+        /// </summary>
+        /// <param name="payloadType">The payload type to get the type reference for.</param>
+        /// <returns>The nullable <see cref="IEdmTypeReference"/> for the <paramref name="payloadType"/>.</returns>
+        internal static IEdmTypeReference GetNullablePayloadTypeReference(IEdmType payloadType)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return payloadType == null ? null : payloadType.ToTypeReference(true);
         }
     }
 }

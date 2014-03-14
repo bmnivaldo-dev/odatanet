@@ -20,7 +20,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>

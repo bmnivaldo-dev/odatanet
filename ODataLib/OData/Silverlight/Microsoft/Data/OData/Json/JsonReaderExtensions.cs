@@ -252,6 +252,19 @@ namespace Microsoft.Data.OData.Json
             return jsonReader.NodeType;
         }
 
+        /// <summary>
+        /// Determines if the reader is on a value node.
+        /// </summary>
+        /// <param name="jsonReader">The reader to inspect.</param>
+        /// <returns>true if the reader is on PrimitiveValue, StartObject or StartArray node, false otherwise.</returns>
+        internal static bool IsOnValueNode(this JsonReader jsonReader)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            JsonNodeType nodeType = jsonReader.NodeType;
+            return nodeType == JsonNodeType.PrimitiveValue || nodeType == JsonNodeType.StartObject || nodeType == JsonNodeType.StartArray;
+        }
+
 #if !SPATIAL
         /// <summary>
         /// Asserts that the reader is not buffer.

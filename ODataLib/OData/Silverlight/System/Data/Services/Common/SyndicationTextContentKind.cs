@@ -14,10 +14,7 @@
 
 namespace System.Data.Services.Common
 {
-    /// <summary>
-    /// Type of content for a <see cref="SyndicationItemProperty"/> if the property
-    /// is of text type.
-    /// </summary>
+    /// <summary>Enumeration used to identify text content of syndication item. </summary>
     public enum SyndicationTextContentKind
     {
         /// <summary>

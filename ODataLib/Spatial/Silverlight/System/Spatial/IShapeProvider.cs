@@ -14,9 +14,7 @@
 
 namespace System.Spatial
 {
-    /// <summary>
-    /// Provides access to the constructed geography, or geometry
-    /// </summary>
+    /// <summary>Provides access to the constructed geography or geometry.</summary>
     public interface IShapeProvider : IGeographyProvider, IGeometryProvider
     {
     }

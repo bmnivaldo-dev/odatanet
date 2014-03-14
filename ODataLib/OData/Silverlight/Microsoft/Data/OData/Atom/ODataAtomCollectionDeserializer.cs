@@ -18,7 +18,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Diagnostics;
     using System.Xml;
     using Microsoft.Data.Edm;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -60,7 +60,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (!this.XmlReader.NamespaceEquals(this.XmlReader.ODataNamespace))
             {
-                throw new ODataException(o.Strings.ODataAtomCollectionDeserializer_TopLevelCollectionElementWrongNamespace(this.XmlReader.NamespaceURI, this.XmlReader.ODataNamespace));
+                throw new ODataException(ODataErrorStrings.ODataAtomCollectionDeserializer_TopLevelCollectionElementWrongNamespace(this.XmlReader.NamespaceURI, this.XmlReader.ODataNamespace));
             }
          
             while (this.XmlReader.MoveToNextAttribute())
@@ -70,7 +70,7 @@ namespace Microsoft.Data.OData.Atom
                    (this.XmlReader.LocalNameEquals(this.ODataNullAttributeName))))
                 {
                     // make sure that m:type or m:null attributes are not present in the root element of the collection.
-                    throw new ODataException(o.Strings.ODataAtomCollectionDeserializer_TypeOrNullAttributeNotAllowed);
+                    throw new ODataException(ODataErrorStrings.ODataAtomCollectionDeserializer_TypeOrNullAttributeNotAllowed);
                 }
             }
 
@@ -137,7 +137,7 @@ namespace Microsoft.Data.OData.Atom
             // make sure that the item is named as 'element'.
             if (!this.XmlReader.LocalNameEquals(this.ODataCollectionItemElementName))
             {
-                throw new ODataException(o.Strings.ODataAtomCollectionDeserializer_WrongCollectionItemElementName(this.XmlReader.LocalName, this.XmlReader.ODataNamespace));
+                throw new ODataException(ODataErrorStrings.ODataAtomCollectionDeserializer_WrongCollectionItemElementName(this.XmlReader.LocalName, this.XmlReader.ODataNamespace));
             }
 
             // We don't support EPM for collections so it is fine to say that EPM is not present

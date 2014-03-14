@@ -46,6 +46,9 @@ namespace Microsoft.Data.OData
         /// <summary>'plain' - constant for text subtypes.</summary>
         internal const string MimePlainSubType = "plain";
 
+        /// <summary>'javascript' - constant for javascript subtypes.</summary>
+        internal const string MimeJavaScriptType = "javascript";
+
         /// <summary>'octet-stream' subtype.</summary>
         internal const string MimeOctetStreamSubType = "octet-stream";
 
@@ -70,8 +73,23 @@ namespace Microsoft.Data.OData
         /// <summary>Parameter value for 'verbose' JSON.</summary>
         internal const string MimeODataParameterValueVerbose = "verbose";
 
-        /// <summary>Parameter value for 'light' JSON.</summary>
-        internal const string MimeODataParameterValueLight = "light";
+        /// <summary>JSON Light parameter value 'fullmetadata'.</summary>
+        internal const string MimeODataParameterValueFullMetadata = "fullmetadata";
+
+        /// <summary>JSON Light parameter value 'minimalmetadata'.</summary>
+        internal const string MimeODataParameterValueMinimalMetadata = "minimalmetadata";
+
+        /// <summary>JSON Light parameter value 'nometadata'.</summary>
+        internal const string MimeODataParameterValueNoMetadata = "nometadata";
+
+        /// <summary>Parameter name for 'streaming' parameter.</summary>
+        internal const string MimeStreamingParameterName = "streaming";
+
+        /// <summary>JSON Light streaming parameter value 'true'.</summary>
+        internal const string MimeStreamingParameterValueTrue = "true";
+
+        /// <summary>JSON Light streaming parameter value 'false'.</summary>
+        internal const string MimeStreamingParameterValueFalse = "false";
 
         /// <summary>Media type for XML bodies.</summary>
         internal const string MimeApplicationXml = MimeApplicationType + Separator + MimeXmlSubType;
@@ -99,6 +117,9 @@ namespace Microsoft.Data.OData
 
         /// <summary>Media type for raw content (except binary).</summary>
         internal const string MimeTextPlain = MimeTextType + Separator + MimePlainSubType;
+        
+        /// <summary>Media type for javascript content.</summary>
+        internal const string TextJavaScript = MimeTextType + Separator + MimeJavaScriptType;
 
         /// <summary>Media type for raw content (except binary).</summary>
         internal const string MimeMultipartMixed = MimeMultipartType + Separator + MimeMixedSubType;

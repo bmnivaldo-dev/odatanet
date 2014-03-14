@@ -34,10 +34,6 @@ namespace Microsoft.Data.OData
         /// <summary>The input context to read from.</summary>
         private readonly ODataInputContext inputContext;
 
-        /// <summary>The expected item type reference for the items in the collection.</summary>
-        /// <remarks>If an expected type is specified the collection has to be homogeneous.</remarks>
-        private readonly IEdmTypeReference expectedItemTypeReference;
-
         /// <summary>Stack of reader scopes to keep track of the current context of the reader.</summary>
         private readonly Stack<Scope> scopes = new Stack<Scope>();
 
@@ -45,8 +41,12 @@ namespace Microsoft.Data.OData
         private readonly IODataReaderWriterListener listener;
 
         /// <summary>The collection validator instance if no expected item type has been specified; otherwise null.</summary>
-        private readonly CollectionWithoutExpectedTypeValidator collectionValidator;
-        
+        private CollectionWithoutExpectedTypeValidator collectionValidator;
+
+        /// <summary>The expected item type reference for the items in the collection.</summary>
+        /// <remarks>If an expected type is specified the collection has to be homogeneous.</remarks>
+        private IEdmTypeReference expectedItemTypeReference;
+
         /// <summary>
         /// Constructor.
         /// </summary>
@@ -121,6 +121,28 @@ namespace Microsoft.Data.OData
             get 
             { 
                 return this.expectedItemTypeReference; 
+            }
+
+            set
+            {
+                ExceptionUtils.CheckArgumentNotNull(value, "value");
+
+                if (this.State != ODataCollectionReaderState.Start)
+                {
+                    throw new ODataException(
+                        Strings.ODataCollectionReaderCore_ExpectedItemTypeSetInInvalidState(
+                            this.State.ToString(), 
+                            ODataCollectionReaderState.Start.ToString()));
+                }
+
+                if (this.expectedItemTypeReference != value)
+                {
+                    this.expectedItemTypeReference = value;
+
+                    // If we set an expected item type reference (e.g., from the
+                    // Json Light metadata URI), we need to reset the collection validator.
+                    this.collectionValidator = null;
+                }
             }
         }
 
@@ -197,11 +219,11 @@ namespace Microsoft.Data.OData
                 case ODataCollectionReaderState.Exception:    // fall through
                 case ODataCollectionReaderState.Completed:
                     Debug.Assert(false, "This case should have been caught earlier.");
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataCollectionReader_ReadImplementation));
+                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataCollectionReaderCore_ReadImplementation));
 
                 default:
                     Debug.Assert(false, "Unsupported collection reader state " + this.State + " detected.");
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataCollectionReader_ReadImplementation));
+                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataCollectionReaderCore_ReadImplementation));
             }
 
             return result;
@@ -246,7 +268,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
-        protected Task<bool> ReadAsynchronously()
+        protected virtual Task<bool> ReadAsynchronously()
         {
             // We are reading from the fully buffered read stream here; thus it is ok
             // to use synchronous reads and then return a completed task

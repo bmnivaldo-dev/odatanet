@@ -641,6 +641,7 @@ namespace Microsoft.Data.OData.Atom
             return this.reader.ReadAttributeValue();
         }
 
+#if !PORTABLELIB
         /// <summary>
         /// Closes the reader and the underlying input.
         /// </summary>
@@ -648,6 +649,7 @@ namespace Microsoft.Data.OData.Atom
         {
             throw new NotSupportedException();
         }
+#endif
 
         /// <summary>
         /// Returns the value of an attribute based on its index.

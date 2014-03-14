@@ -82,6 +82,57 @@ namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
 
         public IEdmEntitySet FindNavigationTarget(IEdmNavigationProperty property)
         {
+            foreach (IEdmNavigationTargetMapping targetMapping in this.NavigationTargets)
+            {
+                if (targetMapping.NavigationProperty == property)
+                {
+                    return targetMapping.TargetEntitySet;
+                }
+            }
+
+            return null;
+        }
+
+        protected override IEnumerable<IEdmVocabularyAnnotation> ComputeInlineVocabularyAnnotations()
+        {
+            return this.Model.WrapInlineVocabularyAnnotations(this, this.container.Context);
+        }
+
+        private IEdmEntityType ComputeElementType()
+        {
+            return this.container.Context.FindType(this.entitySet.EntityType) as IEdmEntityType ?? new UnresolvedEntityType(this.entitySet.EntityType, this.Location);
+        }
+
+        private IEnumerable<IEdmNavigationTargetMapping> ComputeNavigationTargets()
+        {
+            List<IEdmNavigationTargetMapping> targets = new List<IEdmNavigationTargetMapping>();
+
+            foreach (IEdmNavigationProperty navigationProperty in this.ElementType.NavigationProperties())
+            {
+                IEdmEntitySet target = this.FindNavigationTargetHelper(navigationProperty);
+                if (target != null)
+                {
+                    targets.Add(new EdmNavigationTargetMapping(navigationProperty, target));
+                }
+            }
+
+            foreach (IEdmEntityType derivedType in this.Model.FindAllDerivedTypes(this.ElementType))
+            {
+                foreach (IEdmNavigationProperty navigationProperty in derivedType.DeclaredNavigationProperties())
+                {
+                    IEdmEntitySet target = this.FindNavigationTargetHelper(navigationProperty);
+                    if (target != null)
+                    {
+                        targets.Add(new EdmNavigationTargetMapping(navigationProperty, target));
+                    }
+                }
+            }
+
+            return targets;
+        }
+
+        private IEdmEntitySet FindNavigationTargetHelper(IEdmNavigationProperty property)
+        {
             CsdlSemanticsNavigationProperty navigationProperty = property as CsdlSemanticsNavigationProperty;
             if (navigationProperty != null)
             {
@@ -118,46 +169,8 @@ namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
                     }
                 }
             }
-           
+
             return null;
-        }
-
-        protected override IEnumerable<IEdmVocabularyAnnotation> ComputeInlineVocabularyAnnotations()
-        {
-            return this.Model.WrapInlineVocabularyAnnotations(this, this.container.Context);
-        }
-
-        private IEdmEntityType ComputeElementType()
-        {
-            return this.container.Context.FindType(this.entitySet.EntityType) as IEdmEntityType ?? new UnresolvedEntityType(this.entitySet.EntityType, this.Location);
-        }
-
-        private IEnumerable<IEdmNavigationTargetMapping> ComputeNavigationTargets()
-        {
-            List<IEdmNavigationTargetMapping> targets = new List<IEdmNavigationTargetMapping>();
-
-            foreach (IEdmNavigationProperty navigationProperty in this.ElementType.NavigationProperties())
-            {
-                IEdmEntitySet target = this.FindNavigationTarget(navigationProperty);
-                if (target != null)
-                {
-                    targets.Add(new EdmNavigationTargetMapping(navigationProperty, target));
-                }
-            }
-
-            foreach (IEdmEntityType derivedType in this.Model.FindAllDerivedTypes(this.ElementType))
-            {
-                foreach (IEdmNavigationProperty navigationProperty in derivedType.DeclaredNavigationProperties())
-                {
-                    IEdmEntitySet target = this.FindNavigationTarget(navigationProperty);
-                    if (target != null)
-                    {
-                        targets.Add(new EdmNavigationTargetMapping(navigationProperty, target));
-                    }
-                }
-            }
-
-            return targets;
         }
     }
 }

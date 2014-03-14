@@ -18,14 +18,14 @@ namespace Microsoft.Data.OData
     using System;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
-    using System.IO;
-    using System.Text;
 #if ODATALIB_ASYNC
     using System.Threading.Tasks;
 #endif
     using Microsoft.Data.Edm;
-    using Microsoft.Data.OData.Atom;
-    using Microsoft.Data.OData.Json;
+    using Microsoft.Data.Edm.Values;
+    using Microsoft.Data.OData.Evaluation;
+    using Microsoft.Data.OData.Metadata;
+
     #endregion Namespaces
 
     /// <summary>
@@ -49,11 +49,14 @@ namespace Microsoft.Data.OData
         /// <summary>true if the input should be read synchronously; false if it should be read asynchronously.</summary>
         private readonly bool synchronous;
 
+        /// <summary>The optional URL resolver to perform custom URL resolution for URLs read from the payload.</summary>
+        private readonly IODataUrlResolver urlResolver;
+
         /// <summary>The model to use.</summary>
         private readonly IEdmModel model;
 
-        /// <summary>The optional URL resolver to perform custom URL resolution for URLs read from the payload.</summary>
-        private readonly IODataUrlResolver urlResolver;
+        /// <summary>The type resolver to use.</summary>
+        private readonly EdmTypeResolver edmTypeResolver;
 
         /// <summary>Set to true if the input was disposed.</summary>
         private bool disposed;
@@ -87,6 +90,7 @@ namespace Microsoft.Data.OData
             this.synchronous = synchronous;
             this.model = model;
             this.urlResolver = urlResolver;
+            this.edmTypeResolver = new EdmTypeReaderResolver(this.Model, this.MessageReaderSettings.ReaderBehavior, this.Version);
         }
 
         /// <summary>
@@ -146,6 +150,18 @@ namespace Microsoft.Data.OData
             {
                 DebugUtils.CheckNoExternalCallers();
                 return this.model;
+            }
+        }
+        
+        /// <summary>
+        /// The type resolver to use.
+        /// </summary>
+        internal EdmTypeResolver EdmTypeResolver
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.edmTypeResolver;
             }
         }
 
@@ -237,166 +253,12 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Creates an instance of the input context for the specified format.
-        /// </summary>
-        /// <param name="format">The format to create the context for.</param>
-        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <returns>The newly created input context.</returns>
-        internal static ODataInputContext CreateInputContext(
-            ODataFormat format,
-            ODataPayloadKind readerPayloadKind,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            if (format == ODataFormat.Atom)
-            {
-                return ODataAtomInputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.VerboseJson)
-            {
-                return ODataJsonInputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.Metadata)
-            {
-                return ODataMetadataInputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver);
-            }
-            
-            if (format == ODataFormat.Batch || format == ODataFormat.RawValue)
-            {
-                return ODataRawInputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver,
-                    readerPayloadKind);
-            }
-
-            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataInputContext_CreateInputContext_UnrecognizedFormat));
-        }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an instance of the input context for the specified format.
-        /// </summary>
-        /// <param name="format">The format to create the context for.</param>
-        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <returns>Task which when completed returned the newly created input context.</returns>
-        internal static Task<ODataInputContext> CreateInputContextAsync(
-            ODataFormat format,
-            ODataPayloadKind readerPayloadKind,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format != ODataFormat.Metadata, "Async reading of metadata documents is not supported.");
-            Debug.Assert(readerPayloadKind != ODataPayloadKind.MetadataDocument, "Async reading of metadata documents is not supported.");
-
-            if (format == ODataFormat.Atom)
-            {
-                return ODataAtomInputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.VerboseJson)
-            {
-                return ODataJsonInputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.Batch || format == ODataFormat.RawValue)
-            {
-                return ODataRawInputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageReaderSettings,
-                    version,
-                    readingResponse,
-                    model,
-                    urlResolver,
-                    readerPayloadKind);
-            }
-
-            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataInputContext_CreateInputContext_UnrecognizedFormat));
-        }
-#endif
-
-        /// <summary>
         /// Creates an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base entity type for the entries in the feed.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        internal virtual ODataReader CreateFeedReader(IEdmEntityType expectedBaseEntityType)
+        internal virtual ODataReader CreateFeedReader(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Feed);
@@ -406,9 +268,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously creates an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base entity type for the entries in the feed.</param>
         /// <returns>Task which when completed returns the newly created <see cref="ODataReader"/>.</returns>
-        internal virtual Task<ODataReader> CreateFeedReaderAsync(IEdmEntityType expectedBaseEntityType)
+        internal virtual Task<ODataReader> CreateFeedReaderAsync(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Feed);
@@ -418,9 +281,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        internal virtual ODataReader CreateEntryReader(IEdmEntityType expectedEntityType)
+        internal virtual ODataReader CreateEntryReader(IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Entry);
@@ -430,9 +294,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
         /// <returns>Task which when completed returns the newly created <see cref="ODataReader"/>.</returns>
-        internal virtual Task<ODataReader> CreateEntryReaderAsync(IEdmEntityType expectedEntityType)
+        internal virtual Task<ODataReader> CreateEntryReaderAsync(IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Entry);
@@ -559,9 +424,10 @@ namespace Microsoft.Data.OData
         /// Read the property from the input and 
         /// return an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="property">The <see cref="IEdmProperty"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         /// <returns>An <see cref="ODataProperty"/> representing the read property.</returns>
-        internal virtual ODataProperty ReadProperty(IEdmTypeReference expectedPropertyTypeReference)
+        internal virtual ODataProperty ReadProperty(IEdmStructuralProperty property, IEdmTypeReference expectedPropertyTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Property);
@@ -572,9 +438,10 @@ namespace Microsoft.Data.OData
         /// Asynchronously read the property from the input and 
         /// return an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="property">The <see cref="IEdmProperty"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         /// <returns>Task which when completed returns an <see cref="ODataProperty"/> representing the read property.</returns>
-        internal virtual Task<ODataProperty> ReadPropertyAsync(IEdmTypeReference expectedPropertyTypeReference)
+        internal virtual Task<ODataProperty> ReadPropertyAsync(IEdmStructuralProperty property, IEdmTypeReference expectedPropertyTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Property);
@@ -606,8 +473,9 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Read a set of top-level entity reference links.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
         /// <returns>An <see cref="ODataEntityReferenceLinks"/> representing the read links.</returns>
-        internal virtual ODataEntityReferenceLinks ReadEntityReferenceLinks()
+        internal virtual ODataEntityReferenceLinks ReadEntityReferenceLinks(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLinks);
@@ -617,8 +485,9 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously read a set of top-level entity reference links.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
         /// <returns>Task which when completed returns an <see cref="ODataEntityReferenceLinks"/> representing the read links.</returns>
-        internal virtual Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync()
+        internal virtual Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLinks);
@@ -628,8 +497,9 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Read a top-level entity reference link.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
         /// <returns>An <see cref="ODataEntityReferenceLink"/> representing the read entity reference link.</returns>
-        internal virtual ODataEntityReferenceLink ReadEntityReferenceLink()
+        internal virtual ODataEntityReferenceLink ReadEntityReferenceLink(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLink);
@@ -639,8 +509,9 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously read a top-level entity reference link.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
         /// <returns>Task which when completed returns an <see cref="ODataEntityReferenceLink"/> representing the read entity reference link.</returns>
-        internal virtual Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync()
+        internal virtual Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLink);
@@ -722,6 +593,30 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
 
             return new DuplicatePropertyNamesChecker(this.MessageReaderSettings.ReaderBehavior.AllowDuplicatePropertyNames, this.ReadingResponse);
+        }
+
+        /// <summary>
+        /// Method to use the custom URL resolver to resolve a base URI and a payload URI.
+        /// This method returns null if not custom resolution is desired.
+        /// If the method returns a non-null URL that value will be used without further validation.
+        /// </summary>
+        /// <param name="baseUri">The (optional) base URI to use for the resolution.</param>
+        /// <param name="payloadUri">The URI read from the payload.</param>
+        /// <returns>
+        /// A <see cref="Uri"/> instance that reflects the custom resolution of the method arguments
+        /// into a URL or null if no custom resolution is desired; in that case the default resolution is used.
+        /// </returns>
+        internal Uri ResolveUri(Uri baseUri, Uri payloadUri)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(payloadUri != null, "uri != null");
+
+            if (this.UrlResolver != null)
+            {
+                return this.UrlResolver.ResolveUrl(baseUri, payloadUri);
+            }
+
+            return null;
         }
 
         /// <summary>

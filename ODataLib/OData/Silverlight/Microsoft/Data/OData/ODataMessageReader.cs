@@ -32,6 +32,7 @@ namespace Microsoft.Data.OData
     /// <summary>
     /// Reader class used to read all OData payloads (entries, feeds, metadata documents, service documents, etc.).
     /// </summary>
+    [SuppressMessage("Microsoft.Maintainability", "CA1506:AvoidExcessiveClassCoupling", Justification = "Main entry point for reader functionality")]
     public sealed class ODataMessageReader : IDisposable
     {
         /// <summary>The message for which the message reader was created.</summary>
@@ -52,6 +53,9 @@ namespace Microsoft.Data.OData
         /// <summary>The optional URL resolver to perform custom URL resolution for URLs read from the payload.</summary>
         private readonly IODataUrlResolver urlResolver;
 
+        /// <summary>The resolver to use when determining an entity set's element type.</summary>
+        private readonly EdmTypeResolver edmTypeResolver;
+
         /// <summary>Flag to ensure that only a single read method is called on the message reader.</summary>
         private bool readMethodCalled;
 
@@ -62,36 +66,39 @@ namespace Microsoft.Data.OData
         private ODataInputContext inputContext;
 
         /// <summary>The payload kind of the payload to be read with this reader.</summary>
-        /// <remarks>This field is either set by accessing the GetFormat method or implicitly when one of the read (or reader creation) methods is called.</remarks>
+        /// <remarks>This field is set implicitly when one of the read (or reader creation) methods is called.</remarks>
         private ODataPayloadKind readerPayloadKind = ODataPayloadKind.Unsupported;
 
         /// <summary>The <see cref="ODataFormat"/> of the payload to be read with this reader.</summary>
-        /// <remarks>This field is either set by accessing the GetFormat method or implicitly when one of the read (or reader creation) methods is called.</remarks>
+        /// <remarks>This field is set implicitly when one of the read (or reader creation) methods is called.</remarks>
         private ODataFormat format;
 
+        /// <summary>The <see cref="MediaType"/> parsed from the content type header.</summary>
+        /// <remarks>This field is set implicitly when one of the read (or reader creation) methods is called.</remarks>
+        private MediaType contentType;
+
         /// <summary>The <see cref="Encoding"/> of the payload to be read with this reader.</summary>
-        /// <remarks>This field is either set by accessing the GetFormat method or implicitly when one of the read (or reader creation) methods is called.</remarks>
+        /// <remarks>This field is set implicitly when one of the read (or reader creation) methods is called.</remarks>
         private Encoding encoding;
 
         /// <summary>The batch boundary string if the payload to be read is a batch request or response.</summary>
-        /// <remarks>This is either set by accessing the GetFormat method or implicitly when the CreateBatchReader method is called.</remarks>
+        /// <remarks>This is set implicitly when the CreateBatchReader method is called.</remarks>
         private string batchBoundary;
 
         /// <summary>The media type resolver to use when interpreting the incoming content type.</summary>
         private MediaTypeResolver mediaTypeResolver;
 
-        /// <summary>
-        /// Creates a new ODataMessageReader for the given request message.
-        /// </summary>
+        /// <summary>Storage for format specific states from payload kind detection.</summary>
+        private Dictionary<ODataFormat, object> payloadKindDetectionFormatStates;
+
+        /// <summary>Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageReader" /> for the given request message.</summary>
         /// <param name="requestMessage">The request message for which to create the reader.</param>
         public ODataMessageReader(IODataRequestMessage requestMessage)
             : this(requestMessage, new ODataMessageReaderSettings())
         {
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageReader for the given request message and message reader settings.
-        /// </summary>
+        /// <summary>Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageReader" /> for the given request message and message reader settings.</summary>
         /// <param name="requestMessage">The request message for which to create the reader.</param>
         /// <param name="settings">The message reader settings to use for reading the message payload.</param>
         public ODataMessageReader(IODataRequestMessage requestMessage, ODataMessageReaderSettings settings)
@@ -118,22 +125,19 @@ namespace Microsoft.Data.OData
             this.urlResolver = requestMessage as IODataUrlResolver;
             this.version = ODataUtilsInternal.GetDataServiceVersion(this.message, this.settings.MaxProtocolVersion);
             this.model = model ?? EdmCoreModel.Instance;
+            this.edmTypeResolver = new EdmTypeReaderResolver(this.model, this.settings.ReaderBehavior, this.version);
 
             ODataVersionChecker.CheckVersionSupported(this.version, this.settings);
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageReader for the given response message.
-        /// </summary>
+        /// <summary>Creates a new <see cref="T:System.Data.OData.ODataMessageReader" /> for the given response message.</summary>
         /// <param name="responseMessage">The response message for which to create the reader.</param>
         public ODataMessageReader(IODataResponseMessage responseMessage)
             : this(responseMessage, new ODataMessageReaderSettings())
         {
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageReader for the given response message and message reader settings.
-        /// </summary>
+        /// <summary>Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageReader" /> for the given response message and message reader settings.</summary>
         /// <param name="responseMessage">The response message for which to create the reader.</param>
         /// <param name="settings">The message reader settings to use for reading the message payload.</param>
         public ODataMessageReader(IODataResponseMessage responseMessage, ODataMessageReaderSettings settings)
@@ -160,8 +164,29 @@ namespace Microsoft.Data.OData
             this.urlResolver = responseMessage as IODataUrlResolver;
             this.version = ODataUtilsInternal.GetDataServiceVersion(this.message, this.settings.MaxProtocolVersion);
             this.model = model ?? EdmCoreModel.Instance;
+            this.edmTypeResolver = new EdmTypeReaderResolver(this.model, this.settings.ReaderBehavior, this.version);
+
+            // If the Preference-Applied header on the response message contains an annotation filter, we set the filter
+            // to the reader settings if it's not already set, so that we would only read annotations that satisfy the filter.
+            string annotationFilter = responseMessage.PreferenceAppliedHeader().AnnotationFilter;
+            if (this.settings.ShouldIncludeAnnotation == null && !string.IsNullOrEmpty(annotationFilter))
+            {
+                this.settings.ShouldIncludeAnnotation = ODataUtils.CreateAnnotationFilter(annotationFilter);
+            }
 
             ODataVersionChecker.CheckVersionSupported(this.version, this.settings);
+        }
+
+        /// <summary>
+        /// The message reader settings to use when reading the message payload.
+        /// </summary>
+        internal ODataMessageReaderSettings Settings
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.settings;
+            }
         }
 
         /// <summary>
@@ -173,22 +198,14 @@ namespace Microsoft.Data.OData
             {
                 if (this.mediaTypeResolver == null)
                 {
-                    // Allow plain "application/json" and treat it the same as if it had "odata=verbose" when the version is less than 3.
-                    bool shouldPlainAppJsonImplyVerboseJson = this.version < ODataVersion.V3;
-
-                    bool shouldAppXmlAndAppAtomXmlBeInterchangeable = 
-                        this.version < ODataVersion.V3 && this.settings.ReaderBehavior.FormatBehaviorKind == ODataBehaviorKind.WcfDataServicesClient;
-                    
-                    this.mediaTypeResolver = new MediaTypeResolver(shouldPlainAppJsonImplyVerboseJson, shouldAppXmlAndAppAtomXmlBeInterchangeable);
+                    this.mediaTypeResolver = MediaTypeResolver.CreateReaderMediaTypeResolver(this.version, this.settings.ReaderBehavior.FormatBehaviorKind);
                 }
 
                 return this.mediaTypeResolver;
             }
         }
 
-        /// <summary>
-        /// Determines the potential payload kinds and formats of the payload being read and returns it.
-        /// </summary>
+        /// <summary>Determines the potential payload kinds and formats of the payload being read and returns it.</summary>
         /// <returns>The set of potential payload kinds and formats for the payload being read by this reader.</returns>
         /// <remarks>When this method is called it first analyzes the content type and determines whether there
         /// are multiple matching payload kinds registered for the message's content type. If there are, it then
@@ -205,12 +222,12 @@ namespace Microsoft.Data.OData
             }
 
             IEnumerable<ODataPayloadKindDetectionResult> payloadKindsFromContentType;
-            MediaType contentType;
-            Encoding contentEncoding;
-            if (this.TryGetSinglePayloadKindResultFromContentType(out payloadKindsFromContentType, out contentType, out contentEncoding))
+            if (this.TryGetSinglePayloadKindResultFromContentType(out payloadKindsFromContentType))
             {
                 return payloadKindsFromContentType;
             }
+
+            this.payloadKindDetectionFormatStates = new Dictionary<ODataFormat, object>(ReferenceEqualityComparer<ODataFormat>.Instance);
 
             // Otherwise we have to do sniffing
             List<ODataPayloadKindDetectionResult> detectedPayloadKinds = new List<ODataPayloadKindDetectionResult>();
@@ -224,8 +241,8 @@ namespace Microsoft.Data.OData
                 foreach (IGrouping<ODataFormat, ODataPayloadKindDetectionResult> payloadKindGroup in payloadKindFromContentTypeGroups)
                 {
                     ODataPayloadKindDetectionInfo detectionInfo = new ODataPayloadKindDetectionInfo(
-                        contentType,
-                        contentEncoding,
+                        this.contentType,
+                        this.encoding,
                         this.settings, 
                         this.model,
                         payloadKindGroup.Select(pkg => pkg.PayloadKind));
@@ -247,6 +264,8 @@ namespace Microsoft.Data.OData
                             }
                         }
                     }
+
+                    this.payloadKindDetectionFormatStates.Add(payloadKindGroup.Key, detectionInfo.PayloadKindDetectionFormatState);
                 }
             }
             finally
@@ -263,9 +282,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Determines the potential payload kinds and formats of the payload being read and returns it.
-        /// </summary>
+        /// <summary>Determines the potential payload kinds and formats of the payload being read and returns it.</summary>
         /// <returns>The set of potential payload kinds and formats for the payload being read by this reader.</returns>
         /// <remarks>When this method is called it first analyzes the content type and determines whether there
         /// are multiple matching payload kinds registered for the message's content type. If there are, it then
@@ -283,17 +300,19 @@ namespace Microsoft.Data.OData
             }
 
             IEnumerable<ODataPayloadKindDetectionResult> payloadKindsFromContentType;
-            MediaType contentType;
-            Encoding contentEncoding;
-            if (this.TryGetSinglePayloadKindResultFromContentType(out payloadKindsFromContentType, out contentType, out contentEncoding))
+            if (this.TryGetSinglePayloadKindResultFromContentType(out payloadKindsFromContentType))
             {
                 return TaskUtils.GetCompletedTask(payloadKindsFromContentType);
             }
 
+            // The dictionary is filled by the GetPayloadKindDetectionTasks below.
+            this.payloadKindDetectionFormatStates = new Dictionary<ODataFormat, object>(ReferenceEqualityComparer<ODataFormat>.Instance);
+
             // Otherwise we have to do sniffing
             List<ODataPayloadKindDetectionResult> detectedPayloadKinds = new List<ODataPayloadKindDetectionResult>();
 
-            return Task.Factory.Iterate(this.GetPayloadKindDetectionTasks(contentType, contentEncoding, payloadKindsFromContentType, detectedPayloadKinds))
+            // NOTE: this relies on the lazy eval of the enumerator
+            return Task.Factory.Iterate(this.GetPayloadKindDetectionTasks(payloadKindsFromContentType, detectedPayloadKinds))
                 .FollowAlwaysWith(
                     t =>
                     {
@@ -312,13 +331,11 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataReader" /> to read a feed.
-        /// </summary>
+        /// <summary>Creates an <see cref="T:Microsoft.Data.OData.ODataReader" /> to read a feed.</summary>
         /// <returns>The created reader.</returns>
         public ODataReader CreateODataFeedReader()
         {
-            return this.CreateODataFeedReader(null);
+            return this.CreateODataFeedReader(/*entitySet*/null, /*expectedBaseEntityType*/null);
         }
 
         /// <summary>
@@ -328,20 +345,30 @@ namespace Microsoft.Data.OData
         /// <returns>The created reader.</returns>
         public ODataReader CreateODataFeedReader(IEdmEntityType expectedBaseEntityType)
         {
-            this.VerifyCanCreateODataFeedReader(expectedBaseEntityType);
+            return this.CreateODataFeedReader(/*entitySet*/null, expectedBaseEntityType);
+        }
+
+        /// <summary>
+        /// Creates an <see cref="ODataReader" /> to read a feed.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
+        /// <param name="expectedBaseEntityType">The expected base type for the entities in the feed.</param>
+        /// <returns>The created reader.</returns>
+        public ODataReader CreateODataFeedReader(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
+        {
+            this.VerifyCanCreateODataFeedReader(entitySet, expectedBaseEntityType);
+            expectedBaseEntityType = expectedBaseEntityType ?? this.edmTypeResolver.GetElementType(entitySet);
             return this.ReadFromInput(
-                (context) => context.CreateFeedReader(expectedBaseEntityType),
+                (context) => context.CreateFeedReader(entitySet, expectedBaseEntityType),
                 ODataPayloadKind.Feed);
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataReader" /> to read a feed.
-        /// </summary>
+        /// <summary>Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataReader" /> to read a feed.</summary>
         /// <returns>A running task for the created reader.</returns>
         public Task<ODataReader> CreateODataFeedReaderAsync()
         {
-            return this.CreateODataFeedReaderAsync(null);
+            return this.CreateODataFeedReaderAsync(/*entitySet*/null, /*entityType*/null);
         }
 
         /// <summary>
@@ -351,66 +378,96 @@ namespace Microsoft.Data.OData
         /// <returns>A running task for the created reader.</returns>
         public Task<ODataReader> CreateODataFeedReaderAsync(IEdmEntityType expectedBaseEntityType)
         {
-            this.VerifyCanCreateODataFeedReader(expectedBaseEntityType);
+            return this.CreateODataFeedReaderAsync(/*entitySet*/null, expectedBaseEntityType);
+        }
+
+        /// <summary>
+        /// Asynchronously creates an <see cref="ODataReader" /> to read a feed.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
+        /// <param name="expectedBaseEntityType">The expected base type for the entities in the feed.</param>
+        /// <returns>A running task for the created reader.</returns>
+        public Task<ODataReader> CreateODataFeedReaderAsync(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
+        {
+            this.VerifyCanCreateODataFeedReader(entitySet, expectedBaseEntityType);
+            expectedBaseEntityType = expectedBaseEntityType ?? this.edmTypeResolver.GetElementType(entitySet);
             return this.ReadFromInputAsync(
-                (context) => context.CreateFeedReaderAsync(expectedBaseEntityType),
+                (context) => context.CreateFeedReaderAsync(entitySet, expectedBaseEntityType),
                 ODataPayloadKind.Feed);
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataReader" /> to read an entry.
-        /// </summary>
+        /// <summary>Creates an <see cref="T:Microsoft.Data.OData.ODataReader" /> to read an entry.</summary>
         /// <returns>The created reader.</returns>
         public ODataReader CreateODataEntryReader()
         {
-            return this.CreateODataEntryReader(null);
+            return this.CreateODataEntryReader(/*entitySet*/null, /*entityType*/null);
         }
 
         /// <summary>
         /// Creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
-        /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
+        /// <param name="entityType">The expected entity type for the entry to be read.</param>
         /// <returns>The created reader.</returns>
-        public ODataReader CreateODataEntryReader(IEdmEntityType expectedEntityType)
+        public ODataReader CreateODataEntryReader(IEdmEntityType entityType)
         {
-            this.VerifyCanCreateODataEntryReader(expectedEntityType);
+            return this.CreateODataEntryReader(/*entitySet*/null, entityType);
+        }
+
+        /// <summary>
+        /// Creates an <see cref="ODataReader" /> to read an entry.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
+        /// <param name="entityType">The expected entity type for the entry to be read.</param>
+        /// <returns>The created reader.</returns>
+        public ODataReader CreateODataEntryReader(IEdmEntitySet entitySet, IEdmEntityType entityType)
+        {
+            this.VerifyCanCreateODataEntryReader(entitySet, entityType);
+            entityType = entityType ?? this.edmTypeResolver.GetElementType(entitySet);
             return this.ReadFromInput(
-                (context) => context.CreateEntryReader(expectedEntityType),
+                (context) => context.CreateEntryReader(entitySet, entityType),
                 ODataPayloadKind.Entry);
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataReader" /> to read an entry.
-        /// </summary>
+        /// <summary>Asynchronously creates an <see cref="T:System.Data.OData.ODataReader" /> to read an entry.</summary>
         /// <returns>A running task for the created reader.</returns>
         public Task<ODataReader> CreateODataEntryReaderAsync()
         {
-            return this.CreateODataEntryReaderAsync(null);
+            return this.CreateODataEntryReaderAsync(/*entitySet*/null, /*entityType*/null);
         }
 
         /// <summary>
         /// Asynchronously creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
-        /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
+        /// <param name="entityType">The expected entity type for the entry to be read.</param>
         /// <returns>A running task for the created reader.</returns>
-        public Task<ODataReader> CreateODataEntryReaderAsync(IEdmEntityType expectedEntityType)
+        public Task<ODataReader> CreateODataEntryReaderAsync(IEdmEntityType entityType)
         {
-            this.VerifyCanCreateODataEntryReader(expectedEntityType);
+            return this.CreateODataEntryReaderAsync(/*entitySet*/null, entityType);
+        }
+
+        /// <summary>
+        /// Asynchronously creates an <see cref="ODataReader" /> to read an entry.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
+        /// <param name="entityType">The expected entity type for the entry to be read.</param>
+        /// <returns>A running task for the created reader.</returns>
+        public Task<ODataReader> CreateODataEntryReaderAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
+        {
+            this.VerifyCanCreateODataEntryReader(entitySet, entityType);
+            entityType = entityType ?? this.edmTypeResolver.GetElementType(entitySet);
             return this.ReadFromInputAsync(
-                (context) => context.CreateEntryReaderAsync(expectedEntityType),
+                (context) => context.CreateEntryReaderAsync(entitySet, entityType),
                 ODataPayloadKind.Entry);
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataCollectionReader" /> to read a collection of primitive or complex values (as result of a service operation invocation).
-        /// </summary>
+        /// <summary>Creates an <see cref="T:Microsoft.Data.OData.ODataCollectionReader" /> to read a collection of primitive or complex values (as result of a service operation invocation).</summary>
         /// <returns>The created collection reader.</returns>
         public ODataCollectionReader CreateODataCollectionReader()
         {
-            return this.CreateODataCollectionReader(null);
+            return this.CreateODataCollectionReader(null /*expectedItemTypeReference*/);
         }
 
         /// <summary>
@@ -427,13 +484,11 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataCollectionReader" /> to read a collection of primitive or complex values (as result of a service operation invocation).
-        /// </summary>
+        /// <summary>Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataCollectionReader" /> to read a collection of primitive or complex values (as result of a service operation invocation).</summary>
         /// <returns>A running task for the created collection reader.</returns>
         public Task<ODataCollectionReader> CreateODataCollectionReaderAsync()
         {
-            return this.CreateODataCollectionReaderAsync(null);
+            return this.CreateODataCollectionReaderAsync(null /*expectedItemTypeReference*/);
         }
 
         /// <summary>
@@ -448,11 +503,10 @@ namespace Microsoft.Data.OData
                 (context) => context.CreateCollectionReaderAsync(expectedItemTypeReference),
                 ODataPayloadKind.Collection);
         }
+
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataBatchReader" /> to read a batch of requests or responses.
-        /// </summary>
+        /// <summary>Creates an <see cref="T:Microsoft.Data.OData.ODataBatchReader" /> to read a batch of requests or responses.</summary>
         /// <returns>The created batch reader.</returns>
         public ODataBatchReader CreateODataBatchReader()
         {
@@ -463,9 +517,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataBatchReader" /> to read a batch of requests or responses.
-        /// </summary>
+        /// <summary>Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataBatchReader" /> to read a batch of requests or responses.</summary>
         /// <returns>A running task for the created batch reader.</returns>
         public Task<ODataBatchReader> CreateODataBatchReaderAsync()
         {
@@ -504,9 +556,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Reads a service document payload.
-        /// </summary>
+        /// <summary>Reads a service document payload.</summary>
         /// <returns>The service document read.</returns>
         public ODataWorkspace ReadServiceDocument()
         {
@@ -517,9 +567,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads a service document payload.
-        /// </summary>
+        /// <summary>Asynchronously reads a service document payload.</summary>
         /// <returns>A task representing the asynchronous operation of reading the service document.</returns>
         public Task<ODataWorkspace> ReadServiceDocumentAsync()
         {
@@ -530,13 +578,11 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Reads an <see cref="ODataProperty"/> as message payload.
-        /// </summary>
+        /// <summary>Reads an <see cref="T:Microsoft.Data.OData.ODataProperty" /> as message payload.</summary>
         /// <returns>The property read from the payload.</returns>
         public ODataProperty ReadProperty()
         {
-            return this.ReadProperty(null);
+            return this.ReadProperty((IEdmTypeReference)null);
         }
 
         /// <summary>
@@ -548,18 +594,29 @@ namespace Microsoft.Data.OData
         {
             this.VerifyCanReadProperty(expectedPropertyTypeReference);
             return this.ReadFromInput(
-                (context) => context.ReadProperty(expectedPropertyTypeReference),
+                (context) => context.ReadProperty(/*property*/null, expectedPropertyTypeReference),
+                ODataPayloadKind.Property);
+        }
+
+        /// <summary>
+        /// Reads an <see cref="ODataProperty"/> as message payload.
+        /// </summary>
+        /// <param name="property">The metadata of the property to read.</param>
+        /// <returns>The property read from the payload.</returns>
+        public ODataProperty ReadProperty(IEdmStructuralProperty property)
+        {
+            this.VerifyCanReadProperty(property);
+            return this.ReadFromInput(
+                (context) => context.ReadProperty(property, property.Type),
                 ODataPayloadKind.Property);
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads an <see cref="ODataProperty"/> as message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads an <see cref="T:Microsoft.Data.OData.ODataProperty" /> as message payload.</summary>
         /// <returns>A task representing the asynchronous operation of reading the property.</returns>
         public Task<ODataProperty> ReadPropertyAsync()
         {
-            return this.ReadPropertyAsync(null);
+            return this.ReadPropertyAsync((IEdmTypeReference)null);
         }
 
         /// <summary>
@@ -571,15 +628,27 @@ namespace Microsoft.Data.OData
         {
             this.VerifyCanReadProperty(expectedPropertyTypeReference);
             return this.ReadFromInputAsync(
-                (context) => context.ReadPropertyAsync(expectedPropertyTypeReference),
+                (context) => context.ReadPropertyAsync(/*propertyOrFunctionImport*/null, expectedPropertyTypeReference),
                 ODataPayloadKind.Property);
         }
-#endif
 
         /// <summary>
-        /// Reads an <see cref="ODataError"/> as the message payload.
+        /// Asynchronously reads an <see cref="ODataProperty"/> as message payload.
         /// </summary>
-        /// <returns>The <see cref="ODataError"/> read from the message payload.</returns>
+        /// <param name="property">The metadata of the property to read.</param>
+        /// <returns>A task representing the asynchronous operation of reading the property.</returns>
+        public Task<ODataProperty> ReadPropertyAsync(IEdmStructuralProperty property)
+        {
+            this.VerifyCanReadProperty(property);
+            return this.ReadFromInputAsync(
+                (context) => context.ReadPropertyAsync(property, property.Type),
+                ODataPayloadKind.Property);
+        }
+
+#endif
+
+        /// <summary>Reads an <see cref="T:Microsoft.Data.OData.ODataError" /> as the message payload.</summary>
+        /// <returns>The <see cref="T:Microsoft.Data.OData.ODataError" /> read from the message payload.</returns>
         public ODataError ReadError()
         {
             this.VerifyCanReadError();
@@ -589,9 +658,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reades an <see cref="ODataError"/> as the message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads an <see cref="T:Microsoft.Data.OData.ODataError" /> as the message payload.</summary>
         /// <returns>A task representing the asynchronous operation of reading the error.</returns>
         public Task<ODataError> ReadErrorAsync()
         {
@@ -602,54 +669,86 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Reads the result of a $links query (entity reference links) as the message payload.
-        /// </summary>
+        /// <summary>Reads the result of a $links query (entity reference links) as the message payload.</summary>
         /// <returns>The entity reference links read as message payload.</returns>
         public ODataEntityReferenceLinks ReadEntityReferenceLinks()
         {
-            this.VerifyCanReadEntityReferenceLinks();
+            return this.ReadEntityReferenceLinks(/*navigationProperty*/null);
+        }
+
+        /// <summary>
+        /// Reads the result of a $links query (entity reference links) as the message payload.
+        /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
+        /// <returns>The entity reference links read as message payload.</returns>
+        public ODataEntityReferenceLinks ReadEntityReferenceLinks(IEdmNavigationProperty navigationProperty)
+        {
+            this.VerifyCanReadEntityReferenceLinks(navigationProperty);
             return this.ReadFromInput(
-                (context) => context.ReadEntityReferenceLinks(),
+                (context) => context.ReadEntityReferenceLinks(navigationProperty),
                 ODataPayloadKind.EntityReferenceLinks);
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads the result of a $links query as the message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads the result of a $links query as the message payload.</summary>
         /// <returns>A task representing the asynchronous reading of the entity reference links.</returns>
         public Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync()
         {
-            this.VerifyCanReadEntityReferenceLinks();
+            return this.ReadEntityReferenceLinksAsync(/*navigationProperty*/null);
+        }
+
+        /// <summary>
+        /// Asynchronously reads the result of a $links query as the message payload.
+        /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
+        /// <returns>A task representing the asynchronous reading of the entity reference links.</returns>
+        public Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync(IEdmNavigationProperty navigationProperty)
+        {
+            this.VerifyCanReadEntityReferenceLinks(navigationProperty);
             return this.ReadFromInputAsync(
-                (context) => context.ReadEntityReferenceLinksAsync(),
+                (context) => context.ReadEntityReferenceLinksAsync(navigationProperty),
                 ODataPayloadKind.EntityReferenceLinks);
         }
 #endif
 
-        /// <summary>
-        /// Reads a singleton result of a $links query (entity reference link) as the message payload.
-        /// </summary>
+        /// <summary>Reads a singleton result of a $links query (entity reference link) as the message payload.</summary>
         /// <returns>The entity reference link read from the message payload.</returns>
         public ODataEntityReferenceLink ReadEntityReferenceLink()
         {
+            return this.ReadEntityReferenceLink(/*navigationProperty*/null);
+        }
+
+        /// <summary>
+        /// Reads a singleton result of a $links query (entity reference link) as the message payload.
+        /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
+        /// <returns>The entity reference link read from the message payload.</returns>
+        public ODataEntityReferenceLink ReadEntityReferenceLink(IEdmNavigationProperty navigationProperty)
+        {
             this.VerifyCanReadEntityReferenceLink();
             return this.ReadFromInput(
-                (context) => context.ReadEntityReferenceLink(),
+                (context) => context.ReadEntityReferenceLink(navigationProperty),
                 ODataPayloadKind.EntityReferenceLink);
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads a singleton result of a $links query (entity reference link) as the message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads a singleton result of a $links query (entity reference link) as the message payload.</summary>
         /// <returns>A running task representing the reading of the entity reference link.</returns>
         public Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync()
         {
+            return this.ReadEntityReferenceLinkAsync(/*navigationProperty*/null);
+        }
+
+        /// <summary>
+        /// Asynchronously reads a singleton result of a $links query (entity reference link) as the message payload.
+        /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
+        /// <returns>A running task representing the reading of the entity reference link.</returns>
+        public Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync(IEdmNavigationProperty navigationProperty)
+        {
             this.VerifyCanReadEntityReferenceLink();
             return this.ReadFromInputAsync(
-                (context) => context.ReadEntityReferenceLinkAsync(),
+                (context) => context.ReadEntityReferenceLinkAsync(navigationProperty),
                 ODataPayloadKind.EntityReferenceLink);
         }
 #endif
@@ -684,10 +783,8 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Reads the message body as metadata document.
-        /// </summary>
-        /// <returns>The <see cref="IEdmModel"/> instance read from the message payload.</returns>
+        /// <summary>Reads the message body as metadata document.</summary>
+        /// <returns>Returns <see cref="T:Microsoft.Data.Edm.IEdmModel" />.</returns>
         public IEdmModel ReadMetadataDocument()
         {
             this.VerifyCanReadMetadataDocument();
@@ -696,9 +793,7 @@ namespace Microsoft.Data.OData
                 ODataPayloadKind.MetadataDocument);
         }
 
-        /// <summary>
-        /// IDisposable.Dispose() implementation to cleanup unmanaged resources of the reader.
-        /// </summary>
+        /// <summary><see cref="M:System.IDisposable.Dispose()" /> implementation to cleanup unmanaged resources of the reader. </summary>
         public void Dispose()
         {
             this.Dispose(true);
@@ -736,8 +831,7 @@ namespace Microsoft.Data.OData
             
             // Set the format, encoding and payload kind.
             string contentTypeHeader = this.GetContentTypeHeader();
-            MediaType mediaType;
-            this.format = MediaTypeUtils.GetFormatFromContentType(contentTypeHeader, payloadKinds, this.MediaTypeResolver, out mediaType, out this.encoding, out this.readerPayloadKind, out this.batchBoundary);
+            this.format = MediaTypeUtils.GetFormatFromContentType(contentTypeHeader, payloadKinds, this.MediaTypeResolver, out this.contentType, out this.encoding, out this.readerPayloadKind, out this.batchBoundary);
         }
 
         /// <summary>
@@ -750,7 +844,7 @@ namespace Microsoft.Data.OData
             contentTypeHeader = contentTypeHeader == null ? null : contentTypeHeader.Trim();
             if (string.IsNullOrEmpty(contentTypeHeader))
             {
-                throw new ODataException(Strings.ODataMessageReader_NoneOrEmptyContentTypeHeader);
+                throw new ODataContentTypeException(Strings.ODataMessageReader_NoneOrEmptyContentTypeHeader);
             }
 
             return contentTypeHeader;
@@ -759,14 +853,20 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Verify arguments for creation of an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base entity type for the entities in the feed.</param>
-        private void VerifyCanCreateODataFeedReader(IEdmEntityType expectedBaseEntityType)
+        private void VerifyCanCreateODataFeedReader(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
             this.VerifyReaderNotDisposedAndNotUsed();
 
-            if (expectedBaseEntityType != null)
+            if (!this.model.IsUserModel())
             {
-                if (!this.model.IsUserModel())
+                if (entitySet != null)
+                {
+                    throw new ArgumentException(Strings.ODataMessageReader_EntitySetSpecifiedWithoutMetadata("entitySet"), "entitySet");
+                }
+
+                if (expectedBaseEntityType != null)
                 {
                     throw new ArgumentException(Strings.ODataMessageReader_ExpectedTypeSpecifiedWithoutMetadata("expectedBaseEntityType"), "expectedBaseEntityType");
                 }
@@ -776,16 +876,22 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Verify arguments for creation of an <see cref="ODataReader" /> to read an entry.
         /// </summary>
-        /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
-        private void VerifyCanCreateODataEntryReader(IEdmEntityType expectedEntityType)
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
+        /// <param name="entityType">The expected entity type for the entry to be read.</param>
+        private void VerifyCanCreateODataEntryReader(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             this.VerifyReaderNotDisposedAndNotUsed();
 
-            if (expectedEntityType != null)
+            if (!this.model.IsUserModel())
             {
-                if (!this.model.IsUserModel())
+                if (entitySet != null)
                 {
-                    throw new ArgumentException(Strings.ODataMessageReader_ExpectedTypeSpecifiedWithoutMetadata("expectedEntityType"), "expectedEntityType");
+                    throw new ArgumentException(Strings.ODataMessageReader_EntitySetSpecifiedWithoutMetadata("entitySet"), "entitySet");
+                }
+
+                if (entityType != null)
+                {
+                    throw new ArgumentException(Strings.ODataMessageReader_ExpectedTypeSpecifiedWithoutMetadata("entityType"), "entityType");
                 }
             }
         }
@@ -873,6 +979,20 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Verify arguments for reading of an <see cref="ODataProperty"/> as message payload.
         /// </summary>
+        /// <param name="property">The metadata of the property to read.</param>
+        private void VerifyCanReadProperty(IEdmStructuralProperty property)
+        {
+            if (property == null)
+            {
+                return;
+            }
+
+            this.VerifyCanReadProperty(property.Type);
+        }
+
+        /// <summary>
+        /// Verify arguments for reading of an <see cref="ODataProperty"/> as message payload.
+        /// </summary>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         private void VerifyCanReadProperty(IEdmTypeReference expectedPropertyTypeReference)
         {
@@ -883,6 +1003,12 @@ namespace Microsoft.Data.OData
                 if (!this.model.IsUserModel())
                 {
                     throw new ArgumentException(Strings.ODataMessageReader_ExpectedTypeSpecifiedWithoutMetadata("expectedPropertyTypeReference"), "expectedPropertyTypeReference");
+                }
+
+                IEdmCollectionType collectionType = expectedPropertyTypeReference.Definition as IEdmCollectionType;
+                if (collectionType != null && collectionType.ElementType.IsODataEntityTypeKind())
+                {
+                    throw new ArgumentException(Strings.ODataMessageReader_ExpectedPropertyTypeEntityCollectionKind, "expectedPropertyTypeReference");
                 }
 
                 if (expectedPropertyTypeReference.IsODataEntityTypeKind())
@@ -913,7 +1039,8 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Verify arguments for reading of the result of a $links query (entity reference links) as the message payload.
         /// </summary>
-        private void VerifyCanReadEntityReferenceLinks()
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
+        private void VerifyCanReadEntityReferenceLinks(IEdmNavigationProperty navigationProperty)
         {
             // NOTE: we decided to not stream links for now but only make reading them async.
             this.VerifyReaderNotDisposedAndNotUsed();
@@ -921,6 +1048,14 @@ namespace Microsoft.Data.OData
             if (!this.readingResponse)
             {
                 throw new ODataException(Strings.ODataMessageReader_EntityReferenceLinksInRequestNotAllowed);
+            }
+
+            // We require a collection navigation property in order to read entity reference links
+            if (navigationProperty != null && !navigationProperty.Type.IsCollection())
+            {
+                throw new ODataException(Strings.ODataMessageReader_SingletonNavigationPropertyForEntityReferenceLinks(
+                    navigationProperty.Name, 
+                    navigationProperty.DeclaringEntityType().FullName()));
             }
         }
 
@@ -1036,16 +1171,23 @@ namespace Microsoft.Data.OData
             this.ProcessContentType(payloadKinds);
             Debug.Assert(this.format != null, "By now we should have figured out which format to use.");
 
-            this.inputContext = ODataInputContext.CreateInputContext(
-                this.format,
+            object payloadKindDetectionFormatState = null;
+            if (this.payloadKindDetectionFormatStates != null)
+            {
+                this.payloadKindDetectionFormatStates.TryGetValue(this.format, out payloadKindDetectionFormatState);
+            }
+
+            this.inputContext = this.format.CreateInputContext(
                 this.readerPayloadKind,
                 this.message,
+                this.contentType,
                 this.encoding,
                 this.settings,
                 this.version,
                 this.readingResponse,
                 this.model,
-                this.urlResolver);
+                this.urlResolver,
+                payloadKindDetectionFormatState);
 
             return readFunc(this.inputContext);
         }
@@ -1054,10 +1196,8 @@ namespace Microsoft.Data.OData
         /// Gets all the supported payload kinds for a given content type across all formats and returns them.
         /// </summary>
         /// <param name="payloadKindResults">The set of supported payload kinds for the content type of the message.</param>
-        /// <param name="contentType">The parsed content type as <see cref="MediaType"/>.</param>
-        /// <param name="contentEncoding">The encoding from the content type or the default encoding from <see cref="MediaType" />.</param>
         /// <returns>true if no or a single payload kind was found for the content type; false if more than one payload kind was found.</returns>
-        private bool TryGetSinglePayloadKindResultFromContentType(out IEnumerable<ODataPayloadKindDetectionResult> payloadKindResults, out MediaType contentType, out Encoding contentEncoding)
+        private bool TryGetSinglePayloadKindResultFromContentType(out IEnumerable<ODataPayloadKindDetectionResult> payloadKindResults)
         {
             if (this.message.UseBufferingReadStream == true)
             {
@@ -1066,7 +1206,7 @@ namespace Microsoft.Data.OData
             }
 
             string contentTypeHeader = this.GetContentTypeHeader();
-            IList<ODataPayloadKindDetectionResult> payloadKindsFromContentType = MediaTypeUtils.GetPayloadKindsForContentType(contentTypeHeader, this.MediaTypeResolver, out contentType, out contentEncoding);
+            IList<ODataPayloadKindDetectionResult> payloadKindsFromContentType = MediaTypeUtils.GetPayloadKindsForContentType(contentTypeHeader, this.MediaTypeResolver, out this.contentType, out this.encoding);
             payloadKindResults = payloadKindsFromContentType.Where(r => ODataUtilsInternal.IsPayloadKindSupported(r.PayloadKind, !this.readingResponse));
 
             if (payloadKindResults.Count() > 1)
@@ -1104,14 +1244,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Get an enumerable of tasks to get the supported payload kinds for all formats.
         /// </summary>
-        /// <param name="contentType">The parsed content type as <see cref="MediaType"/>.</param>
-        /// <param name="contentEncoding">The encoding from the content type or the default encoding from <see cref="MediaType" />.</param>
         /// <param name="payloadKindsFromContentType">All payload kinds for which we found matches in some format based on the content type.</param>
         /// <param name="detectionResults">The list of combined detection results after sniffing.</param>
         /// <returns>A lazy enumerable of tasks to get the supported payload kinds for all formats.</returns>
         private IEnumerable<Task> GetPayloadKindDetectionTasks(
-            MediaType contentType,
-            Encoding contentEncoding,
             IEnumerable<ODataPayloadKindDetectionResult> payloadKindsFromContentType,
             List<ODataPayloadKindDetectionResult> detectionResults)
         {
@@ -1123,8 +1259,8 @@ namespace Microsoft.Data.OData
             foreach (IGrouping<ODataFormat, ODataPayloadKindDetectionResult> payloadKindGroup in payloadKindFromContentTypeGroups)
             {
                 ODataPayloadKindDetectionInfo detectionInfo = new ODataPayloadKindDetectionInfo(
-                    contentType,
-                    contentEncoding,
+                    this.contentType,
+                    this.encoding,
                     this.settings, 
                     this.model, 
                     payloadKindGroup.Select(pkg => pkg.PayloadKind));
@@ -1151,6 +1287,8 @@ namespace Microsoft.Data.OData
                                 }
                             }
                         }
+
+                        this.payloadKindDetectionFormatStates.Add(payloadKindGroup.Key, detectionInfo.PayloadKindDetectionFormatState);
                     });
             }
         }
@@ -1168,16 +1306,23 @@ namespace Microsoft.Data.OData
             this.ProcessContentType(payloadKinds);
             Debug.Assert(this.format != null, "By now we should have figured out which format to use.");
 
-            return ODataInputContext.CreateInputContextAsync(
-                this.format,
+            object payloadKindDetectionFormatState = null;
+            if (this.payloadKindDetectionFormatStates != null)
+            {
+                this.payloadKindDetectionFormatStates.TryGetValue(this.format, out payloadKindDetectionFormatState);
+            }
+
+            return this.format.CreateInputContextAsync(
                 this.readerPayloadKind,
                 this.message,
+                this.contentType,
                 this.encoding,
                 this.settings,
                 this.version,
                 this.readingResponse,
                 this.model,
-                this.urlResolver)
+                this.urlResolver,
+                payloadKindDetectionFormatState)
 
                 .FollowOnSuccessWithTask(
                 (createInputContextTask) =>

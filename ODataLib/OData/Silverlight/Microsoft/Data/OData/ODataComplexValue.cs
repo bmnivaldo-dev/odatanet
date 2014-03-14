@@ -21,20 +21,18 @@ namespace Microsoft.Data.OData
     /// <summary>
     /// OData representation of a complex value.
     /// </summary>
-    public sealed class ODataComplexValue : ODataAnnotatable
+    public sealed class ODataComplexValue : ODataValue
     {
-        /// <summary>
-        /// The properties and values of the complex value.
-        /// </summary>
+        /// <summary>Gets or sets the properties and values of the complex value.</summary>
+        /// <returns>The properties and values of the complex value.</returns>
         public IEnumerable<ODataProperty> Properties
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The type of the complex value.
-        /// </summary>
+        /// <summary>Gets or sets the type of the complex value.</summary>
+        /// <returns>The type of the complex value.</returns>
         public string TypeName
         {
             get;

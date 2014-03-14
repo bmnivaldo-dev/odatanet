@@ -224,9 +224,7 @@ namespace Microsoft.Data.OData.Atom
                 this.XmlReader.LocalName == AtomConstants.AtomAuthorElementName && this.XmlReader.NamespaceURI == AtomConstants.AtomNamespace,
                 "Only atom:author elements can be read by this method.");
 
-            AtomMetadataReaderUtils.AddAuthorToFeedMetadata(
-                atomFeedMetadata,
-                this.ReadAtomPersonConstruct(null));
+            atomFeedMetadata.AddAuthor(this.ReadAtomPersonConstruct(null));
         }
 
         /// <summary>
@@ -270,7 +268,7 @@ namespace Microsoft.Data.OData.Atom
                 }
             }
 
-            AtomMetadataReaderUtils.AddCategoryToFeedMetadata(atomFeedMetadata, categoryMetadata);
+            atomFeedMetadata.AddCategory(categoryMetadata);
 
             // Skip the rest of the category element.
             this.XmlReader.Skip();
@@ -291,9 +289,7 @@ namespace Microsoft.Data.OData.Atom
                 this.XmlReader.LocalName == AtomConstants.AtomContributorElementName && this.XmlReader.NamespaceURI == AtomConstants.AtomNamespace,
                 "Only atom:contributor elements can be read by this method.");
 
-            AtomMetadataReaderUtils.AddContributorToFeedMetadata(
-                atomFeedMetadata,
-                this.ReadAtomPersonConstruct(null));
+            atomFeedMetadata.AddContributor(this.ReadAtomPersonConstruct(null));
         }
 
         /// <summary>
@@ -404,7 +400,7 @@ namespace Microsoft.Data.OData.Atom
 
             // By sending nulls to ReadAtomLinkElementInFeed(), the method will read and store values for href and rel from the wire (inside of using parameter overrides).
             AtomLinkMetadata linkMetadata = this.ReadAtomLinkElementInFeed(null, null);
-            AtomMetadataReaderUtils.AddLinkToFeedMetadata(atomFeedMetadata, linkMetadata);
+            atomFeedMetadata.AddLink(linkMetadata);
         }
 
         /// <summary>

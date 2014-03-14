@@ -19,9 +19,7 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomCategoryMetadata : ODataAnnotatable
     {
-        /// <summary>
-        /// Constructor.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.Atom.AtomCategoryMetadata" /> class.</summary>
         public AtomCategoryMetadata()
         {
         }
@@ -44,27 +42,24 @@ namespace Microsoft.Data.OData.Atom
             this.Label = other.Label;
         }
     
-        /// <summary>
-        /// The string value identifying the category.
-        /// </summary>
+        /// <summary>Gets or sets the string value identifying the category.</summary>
+        /// <returns>The string value identifying the category.</returns>
         public string Term
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The IRI indicating the scheme of the category.
-        /// </summary>
+        /// <summary>Gets or sets the URI that indicates the scheme of the category.</summary>
+        /// <returns>The URI that indicates the scheme of the category.</returns>
         public string Scheme
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// A human-readable label for display in user interfaces.
-        /// </summary>
+        /// <summary>Gets or sets a human-readable label for display in user interfaces.</summary>
+        /// <returns>A human-readable label.</returns>
         public string Label
         {
             get;

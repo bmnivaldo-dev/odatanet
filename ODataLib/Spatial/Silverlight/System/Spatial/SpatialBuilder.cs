@@ -16,9 +16,7 @@ namespace System.Spatial
 {
     using Diagnostics.CodeAnalysis;
 
-    /// <summary>
-    ///   Creates Geometry or Geography instances from spatial data pipelines.
-    /// </summary>
+    /// <summary>Creates a geometry or geography instances from spatial data pipelines.</summary>
     public class SpatialBuilder : SpatialPipeline, IShapeProvider
     {
         /// <summary>
@@ -31,9 +29,7 @@ namespace System.Spatial
         /// </summary>
         private readonly IGeometryProvider geometryOutput;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SpatialBuilder"/> class.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.SpatialBuilder" /> class.</summary>
         /// <param name="geographyInput">The geography input.</param>
         /// <param name="geometryInput">The geometry input.</param>
         /// <param name="geographyOutput">The geography output.</param>
@@ -45,9 +41,7 @@ namespace System.Spatial
             this.geometryOutput = geometryOutput;
         }
 
-        /// <summary>
-        ///   Fires when the provider constructs a geography object.
-        /// </summary>
+        /// <summary>Fires when the provider constructs geography object.</summary>
         [SuppressMessage("Microsoft.Naming", "CA1710:IdentifiersShouldHaveCorrectSuffix", Justification = "Not following the event-handler pattern")]
         public event Action<Geography> ProduceGeography
         {
@@ -55,9 +49,7 @@ namespace System.Spatial
             remove { this.geographyOutput.ProduceGeography -= value; }
         }
 
-        /// <summary>
-        ///   Fires when the provider constructs a geometry object.
-        /// </summary>
+        /// <summary>Fires when the provider constructs geometry object.</summary>
         [SuppressMessage("Microsoft.Naming", "CA1710:IdentifiersShouldHaveCorrectSuffix", Justification = "Not following the event-handler pattern")]
         public event Action<Geometry> ProduceGeometry
         {
@@ -65,26 +57,22 @@ namespace System.Spatial
             remove { this.geometryOutput.ProduceGeometry -= value; }
         }
 
-        /// <summary>
-        ///   Gets the geography object that was constructed most recently.
-        /// </summary>
+        /// <summary>Gets the geography object that was constructed most recently.</summary>
+        /// <returns>The geography object that was constructed.</returns>
         public Geography ConstructedGeography
         {
             get { return this.geographyOutput.ConstructedGeography; }
         }
 
-        /// <summary>
-        ///   Gets the geometry object that was constructed most recently.
-        /// </summary>
+        /// <summary>Gets the geometry object that was constructed most recently.</summary>
+        /// <returns>The geometry object that was constructed.</returns>
         public Geometry ConstructedGeometry
         {
             get { return this.geometryOutput.ConstructedGeometry; }
         }
 
-        /// <summary>
-        ///   Creates an implementation of the builder
-        /// </summary>
-        /// <returns>Returns the created SpatialBuilder implementation</returns>
+        /// <summary>Creates an implementation of the builder.</summary>
+        /// <returns>The created SpatialBuilder implementation.</returns>
         public static SpatialBuilder Create()
         {
             return SpatialImplementation.CurrentImplementation.CreateBuilder();

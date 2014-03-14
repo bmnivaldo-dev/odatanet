@@ -19,10 +19,8 @@ namespace System.Spatial
     /// </summary>
     public static class SpatialValidator
     {
-        /// <summary>
-        /// Factory for creating the currently registered SpatialValidator implementation
-        /// </summary>
-        /// <returns>The created SpatialValidator</returns>
+        /// <summary>Creates the currently registered SpatialValidator implementation.</summary>
+        /// <returns>The created SpatialValidator.</returns>
         public static SpatialPipeline Create()
         {
             return SpatialImplementation.CurrentImplementation.CreateValidator(); 

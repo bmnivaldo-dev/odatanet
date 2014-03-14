@@ -38,6 +38,16 @@ namespace Microsoft.Data.OData.Json
         private static readonly long JsonDateTimeMinTimeTicks = (new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).Ticks;
 
         /// <summary>
+        /// Characters which, if found inside a number, indicate that the number is a double when no other type information is available.
+        /// </summary>
+        private static readonly char[] DoubleIndicatingCharacters = new char[] { '.', 'e', 'E' };
+
+        /// <summary>
+        /// Map of special characters to strings.
+        /// </summary>
+        private static readonly string[] SpecialCharToEscapedStringMap = CreateSpecialCharToEscapedStringMap();
+
+        /// <summary>
         /// Write a boolean value.
         /// </summary>
         /// <param name="writer">The text writer to write the output to.</param>
@@ -118,21 +128,28 @@ namespace Microsoft.Data.OData.Json
         /// </summary>
         /// <param name="writer">The text writer to write the output to.</param>
         /// <param name="value">Double value to be written.</param>
-        internal static void WriteValue(TextWriter writer, double value)
+        /// <param name="mustIncludeDecimalPoint">If true, all double values will be written so that they either have an 'E' for scientific notation or contain a decimal point.</param>
+        internal static void WriteValue(TextWriter writer, double value, bool mustIncludeDecimalPoint)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(writer != null, "writer != null");
 
-            if (double.IsInfinity(value) || double.IsNaN(value))
+            if (JsonSharedUtils.IsDoubleValueSerializedAsString(value))
             {
                 WriteQuoted(writer, value.ToString(null, CultureInfo.InvariantCulture));
             }
             else
             {
                 // double.ToString() supports a max scale of 14,
-                // whereas float.MinValue and float.MaxValue have 16 digits scale. Hence we need
+                // whereas double.MinValue and double.MaxValue have 16 digits scale. Hence we need
                 // to use XmlConvert in all other cases, except infinity
-                writer.Write(XmlConvert.ToString(value));
+                string valueToWrite = XmlConvert.ToString(value);
+
+                writer.Write(valueToWrite);
+                if (mustIncludeDecimalPoint && valueToWrite.IndexOfAny(DoubleIndicatingCharacters) < 0)
+                {
+                    writer.Write(".0");
+                }
             }
         }
 
@@ -203,7 +220,7 @@ namespace Microsoft.Data.OData.Json
                         // sb.Append((datetime.ToUniversalTime().Ticks - DatetimeMinTimeTicks) / 10000);
                         // sb.Append(@")\/""");
                         value = GetUniversalDate(value);
-                        System.Diagnostics.Debug.Assert(value.Kind == DateTimeKind.Utc, "dateTime.Kind == DateTimeKind.Utc");
+                        Debug.Assert(value.Kind == DateTimeKind.Utc, "dateTime.Kind == DateTimeKind.Utc");
 
                         string textValue = String.Format(
                             CultureInfo.InvariantCulture,
@@ -349,61 +366,66 @@ namespace Microsoft.Data.OData.Json
             writer.Write(JsonConstants.QuoteCharacter);
 
             int startIndex = 0;
-            int traversedCharacterCount = 0;
-            for (int i = 0; i < inputString.Length; i++)
+            int inputStringLength = inputString.Length;
+            int subStrLength;
+            for (int currentIndex = 0; currentIndex < inputStringLength; currentIndex++)
             {
-                char c = inputString[i];
+                char c = inputString[currentIndex];
 
                 // Append the unhandled characters (that do not require special treament)
                 // to the string builder when special characters are detected.
-                if (c == '\r' || c == '\t' || c == '\"' ||
-                    c == '\\' || c == '\n' || c < ' ' || c > 0x7F || c == '\b' || c == '\f')
-                {
-                    // Flush out the unescaped characters we've built so far.
-                    writer.Write(inputString.Substring(startIndex, traversedCharacterCount));
-                    startIndex = i + 1;
-                    traversedCharacterCount = 0;
-                }
-                else
-                {
-                    traversedCharacterCount++;
-                    continue;
-                }
-
+                string value;
                 switch (c)
                 {
                     case '\r':
-                        writer.Write("\\r");
+                        value = "\\r";
                         break;
                     case '\t':
-                        writer.Write("\\t");
+                        value = "\\t";
                         break;
                     case '\"':
-                        writer.Write("\\\"");
+                        value = "\\\"";
                         break;
                     case '\\':
-                        writer.Write("\\\\");
+                        value = "\\\\";
                         break;
                     case '\n':
-                        writer.Write("\\n");
+                        value = "\\n";
                         break;
                     case '\b':
-                        writer.Write("\\b");
+                        value = "\\b";
                         break;
                     case '\f':
-                        writer.Write("\\f");
+                        value = "\\f";
                         break;
                     default:
-                        Debug.Assert((c < ' ') || (c > 0x7F), "Unexpected character.");
-                        string value = string.Format(CultureInfo.InvariantCulture, "\\u{0:x4}", (int)c);
-                        writer.Write(value);
+                        if ((c < ' ') || (c > 0x7F))
+                        {
+                            value = SpecialCharToEscapedStringMap[c];
+                        }
+                        else
+                        {
+                            continue;
+                        }
+
                         break;
                 }
+
+                // Flush out the unescaped characters we've built so far.
+                subStrLength = currentIndex - startIndex;
+                if (subStrLength > 0)
+                {
+                    writer.Write(inputString.Substring(startIndex, subStrLength));
+                }
+
+                writer.Write(value);
+                startIndex = currentIndex + 1;
             }
 
-            if (traversedCharacterCount > 0)
+            subStrLength = inputStringLength - startIndex;
+            if (subStrLength > 0)
             {
-                writer.Write(inputString.Substring(startIndex, traversedCharacterCount));
+                writer.Write(inputString.Substring(startIndex, subStrLength));
             }
 
             writer.Write(JsonConstants.QuoteCharacter);
@@ -467,6 +489,22 @@ namespace Microsoft.Data.OData.Json
             }
 
             return value;
+        }
+
+        /// <summary>
+        /// Creates the special character to escaped string map.
+        /// </summary>
+        /// <returns>The map of special characters to the corresponding escaped strings.</returns>
+        private static string[] CreateSpecialCharToEscapedStringMap()
+        {
+            string[] specialCharToEscapedStringMap = new string[char.MaxValue + 1];
+            for (int c = char.MinValue; c <= char.MaxValue; c++)
+            {
+                // We only need to populate for characters < ' ' and > 0x7F. For simplicity sake, we populate for all char values here.
+                specialCharToEscapedStringMap[c] = string.Format(CultureInfo.InvariantCulture, "\\u{0:x4}", c);
+            }
+
+            return specialCharToEscapedStringMap;
         }
     }
 }

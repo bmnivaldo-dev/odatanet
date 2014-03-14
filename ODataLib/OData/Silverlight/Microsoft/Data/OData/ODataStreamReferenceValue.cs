@@ -16,47 +16,115 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System;
+    using System.Diagnostics;
+    using Microsoft.Data.OData.Evaluation;
+    using Microsoft.Data.Edm;
     #endregion
 
     /// <summary>
     /// Represents a media resource.
     /// </summary>
-    public sealed class ODataStreamReferenceValue : ODataAnnotatable
+    public sealed class ODataStreamReferenceValue : ODataValue
     {
-        /// <summary>
-        /// Edit link for media resource.
-        /// </summary>
+        /// <summary>the metadata builder for this OData entry.</summary>
+        private ODataEntityMetadataBuilder metadataBuilder;
+
+        /// <summary>The name of the named stream this value belongs to; null for the default media resource.</summary>
+        private string edmPropertyName;
+
+        /// <summary>Edit link for media resource.</summary>
+        private Uri editLink;
+
+        /// <summary>Edit link for media resource.</summary>
+        private Uri computedEditLink;
+
+        /// <summary>true if an edit link was provided by the user or seen on the wire, false otherwise.</summary>
+        private bool hasNonComputedEditLink;
+
+        /// <summary>Read link for media resource.</summary>
+        private Uri readLink;
+
+        /// <summary>Read link for media resource.</summary>
+        private Uri computedReadLink;
+
+        /// <summary>true if a read link was provided by the user or seen on the wire, false otherwise.</summary>
+        private bool hasNonComputedReadLink;
+
+        /// <summary>Gets or sets the edit link for media resource.</summary>
+        /// <returns>The edit link for media resource.</returns>
         public Uri EditLink
         {
-            get;
-            set;
+            get
+            {
+                return this.hasNonComputedEditLink
+                    ? this.editLink
+                    : (this.computedEditLink ?? (this.metadataBuilder == null ? null : this.computedEditLink = this.metadataBuilder.GetStreamEditLink(this.edmPropertyName)));
+            }
+
+            set
+            {
+                this.editLink = value;
+                this.hasNonComputedEditLink = true;
+            }
         }
 
-        /// <summary>
-        /// Read link for media resource.
-        /// </summary>
+        /// <summary>Gets or sets the read link for media resource.</summary>
+        /// <returns>The read link for media resource.</returns>
         public Uri ReadLink
         {
-            get;
-            set;
+            get
+            {
+                return this.hasNonComputedReadLink
+                    ? this.readLink
+                    : (this.computedReadLink ?? (this.metadataBuilder == null ? null : this.computedReadLink = this.metadataBuilder.GetStreamReadLink(this.edmPropertyName)));
+            }
+
+            set
+            {
+                this.readLink = value;
+                this.hasNonComputedReadLink = true;
+            }
         }
 
-        /// <summary>
-        /// Content media type.
-        /// </summary>
+        /// <summary>Gets or sets the content media type.</summary>
+        /// <returns>The content media type.</returns>
         public string ContentType
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Media resource ETag.
-        /// </summary>
+        /// <summary>Gets or sets the media resource ETag.</summary>
+        /// <returns>The media resource ETag.</returns>
         public string ETag
         {
             get;
             set;
+        }
+
+        /// <summary>
+        /// Sets the metadata builder for this stream reference value.
+        /// </summary>
+        /// <param name="builder">The metadata builder used to compute values from model annotations.</param>
+        /// <param name="propertyName">The property name for the named stream; null for the default media resource.</param>
+        internal void SetMetadataBuilder(ODataEntityMetadataBuilder builder, string propertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            this.metadataBuilder = builder;
+            this.edmPropertyName = propertyName;
+            this.computedEditLink = null;
+            this.computedReadLink = null;
+        }
+
+        /// <summary>
+        /// Gets the metadata builder for this stream reference value.
+        /// </summary>
+        /// <returns>The metadata builder used to compute links.</returns>
+        internal ODataEntityMetadataBuilder GetMetadataBuilder()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return this.metadataBuilder;
         }
     }
 }

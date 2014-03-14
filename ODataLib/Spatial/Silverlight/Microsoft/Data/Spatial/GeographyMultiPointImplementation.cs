@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geography Multi-Point
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeographyMultiPointImplementation : GeographyMultiPoint
     {
         /// <summary>
@@ -67,7 +72,7 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<Geography> Geographies
         {
-            get { return this.points.AsReadOnly<Geography>(); }
+            get { return new ReadOnlyCollection<Geography>(this.points); }
         }
 
         /// <summary>
@@ -75,9 +80,21 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<GeographyPoint> Points
         {
-            get { return this.points.AsReadOnly(); }
+            get { return new ReadOnlyCollection<GeographyPoint>(this.points); }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal GeographyPoint array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeographyPoint[] PointsArray
+        {
+            get { return this.points; }
+
+            set { this.points = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given sink
         /// </summary>
@@ -87,7 +104,7 @@ namespace Microsoft.Data.Spatial
         {
             base.SendTo(pipeline);
             pipeline.BeginGeography(SpatialType.MultiPoint);
-            
+
             for (int i = 0; i < this.points.Length; ++i)
             {
                 this.points[i].SendTo(pipeline);

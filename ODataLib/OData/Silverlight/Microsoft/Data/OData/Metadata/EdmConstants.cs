@@ -12,7 +12,11 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+#if ODATALIB_QUERY
+namespace Microsoft.Data.Experimental.OData.Metadata
+#else
 namespace Microsoft.Data.OData.Metadata
+#endif
 {
     /// <summary>
     /// Constant values used in the EDM.
@@ -120,16 +124,6 @@ namespace Microsoft.Data.OData.Metadata
         /// <summary>Represents a geometry MultiPoint type.</summary>
         internal const string EdmGeometryMultiPointTypeName = "Edm.GeometryMultiPoint";
         #endregion Edm Primitive Type Names
-
-        #region Edm Collection constants -----------------------------------------------------------------------------/
-
-        /// <summary>The qualifier to turn a type name into a Collection type name.</summary>
-        internal const string CollectionTypeQualifier = "Collection";
-
-        /// <summary>Format string to describe a Collection of a given type.</summary>
-        internal const string CollectionTypeFormat = CollectionTypeQualifier + "({0})";
-
-        #endregion Edm Collection constants
 
         #region CSDL serialization constants
         /// <summary>The namespace for Edmx V1.</summary>

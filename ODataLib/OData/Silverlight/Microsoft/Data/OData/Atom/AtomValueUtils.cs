@@ -44,14 +44,25 @@ namespace Microsoft.Data.OData
 
             if (!PrimitiveConverter.Instance.TryWriteAtom(value, writer))
             {
-                string result;
-                if (!TryConvertPrimitiveToString(value, out result))
-                {
-                    throw new ODataException(Strings.AtomValueUtils_CannotConvertValueToAtomPrimitive(value.GetType().FullName));
-                }
-
+                string result = ConvertPrimitiveToString(value);
                 ODataAtomWriterUtils.WriteString(writer, result);
             }
+        }
+
+        /// <summary>Converts the specified value to a serializable string in ATOM format, or throws an exception if the value cannot be converted.</summary>
+        /// <param name="value">Non-null value to convert.</param>
+        /// <returns>The specified value converted to an ATOM string.</returns>
+        internal static string ConvertPrimitiveToString(object value)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            string result;
+            if (!TryConvertPrimitiveToString(value, out result))
+            {
+                throw new ODataException(Strings.AtomValueUtils_CannotConvertValueToAtomPrimitive(value.GetType().FullName));
+            }
+
+            return result;
         }
 
         /// <summary>
@@ -223,7 +234,7 @@ namespace Microsoft.Data.OData
                     case EdmPrimitiveTypeKind.DateTime:
                         return PlatformHelper.ConvertStringToDateTime(text);
                     case EdmPrimitiveTypeKind.DateTimeOffset:
-                        return XmlConvert.ToDateTimeOffset(text);
+                        return PlatformHelper.ConvertStringToDateTimeOffset(text);
                     case EdmPrimitiveTypeKind.Decimal:
                         return XmlConvert.ToDecimal(text);
                     case EdmPrimitiveTypeKind.Double:

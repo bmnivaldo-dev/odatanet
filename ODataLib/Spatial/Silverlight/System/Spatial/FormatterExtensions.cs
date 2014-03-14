@@ -22,17 +22,13 @@ namespace System.Spatial
     using System.Text;
     using System.Xml;
 
-    /// <summary>
-    /// Extensions to Formatters
-    /// </summary>
+    /// <summary>Represents the extensions to formatters.</summary>
     public static class FormatterExtensions
     {
-        /// <summary>
-        /// Writes the specified formatter.
-        /// </summary>
+        /// <summary>Writes the specified formatter.</summary>
+        /// <returns>A string value of the formatted object.</returns>
         /// <param name="formatter">The formatter.</param>
         /// <param name="spatial">The spatial object.</param>
-        /// <returns>A string value of the formatted object.</returns>
         public static String Write(this SpatialFormatter<TextReader, TextWriter> formatter, ISpatial spatial)
         {
             Util.CheckArgumentNull(formatter, "formatter");
@@ -46,12 +42,10 @@ namespace System.Spatial
             return builder.ToString();
         }
 
-        /// <summary>
-        /// Writes the specified formatter.
-        /// </summary>
+        /// <summary>Writes the specified formatter.</summary>
+        /// <returns>A string value of the formatted object.</returns>
         /// <param name="formatter">The formatter.</param>
         /// <param name="spatial">The spatial object.</param>
-        /// <returns>A string value of the formatted object.</returns>
         public static String Write(this SpatialFormatter<XmlReader, XmlWriter> formatter, ISpatial spatial)
         {
             Util.CheckArgumentNull(formatter, "formatter");

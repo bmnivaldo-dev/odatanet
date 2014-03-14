@@ -17,7 +17,9 @@ namespace Microsoft.Data.OData.Query
     /// <summary>This type provides constants used in URI query expressions.</summary>
     internal static class ExpressionConstants
     {
-#if ODATALIB_QUERY
+        /// <summary>"$it" keyword for expressions.</summary>
+        internal const string It = "$it";
+
         /// <summary>"add" keyword for expressions.</summary>
         internal const string KeywordAdd = "add";
 
@@ -86,7 +88,6 @@ namespace Microsoft.Data.OData.Query
 
         /// <summary>The 'none' value for the '$inlinecount' query option</summary>
         internal const string InlineCountNone = "none";
-#endif
 
         /// <summary>"eq" keyword for expressions.</summary>
         internal const string KeywordEqual = "eq";
@@ -114,6 +115,18 @@ namespace Microsoft.Data.OData.Query
 
         /// <summary>"true" keyword for expressions.</summary>
         internal const string KeywordTrue = "true";
+
+        /// <summary> "cast" function </summary>
+        internal const string UnboundFunctionCast = "cast";
+
+        /// <summary> "isof function </summary>
+        internal const string UnboundFunctionIsOf = "isof";
+
+        /// <summary> Spatial length function </summary>
+        internal const string UnboundFunctionLength = "geo.length";
+
+        /// <summary> Spatial intersects function. </summary>
+        internal const string UnboundFunctionIntersects = "geo.intersects";
 
         /// <summary>"INF" literal used to represent infinity.</summary>
         internal const string InfinityLiteral = "INF";
@@ -159,5 +172,26 @@ namespace Microsoft.Data.OData.Query
 
         /// <summary>'datetime' constant prefixed to datetime literals.</summary>
         internal const string LiteralSingleQuote = "'";
+
+        /// <summary> the filter query option </summary>
+        internal const string QueryOptionFilter = "$filter";
+
+        /// <summary> the orderby query option </summary>
+        internal const string QueryOptionOrderby = "$orderby";
+
+        /// <summary> the top query option </summary>
+        internal const string QueryOptionTop = "$top";
+
+        /// <summary> the skip query option </summary>
+        internal const string QueryOptionSkip = "$skip";
+
+        /// <summary> the inlinecount query option </summary>
+        internal const string QueryOptionInlineCount = "$inlinecount";
+
+        /// <summary> the select query option </summary>
+        internal const string QueryOptionSelect = "$select";
+
+        /// <summary> the expand query option </summary>
+        internal const string QueryOptionExpand = "$expand";
     }
 }

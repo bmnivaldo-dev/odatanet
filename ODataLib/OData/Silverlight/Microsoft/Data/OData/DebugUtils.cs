@@ -12,9 +12,13 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
-#if !INTERNAL_DROP || ODATALIB
+#if !INTERNAL_DROP 
 
+#if ODATALIB_QUERY
+namespace Microsoft.Data.Experimental.OData
+#else
 namespace Microsoft.Data.OData
+#endif
 {
     #region Namespaces
 #if !CODE_ANALYSIS
@@ -28,7 +32,7 @@ namespace Microsoft.Data.OData
     /// </summary>
     internal static class DebugUtils
     {
-#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP
+#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP && !ASTORIA_LIGHT
         /// <summary>
         /// The assembly this code resides in.
         /// </summary>
@@ -67,11 +71,12 @@ namespace Microsoft.Data.OData
         [SuppressMessage("DataWeb.Usage", "AC0016:CheckNonInternalCallersRule", Justification = "The method can't call itself, would cause endless recursion.")]
         internal static void CheckNoExternalCallers()
         {
-#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP
+#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP && !ASTORIA_LIGHT
             CheckNoExternalCallersImplementation(false);
 #endif
         }
 
+#if !ASTORIA_LIGHT
         /// <summary>
         /// Checks that the method which called this helper method
         /// was not called by any code outside of the Microsoft.Data.OData.dll.
@@ -92,12 +97,13 @@ namespace Microsoft.Data.OData
         [SuppressMessage("Microsoft.Usage", "CA1801:ReviewUnusedParameters", MessageId = "checkPublicMethods", Justification = "Intended to only be used in debug builds.")]
         internal static void CheckNoExternalCallers(bool checkPublicMethods)
         {
-#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP
+#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP && !ASTORIA_LIGHT
             CheckNoExternalCallersImplementation(checkPublicMethods);
 #endif
         }
+#endif
 
-#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP
+#if DEBUG && !SILVERLIGHT && !WINDOWS_PHONE && INTERNAL_DROP && !ASTORIA_LIGHT
         /// <summary>
         /// Checks that the method which called this helper method
         /// was not called by any code outside of the Microsoft.Data.OData.dll.

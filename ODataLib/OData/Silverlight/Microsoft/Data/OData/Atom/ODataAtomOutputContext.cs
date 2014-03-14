@@ -26,6 +26,8 @@ namespace Microsoft.Data.OData.Atom
 #endif
     using System.Xml;
     using Microsoft.Data.Edm;
+    using Microsoft.Data.OData.Metadata;
+
     #endregion Namespaces
 
     /// <summary>
@@ -33,6 +35,11 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     internal sealed class ODataAtomOutputContext : ODataOutputContext
     {
+        /// <summary>
+        /// The oracle to use to determine the type name to write for entries and values.
+        /// </summary>
+        private readonly AtomAndVerboseJsonTypeNameOracle typeNameOracle = new AtomAndVerboseJsonTypeNameOracle();
+
         /// <summary>The message output stream.</summary>
         private Stream messageOutputStream;
 
@@ -73,7 +80,7 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="synchronous">true if the output should be written synchronously; false if it should be written asynchronously.</param>
         /// <param name="model">The model to use.</param>
         /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        private ODataAtomOutputContext(
+        internal ODataAtomOutputContext(
             ODataFormat format,
             Stream messageStream,
             Encoding encoding,
@@ -84,6 +91,7 @@ namespace Microsoft.Data.OData.Atom
             IODataUrlResolver urlResolver)
             : base(format, messageWriterSettings, writingResponse, synchronous, model, urlResolver)
         {
+            DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageStream != null, "stream != null");
 
             try
@@ -130,81 +138,16 @@ namespace Microsoft.Data.OData.Atom
         }
 
         /// <summary>
-        /// Create ATOM output context.
+        /// Returns the oracle to use when determining the type name to write for entries and values.
         /// </summary>
-        /// <param name="format">The format to create the output context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>The newly created output context.</returns>
-        internal static ODataOutputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
+        internal AtomAndVerboseJsonTypeNameOracle TypeNameOracle
         {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.Atom, "This method only supports the ATOM format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
-
-            Stream messageStream = message.GetStream();
-            return new ODataAtomOutputContext(
-                format,
-                messageStream,
-                encoding,
-                messageWriterSettings,
-                writingResponse,
-                true,
-                model,
-                urlResolver);
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.typeNameOracle;
+            }
         }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously create ATOM output context.
-        /// </summary>
-        /// <param name="format">The format to create the output context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>Task which when completed returns the newly created output context.</returns>
-        internal static Task<ODataOutputContext> CreateAsync(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.Atom, "This method only supports the ATOM format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
-
-            return message.GetStreamAsync()
-                .FollowOnSuccessWith(
-                    (streamTask) => (ODataOutputContext)new ODataAtomOutputContext(
-                        format,
-                        streamTask.Result,
-                        encoding,
-                        messageWriterSettings,
-                        writingResponse,
-                        false,
-                        model,
-                        urlResolver));
-        }
-#endif
 
         /// <summary>
         /// Check if the object has been disposed; called from all public API methods. Throws an ObjectDisposedException if the object
@@ -317,84 +260,94 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override ODataWriter CreateODataFeedWriter()
+        internal override ODataWriter CreateODataFeedWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.CreateODataFeedWriterImplementation();
+            return this.CreateODataFeedWriterImplementation(entitySet, entityType);
         }
 
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>A running task for the created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override Task<ODataWriter> CreateODataFeedWriterAsync()
+        internal override Task<ODataWriter> CreateODataFeedWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataFeedWriterImplementation());
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataFeedWriterImplementation(entitySet, entityType));
         }
 #endif
 
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override ODataWriter CreateODataEntryWriter()
+        internal override ODataWriter CreateODataEntryWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.CreateODataEntryWriterImplementation();
+            return this.CreateODataEntryWriterImplementation(entitySet, entityType);
         }
 
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>A running task for the created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override Task<ODataWriter> CreateODataEntryWriterAsync()
+        internal override Task<ODataWriter> CreateODataEntryWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataEntryWriterImplementation());
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataEntryWriterImplementation(entitySet, entityType));
         }
 #endif
 
         /// <summary>
         /// Creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>The created collection writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override ODataCollectionWriter CreateODataCollectionWriter()
+        internal override ODataCollectionWriter CreateODataCollectionWriter(IEdmTypeReference itemTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.CreateODataCollectionWriterImplementation();
+            return this.CreateODataCollectionWriterImplementation(itemTypeReference);
         }
 
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>A running task for the created collection writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal override Task<ODataCollectionWriter> CreateODataCollectionWriterAsync()
+        internal override Task<ODataCollectionWriter> CreateODataCollectionWriterAsync(IEdmTypeReference itemTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataCollectionWriterImplementation());
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateODataCollectionWriterImplementation(itemTypeReference));
         }
 #endif
 
@@ -519,8 +472,10 @@ namespace Microsoft.Data.OData.Atom
         /// Writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
         /// <remarks>It is the responsibility of this method to flush the output before the method returns.</remarks>
-        internal override void WriteEntityReferenceLinks(ODataEntityReferenceLinks links)
+        internal override void WriteEntityReferenceLinks(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
@@ -534,9 +489,11 @@ namespace Microsoft.Data.OData.Atom
         /// Asynchronously writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
         /// <returns>A task representing the asynchronous writing of the entity reference links.</returns>
         /// <remarks>It is the responsibility of this method to flush the output before the task finishes.</remarks>
-        internal override Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links)
+        internal override Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
@@ -554,8 +511,10 @@ namespace Microsoft.Data.OData.Atom
         /// Writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The entity reference link to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference link is being written, or null if none is available.</param>
         /// <remarks>It is the responsibility of this method to flush the output before the method returns.</remarks>
-        internal override void WriteEntityReferenceLink(ODataEntityReferenceLink link)
+        internal override void WriteEntityReferenceLink(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
@@ -569,9 +528,11 @@ namespace Microsoft.Data.OData.Atom
         /// Asynchronously writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The link result to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference link is being written, or null if none is available.</param>
         /// <returns>A running task representing the writing of the link.</returns>
         /// <remarks>It is the responsibility of this method to flush the output before the task finishes.</remarks>
-        internal override Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link)
+        internal override Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
@@ -699,10 +660,12 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
-        private ODataWriter CreateODataFeedWriterImplementation()
+        private ODataWriter CreateODataFeedWriterImplementation(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
-            ODataAtomWriter atomWriter = new ODataAtomWriter(this, true);
+            ODataAtomWriter atomWriter = new ODataAtomWriter(this, entitySet, entityType, /*writingFeed*/true);
             this.outputInStreamErrorListener = atomWriter;
             return atomWriter;
         }
@@ -710,10 +673,12 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
-        private ODataWriter CreateODataEntryWriterImplementation()
+        private ODataWriter CreateODataEntryWriterImplementation(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
-            ODataAtomWriter atomWriter = new ODataAtomWriter(this, false);
+            ODataAtomWriter atomWriter = new ODataAtomWriter(this, entitySet, entityType, /*writingFeed*/false);
             this.outputInStreamErrorListener = atomWriter;
             return atomWriter;
         }
@@ -721,10 +686,11 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>The created collection writer.</returns>
-        private ODataCollectionWriter CreateODataCollectionWriterImplementation()
+        private ODataCollectionWriter CreateODataCollectionWriterImplementation(IEdmTypeReference itemTypeReference)
         {
-            ODataAtomCollectionWriter atomCollectionWriter = new ODataAtomCollectionWriter(this, /*expectedItemType*/ null, /*listener*/ null);
+            ODataAtomCollectionWriter atomCollectionWriter = new ODataAtomCollectionWriter(this, itemTypeReference);
             this.outputInStreamErrorListener = atomCollectionWriter;
             return atomCollectionWriter;
         }

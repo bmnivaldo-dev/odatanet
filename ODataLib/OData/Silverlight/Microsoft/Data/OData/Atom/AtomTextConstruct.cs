@@ -19,29 +19,25 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomTextConstruct : ODataAnnotatable
     {
-        /// <summary>
-        /// The kind of the text construct (plain text, html, xhtml).
-        /// </summary>
+        /// <summary>Gets or sets the kind of the text construct (plain text, html, xhtml).</summary>
+        /// <returns>The kind of the text construct.</returns>
         public AtomTextConstructKind Kind
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The text content.
-        /// </summary>
+        /// <summary>Gets or sets the text content.</summary>
+        /// <returns>The text content.</returns>
         public string Text
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Converts a string to an <see cref="AtomTextConstruct"/> instance.
-        /// </summary>
-        /// <param name="text">The <see cref="System.String"/> to convert to an <see cref="AtomTextConstruct"/>.</param>
-        /// <returns>The <see cref="AtomTextConstruct"/> instance created for <paramref name="text"/>.</returns>
+        /// <summary> Converts a string to an <see cref="T:Microsoft.Data.OData.Atom.AtomTextConstruct" /> instance. </summary>
+        /// <returns>The <see cref="T:Microsoft.Data.OData.Atom.AtomTextConstruct" /> instance created for text.</returns>
+        /// <param name="text">The <see cref="T:System.String" /> to convert to an <see cref="T:Microsoft.Data.OData.Atom.AtomTextConstruct" />.</param>
         public static AtomTextConstruct ToTextConstruct(string text)
         {
             return new AtomTextConstruct

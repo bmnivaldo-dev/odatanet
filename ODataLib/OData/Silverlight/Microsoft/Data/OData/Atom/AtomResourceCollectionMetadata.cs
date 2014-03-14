@@ -19,27 +19,24 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomResourceCollectionMetadata
     {
-        /// <summary>
-        /// The title of the collection.
-        /// </summary>
+        /// <summary>Gets or sets the title of the collection.</summary>
+        /// <returns>The title of the collection.</returns>
         public AtomTextConstruct Title
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The accept range of media types for this collection.
-        /// </summary>
+        /// <summary>Gets or sets the accept range of media types for this collection.</summary>
+        /// <returns>The accept range of media types for this collection.</returns>
         public string Accept
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The categories for this collection.
-        /// </summary>
+        /// <summary>Gets or sets the categories for this collection.</summary>
+        /// <returns>The categories for this collection.</returns>
         public AtomCategoriesMetadata Categories
         {
             get;

@@ -52,7 +52,7 @@ namespace Microsoft.Data.OData
         /// <param name="synchronous">true if the input should be read synchronously; false if it should be read asynchronously.</param>
         /// <param name="model">The model to use.</param>
         /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        private ODataMetadataInputContext(
+        internal ODataMetadataInputContext(
             ODataFormat format,
             Stream messageStream,
             Encoding encoding,
@@ -64,6 +64,7 @@ namespace Microsoft.Data.OData
             IODataUrlResolver urlResolver)
             : base(format, messageReaderSettings, version, readingResponse, synchronous, model, urlResolver)
         {
+            DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageStream != null, "stream != null");
 
             ExceptionUtils.CheckArgumentNotNull(format, "format");
@@ -92,45 +93,6 @@ namespace Microsoft.Data.OData
 
                 throw;
             }
-        }
-
-        /// <summary>
-        /// Create a metadata input context.
-        /// </summary>
-        /// <param name="format">The format for this input context.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <returns>The newly created input context.</returns>
-        internal static ODataInputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
-
-            Stream messageStream = message.GetStream();
-            return new ODataMetadataInputContext(
-                format,
-                messageStream,
-                encoding,
-                messageReaderSettings,
-                version,
-                readingResponse,
-                true,
-                model,
-                urlResolver);
         }
 
         /// <summary>

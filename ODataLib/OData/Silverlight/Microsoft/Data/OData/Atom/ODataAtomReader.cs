@@ -21,7 +21,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -43,13 +43,21 @@ namespace Microsoft.Data.OData.Atom
         /// Constructor.
         /// </summary>
         /// <param name="atomInputContext">The input to read the payload from.</param>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read (in case of entry reader) or entries in the feed to be read (in case of feed reader).</param>
         /// <param name="readingFeed">true if the reader is created for reading a feed; false when it is created for reading an entry.</param>
-        internal ODataAtomReader(ODataAtomInputContext atomInputContext, IEdmEntityType expectedEntityType, bool readingFeed)
-            : base(atomInputContext, expectedEntityType, readingFeed, null /*listener*/)
+        internal ODataAtomReader(
+            ODataAtomInputContext atomInputContext, 
+            IEdmEntitySet entitySet, 
+            IEdmEntityType expectedEntityType, 
+            bool readingFeed)
+            : base(atomInputContext, readingFeed, null /*listener*/)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(atomInputContext != null, "atomInputContext != null");
+            Debug.Assert(
+                expectedEntityType == null || atomInputContext.Model.IsUserModel(),
+                "If the expected type is specified we need model as well. We should have verified that by now.");
 
             this.atomInputContext = atomInputContext;
             this.atomEntryAndFeedDeserializer = new ODataAtomEntryAndFeedDeserializer(atomInputContext);
@@ -60,6 +68,8 @@ namespace Microsoft.Data.OData.Atom
                 this.atomEntryAndFeedDeserializersStack = new Stack<ODataAtomEntryAndFeedDeserializer>();
                 this.atomEntryAndFeedDeserializersStack.Push(this.atomEntryAndFeedDeserializer);
             }
+
+            this.EnterScope(new Scope(ODataReaderState.Start, /*item*/ null, entitySet, expectedEntityType));
         }
 
         /// <summary>
@@ -146,17 +156,8 @@ namespace Microsoft.Data.OData.Atom
                     (this.atomEntryAndFeedDeserializer.XmlReader.LocalName == AtomConstants.ODataInlineElementName &&
                      this.atomEntryAndFeedDeserializer.XmlReader.NamespaceURI == AtomConstants.ODataMetadataNamespace),
                     "The reader must be on either end element or empty start element with name either atom:feed or m:inline.");
-                IODataAtomReaderFeedState feedState = this.CurrentFeedState;
-                ODataFeed feed = this.CurrentFeed;
-                
-                // Apply ATOM metadata to the feed.
-                if (this.atomInputContext.MessageReaderSettings.EnableAtomMetadataReading)
-                {
-                    feed.SetAnnotation(feedState.AtomFeedMetadata);
-                }
 
-                // End of the feed
-                this.ReplaceScope(ODataReaderState.FeedEnd);
+                this.ReplaceScopeToFeedEnd();
             }
             else
             {
@@ -399,8 +400,7 @@ namespace Microsoft.Data.OData.Atom
                         this.atomEntryAndFeedDeserializer.XmlReader.NamespaceURI == AtomConstants.AtomNamespace,
                         "The reader must be on the end element of atom:feed.");
 
-                    // End of the parent feed
-                    this.ReplaceScope(ODataReaderState.FeedEnd);
+                    this.ReplaceScopeToFeedEnd();
                 }
             }
 
@@ -436,7 +436,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (this.atomEntryAndFeedDeserializer.XmlReader.IsEmptyElement)
             {
-                this.ReadAtNonExpandedNavigatLinkStart();
+                this.ReadAtNonExpandedNavigationLinkStart();
             }
             else
             {
@@ -447,23 +447,23 @@ namespace Microsoft.Data.OData.Atom
                 if (expandedNavigationLinkContent != ODataAtomDeserializerExpandedNavigationLinkContent.None)
                 {
                     if (navigationProperty == null && this.atomInputContext.Model.IsUserModel() &&
-                        this.atomInputContext.MessageReaderSettings.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.ReportUndeclaredLinkProperty))
+                        this.atomInputContext.MessageReaderSettings.ReportUndeclaredLinkProperties)
                     {
                         // Undeclared navigation link with content which we should read anyway.
                         // If we are to ignore value properties, then skip the content and read the link only as deferred link, otherwise fail.
-                        if (this.atomInputContext.MessageReaderSettings.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.IgnoreUndeclaredValueProperty))
+                        if (this.atomInputContext.MessageReaderSettings.IgnoreUndeclaredValueProperties)
                         {
                             // The reader is positioned on some element inside the link (either </m:inline> or <entry> or <feed>)
                             // So we need to read until we find the end-element for the link and skip everything in between.
                             this.atomEntryAndFeedDeserializer.SkipNavigationLinkContentOnExpansion();
 
                             // And report it as a deferred link.
-                            this.ReadAtNonExpandedNavigatLinkStart();
+                            this.ReadAtNonExpandedNavigationLinkStart();
                             return true;
                         }
                         else
                         {
-                            throw new ODataException(o.Strings.ValidationUtils_PropertyDoesNotExistOnType(currentNavigationLink.Name, this.LinkParentEntityScope.EntityType.ODataFullName()));
+                            throw new ODataException(ODataErrorStrings.ValidationUtils_PropertyDoesNotExistOnType(currentNavigationLink.Name, this.LinkParentEntityScope.EntityType.ODataFullName()));
                         }
                     }
                 }
@@ -471,14 +471,14 @@ namespace Microsoft.Data.OData.Atom
                 switch (expandedNavigationLinkContent)
                 {
                     case ODataAtomDeserializerExpandedNavigationLinkContent.None:
-                        this.ReadAtNonExpandedNavigatLinkStart();
+                        this.ReadAtNonExpandedNavigationLinkStart();
                         break;
 
                     case ODataAtomDeserializerExpandedNavigationLinkContent.Empty:
                         // Empty m:inline found
                         if (currentNavigationLink.IsCollection == true)
                         {
-                            parentEntryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(currentNavigationLink, true, true);
+                            ReaderUtils.CheckForDuplicateNavigationLinkNameAndSetAssociationLink(parentEntryState.DuplicatePropertyNamesChecker, currentNavigationLink, true, true);
 
                             // The expected entity type for an expanded empty feed is the same as for the navigation link around it.
                             // Report completely empty feed.
@@ -493,7 +493,7 @@ namespace Microsoft.Data.OData.Atom
                         {
                             // Set the collection to false - it might not have been set yet.
                             currentNavigationLink.IsCollection = false;
-                            parentEntryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(currentNavigationLink, true, false);
+                            ReaderUtils.CheckForDuplicateNavigationLinkNameAndSetAssociationLink(parentEntryState.DuplicatePropertyNamesChecker, currentNavigationLink, true, false);
 
                             // The expected entity type for an expanded entry is the same as for the navigation link around it.
                             // Report null expanded entry.
@@ -506,12 +506,12 @@ namespace Microsoft.Data.OData.Atom
                         // Expanded entry
                         if (currentNavigationLink.IsCollection == true || (navigationProperty != null && navigationProperty.Type.IsCollection()))
                         {
-                            throw new ODataException(o.Strings.ODataAtomReader_ExpandedEntryInFeedNavigationLink);
+                            throw new ODataException(ODataErrorStrings.ODataAtomReader_ExpandedEntryInFeedNavigationLink);
                         }
 
                         // Set the collection to false - it might not have been set yet.
                         currentNavigationLink.IsCollection = false;
-                        parentEntryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(currentNavigationLink, true, false);
+                        ReaderUtils.CheckForDuplicateNavigationLinkNameAndSetAssociationLink(parentEntryState.DuplicatePropertyNamesChecker, currentNavigationLink, true, false);
 
                         this.ReadEntryStart();
                         break;
@@ -520,18 +520,18 @@ namespace Microsoft.Data.OData.Atom
                         // Expanded feed
                         if (currentNavigationLink.IsCollection == false)
                         {
-                            throw new ODataException(o.Strings.ODataAtomReader_ExpandedFeedInEntryNavigationLink);
+                            throw new ODataException(ODataErrorStrings.ODataAtomReader_ExpandedFeedInEntryNavigationLink);
                         }
 
                         // Set the collection to true - it might not have been set yet.
                         currentNavigationLink.IsCollection = true;
-                        parentEntryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(currentNavigationLink, true, true);
+                        ReaderUtils.CheckForDuplicateNavigationLinkNameAndSetAssociationLink(parentEntryState.DuplicatePropertyNamesChecker, currentNavigationLink, true, true);
 
                         this.ReadFeedStart();
                         break;
 
                     default:
-                        throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.ODataAtomReader_ReadAtNavigationLinkStartImplementation));
+                        throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.ODataAtomReader_ReadAtNavigationLinkStartImplementation));
                 }
             }
 
@@ -674,7 +674,7 @@ namespace Microsoft.Data.OData.Atom
                 {
                     if (object.ReferenceEquals(this.atomInputContext.XmlReader, entryReader))
                     {
-                        throw new ODataException(o.Strings.ODataAtomReader_EntryXmlCustomizationCallbackReturnedSameInstance);
+                        throw new ODataException(ODataErrorStrings.ODataAtomReader_EntryXmlCustomizationCallbackReturnedSameInstance);
                     }
 
                     // Push the new reader.
@@ -797,10 +797,10 @@ namespace Microsoft.Data.OData.Atom
                 bool validateMediaResource =
                     this.atomInputContext.UseDefaultFormatBehavior ||
                     this.atomInputContext.UseServerFormatBehavior;
-                ValidationUtils.ValidateEntryMetadata(entry, entityType, this.atomInputContext.Model, validateMediaResource);
+                ValidationUtils.ValidateEntryMetadataResource(entry, entityType, this.atomInputContext.Model, validateMediaResource);
             }
 
-            this.ReplaceScope(ODataReaderState.EntryEnd);
+            this.EndEntry(new AtomScope(ODataReaderState.EntryEnd, this.Item, this.CurrentEntityType));
         }
 
         /// <summary>
@@ -813,11 +813,11 @@ namespace Microsoft.Data.OData.Atom
             Debug.Assert(navigationLinkDescriptor != null, "navigationLink != null");
             Debug.Assert(!string.IsNullOrEmpty(navigationLinkDescriptor.NavigationLink.Name), "Found navigation link without a name, or with empty name.");
             Debug.Assert(
-                navigationLinkDescriptor.NavigationProperty == null || navigationLinkDescriptor.NavigationLink.Name == navigationLinkDescriptor.NavigationProperty.Name, 
+                navigationLinkDescriptor.NavigationProperty == null || navigationLinkDescriptor.NavigationLink.Name == navigationLinkDescriptor.NavigationProperty.Name,
                 "The navigation link doesn't match the navigation property.");
             Debug.Assert(
                 navigationLinkDescriptor.NavigationProperty != null || !this.atomInputContext.Model.IsUserModel() ||
-                this.atomInputContext.MessageReaderSettings.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.ReportUndeclaredLinkProperty),
+                this.atomInputContext.MessageReaderSettings.ReportUndeclaredLinkProperties,
                 "We don't support open navigation links yet, so either we must not have a model or the reading of undeclared nav. props needs to be allowed.");
             this.atomEntryAndFeedDeserializer.AssertXmlCondition(XmlNodeType.Element);
             Debug.Assert(
@@ -833,7 +833,7 @@ namespace Microsoft.Data.OData.Atom
                 {
                     if (navigationLinkDescriptor.NavigationLink.IsCollection == true)
                     {
-                        throw new ODataException(o.Strings.ODataAtomReader_FeedNavigationLinkForResourceReferenceProperty(navigationLinkDescriptor.NavigationLink.Name));
+                        throw new ODataException(ODataErrorStrings.ODataAtomReader_FeedNavigationLinkForResourceReferenceProperty(navigationLinkDescriptor.NavigationLink.Name));
                     }
 
                     // Set it to false, it's either already set, or it's null.
@@ -855,7 +855,7 @@ namespace Microsoft.Data.OData.Atom
             }
 
             this.EnterScope(ODataReaderState.NavigationLinkStart, navigationLinkDescriptor.NavigationLink, targetEntityType);
-            
+
             // Store a reference to the navigation property in the scope, so that we could validate cardinality of the link when reading it.
             ((AtomScope)this.CurrentScope).NavigationProperty = navigationLinkDescriptor.NavigationProperty;
         }
@@ -863,12 +863,12 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Moves the reader from the start state of a non-expanded navigation link.
         /// </summary>
-        private void ReadAtNonExpandedNavigatLinkStart()
+        private void ReadAtNonExpandedNavigationLinkStart()
         {
             ODataNavigationLink currentNavigationLink = this.CurrentNavigationLink;
             IODataAtomReaderEntryState parentEntryState = (IODataAtomReaderEntryState)this.LinkParentEntityScope;
 
-            parentEntryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(currentNavigationLink, false, currentNavigationLink.IsCollection);
+            ReaderUtils.CheckForDuplicateNavigationLinkNameAndSetAssociationLink(parentEntryState.DuplicatePropertyNamesChecker, currentNavigationLink, false, currentNavigationLink.IsCollection);
 
             if (this.atomInputContext.ReadingResponse)
             {
@@ -876,7 +876,7 @@ namespace Microsoft.Data.OData.Atom
                 IEdmNavigationProperty navigationProperty = entryScope.NavigationProperty;
                 if (currentNavigationLink.IsCollection == false && (navigationProperty != null && navigationProperty.Type.IsCollection()))
                 {
-                    throw new ODataException(o.Strings.ODataAtomReader_DeferredEntryInFeedNavigationLink);
+                    throw new ODataException(ODataErrorStrings.ODataAtomReader_DeferredEntryInFeedNavigationLink);
                 }
 
                 // The link is not expanded - report a deferred link
@@ -909,6 +909,24 @@ namespace Microsoft.Data.OData.Atom
         private void ReplaceScope(ODataReaderState state)
         {
             this.ReplaceScope(new AtomScope(state, this.Item, this.CurrentEntityType));
+        }
+
+        /// <summary>
+        /// Replaces the current scope with a new FeedEnd scope and the item of the current scope.
+        /// </summary>
+        private void ReplaceScopeToFeedEnd()
+        {
+            IODataAtomReaderFeedState feedState = this.CurrentFeedState;
+            ODataFeed feed = this.CurrentFeed;
+
+            // Apply ATOM metadata to the feed.
+            if (this.atomInputContext.MessageReaderSettings.EnableAtomMetadataReading)
+            {
+                feed.SetAnnotation(feedState.AtomFeedMetadata);
+            }
+
+            // End of the feed
+            this.ReplaceScope(ODataReaderState.FeedEnd);
         }
 
         /// <summary>
@@ -970,7 +988,7 @@ namespace Microsoft.Data.OData.Atom
             ///                       or entries in the expanded feed).
             /// In all cases the specified type must be an entity type.</remarks>
             internal AtomScope(ODataReaderState state, ODataItem item, IEdmEntityType expectedEntityType)
-                : base(state, item, expectedEntityType)
+                : base(state, item, /*entitySet*/ null, expectedEntityType)
             {
             }
 
@@ -1015,13 +1033,16 @@ namespace Microsoft.Data.OData.Atom
 
                 /// <summary>An edit-media link has been detected for this entry.</summary>
                 HasEditMediaLink = 1024,
+
+                /// <summary>A link[@rel='http://docs.oasis-open.org/odata/ns/delta'] has been detected for this entry.</summary>
+                HasDeltaLink = 2048,
             }
 
             /// <summary>
             /// Flag which indicates that the element representing the current state is empty.
             /// </summary>
-            public bool ElementEmpty 
-            { 
+            public bool ElementEmpty
+            {
                 get
                 {
                     return (this.atomScopeState & AtomScopeStateBitMask.EmptyElement) == AtomScopeStateBitMask.EmptyElement;
@@ -1057,7 +1078,7 @@ namespace Microsoft.Data.OData.Atom
                 {
                     if (this.mediaLinkEntry.HasValue && this.mediaLinkEntry.Value != value)
                     {
-                        throw new ODataException(o.Strings.ODataAtomReader_MediaLinkEntryMismatch);
+                        throw new ODataException(ODataErrorStrings.ODataAtomReader_MediaLinkEntryMismatch);
                     }
 
                     this.mediaLinkEntry = value;
@@ -1112,8 +1133,8 @@ namespace Microsoft.Data.OData.Atom
             /// </summary>
             ODataEntry IODataAtomReaderEntryState.Entry
             {
-                get 
-                { 
+                get
+                {
                     Debug.Assert(this.State == ODataReaderState.EntryStart, "The IODataAtomReaderEntryState is only supported on EntryStart scope.");
                     return (ODataEntry)this.Item;
                 }
@@ -1152,7 +1173,7 @@ namespace Microsoft.Data.OData.Atom
             /// <summary>
             /// Flag which indicates whether we have found a read link for this entry (even if it had a null URI value).
             /// </summary>
-            bool IODataAtomReaderEntryState.HasReadLink 
+            bool IODataAtomReaderEntryState.HasReadLink
             {
                 get
                 {
@@ -1168,7 +1189,7 @@ namespace Microsoft.Data.OData.Atom
             /// <summary>
             /// Flag which indicates whether we have found an edit link for this entry (even if it had a null URI value).
             /// </summary>
-            bool IODataAtomReaderEntryState.HasEditLink 
+            bool IODataAtomReaderEntryState.HasEditLink
             {
                 get
                 {
@@ -1310,6 +1331,22 @@ namespace Microsoft.Data.OData.Atom
             }
 
             /// <summary>
+            /// Flag which indicates if a link[@rel='http://docs.oasis-open.org/odata/ns/delta'] element was found.
+            /// </summary>
+            bool IODataAtomReaderFeedState.HasDeltaLink
+            {
+                get
+                {
+                    return this.GetAtomScopeState(AtomScopeStateBitMask.HasDeltaLink);
+                }
+
+                set
+                {
+                    this.SetAtomScopeState(value, AtomScopeStateBitMask.HasDeltaLink);
+                }
+            }
+
+            /// <summary>
             /// The ATOM entry metadata to fill as we read the content of the entry.
             /// </summary>
             AtomEntryMetadata IODataAtomReaderEntryState.AtomEntryMetadata
@@ -1343,7 +1380,7 @@ namespace Microsoft.Data.OData.Atom
                            (this.epmCustomReaderValueCache = new EpmCustomReaderValueCache());
                 }
             }
-            
+
             /// <summary>
             /// The feed metadata to fill as we read the content of a feed.
             /// </summary>

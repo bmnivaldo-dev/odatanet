@@ -32,67 +32,49 @@ namespace Microsoft.Data.OData
     /// </summary>
     public abstract class ODataWriter
     {
-        /// <summary>
-        /// Start writing a feed.
-        /// </summary>
-        /// <param name="feed">Feed/collection to write.</param>
+        /// <summary>Starts the writing of a feed.</summary>
+        /// <param name="feed">The feed or collection to write.</param>
         public abstract void WriteStart(ODataFeed feed);
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously start writing a feed.
-        /// </summary>
-        /// <param name="feed">Feed/collection to write.</param>
+        /// <summary> Asynchronously start writing a feed. </summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
+        /// <param name="feed">The feed or collection to write.</param>
         public abstract Task WriteStartAsync(ODataFeed feed);
 #endif
 
-        /// <summary>
-        /// Start writing an entry.
-        /// </summary>
-        /// <param name="entry">Entry/item to write.</param>
+        /// <summary>Starts the writing of an entry.</summary>
+        /// <param name="entry">The entry or item to write.</param>
         public abstract void WriteStart(ODataEntry entry);
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously start writing an entry.
-        /// </summary>
-        /// <param name="entry">Entry/item to write.</param>
+        /// <summary> Asynchronously start writing an entry. </summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
+        /// <param name="entry">The entry or item to write.</param>
         public abstract Task WriteStartAsync(ODataEntry entry);
 #endif
 
-        /// <summary>
-        /// Start writing a navigation link.
-        /// </summary>
-        /// <param name="navigationLink">Navigation link to write.</param>
+        /// <summary>Starts the writing of a navigation link.</summary>
+        /// <param name="navigationLink">The navigation link to write.</param>
         public abstract void WriteStart(ODataNavigationLink navigationLink);
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously start writing a navigation link.
-        /// </summary>
-        /// <param name="navigationLink">Navigation link to writer.</param>
+        /// <summary> Asynchronously start writing a navigation link. </summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
+        /// <param name="navigationLink">The navigation link to writer.</param>
         public abstract Task WriteStartAsync(ODataNavigationLink navigationLink);
 #endif
 
-        /// <summary>
-        /// Finish writing a feed/entry/navigation link.
-        /// </summary>
+        /// <summary>Finishes the writing of a feed, an entry, or a navigation link.</summary>
         public abstract void WriteEnd();
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously finish writing a feed/entry/navigation link.
-        /// </summary>
+        /// <summary> Asynchronously finish writing a feed, entry, or navigation link. </summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
         public abstract Task WriteEndAsync();
 #endif
 
-        /// <summary>
-        /// Writes an entity reference link, which is used to represent binding to an existing resource in a request payload.
-        /// </summary>
+        /// <summary> Writes an entity reference link, which is used to represent binding to an existing resource in a request payload. </summary>
         /// <param name="entityReferenceLink">The entity reference link to write.</param>
         /// <remarks>
         /// This method can only be called for writing request messages. The entity reference link must be surrounded
@@ -103,11 +85,9 @@ namespace Microsoft.Data.OData
         public abstract void WriteEntityReferenceLink(ODataEntityReferenceLink entityReferenceLink);
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously writes an entity reference link, which is used to represent binding to an existing resource in a request payload.
-        /// </summary>
-        /// <param name="entityReferenceLink">The entity reference link to write.</param>
+        /// <summary> Asynchronously writes an entity reference link, which is used to represent binding to an existing resource in a request payload. </summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
+        /// <param name="entityReferenceLink">The entity reference link to write.</param>
         /// <remarks>
         /// This method can only be called for writing request messages. The entity reference link must be surrounded
         /// by a navigation link written through WriteStart/WriteEnd.
@@ -117,15 +97,11 @@ namespace Microsoft.Data.OData
         public abstract Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink entityReferenceLink);
 #endif
 
-        /// <summary>
-        /// Flushes the write buffer to the underlying stream.
-        /// </summary>
+        /// <summary>Flushes the write buffer to the underlying stream.</summary>
         public abstract void Flush();
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously flushes the write buffer to the underlying stream.
-        /// </summary>
+        /// <summary>Flushes the write buffer to the underlying stream asynchronously.</summary>
         /// <returns>A task instance that represents the asynchronous operation.</returns>
         public abstract Task FlushAsync();
 #endif

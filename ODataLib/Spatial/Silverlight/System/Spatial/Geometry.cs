@@ -14,28 +14,28 @@
 
 namespace System.Spatial
 {
-    using Diagnostics.CodeAnalysis;
-    using Runtime.Serialization;
+#if WINDOWS_PHONE
+    using System.Runtime.Serialization;
+#endif
 
-    /// <summary>
-    /// Base class of Geography Shapes
-    /// </summary>
+    /// <summary>Represents the base class of geography shapes.</summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public abstract class Geometry : ISpatial
     {
         /// <summary>
         /// The implementation that created this instance.
         /// </summary>
-        private readonly SpatialImplementation creator;
+        private SpatialImplementation creator;
 
         /// <summary>
         /// The CoordinateSystem of this geometry
         /// </summary>
-        private readonly CoordinateSystem coordinateSystem;
+        private CoordinateSystem coordinateSystem;
 
-        /// <summary>
-        /// Geometry Constructor
-        /// </summary>
-        /// <param name="coordinateSystem">The CoordinateSystem</param>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.Geometry" /> class.</summary>
+        /// <param name="coordinateSystem">The coordinate system of this instance.</param>
         /// <param name="creator">The implementation that created this instance.</param>
         protected Geometry(CoordinateSystem coordinateSystem, SpatialImplementation creator)
         {
@@ -45,34 +45,43 @@ namespace System.Spatial
             this.creator = creator;
         }
 
-        /// <summary>
-        /// SRID of this instance of geometry
-        /// </summary>
+        /// <summary>Gets the SRID of this instance of geometry.</summary>
+        /// <returns>The SRID of this instance of geometry.</returns>
+#if WINDOWS_PHONE
+        [DataMember]
+#endif
         public CoordinateSystem CoordinateSystem
         {
             get
             {
                 return this.coordinateSystem;
             }
+
+            internal set
+            {
+                this.coordinateSystem = value;
+            }
         }
 
-        /// <summary>
-        /// Is Geometry Empty
-        /// </summary>
+        /// <summary>Gets a value that indicates whether geometry is empty.</summary>
+        /// <returns>true if the geometry is empty; otherwise, false.</returns>
         public abstract bool IsEmpty { get; }
 
         /// <summary>
         /// Gets the implementation that created this instance.
         /// </summary>
+#if WINDOWS_PHONE
+        [DataMember]
+#endif
         internal SpatialImplementation Creator
         {
             get { return this.creator; }
+
+            set { this.creator = value; }
         }
 
-        /// <summary>
-        /// Sends the current spatial object to the given pipeline
-        /// </summary>
-        /// <param name="chain">The spatial pipeline</param>
+        /// <summary>Sends the current spatial object to the given pipeline.</summary>
+        /// <param name="chain">The spatial pipeline.</param>
         public virtual void SendTo(GeometryPipeline chain)
         {
             Util.CheckArgumentNull(chain, "chain");

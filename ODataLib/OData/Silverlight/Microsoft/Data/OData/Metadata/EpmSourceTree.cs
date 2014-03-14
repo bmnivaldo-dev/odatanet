@@ -22,7 +22,7 @@ namespace Microsoft.Data.OData.Metadata
     using System.Linq;
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -92,7 +92,7 @@ namespace Microsoft.Data.OData.Metadata
 
                 if (propertyName.Length == 0)
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_InvalidSourcePath(epmInfo.DefiningType.ODataFullName(), epmInfo.Attribute.SourcePath));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_InvalidSourcePath(epmInfo.DefiningType.ODataFullName(), epmInfo.Attribute.SourcePath));
                 }
 
                 IEdmTypeReference nextPropertyTypeReference = GetPropertyType(currentType, propertyName);
@@ -102,7 +102,7 @@ namespace Microsoft.Data.OData.Metadata
                 // since otherwise this would not be an open primitive property and only open primitive properties are allowed.
                 if (nextPropertyType == null && sourcePropertyIndex < propertyPathLength - 1)
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_OpenComplexPropertyCannotBeMapped(propertyName, currentType.ODataFullName()));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_OpenComplexPropertyCannotBeMapped(propertyName, currentType.ODataFullName()));
                 }
 
                 currentType = nextPropertyType;
@@ -129,7 +129,7 @@ namespace Microsoft.Data.OData.Metadata
             {
                 if (!currentType.IsODataPrimitiveTypeKind())
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_EndsWithNonPrimitiveType(currentSourceSegment.PropertyName));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_EndsWithNonPrimitiveType(currentSourceSegment.PropertyName));
                 }
             }
 
@@ -144,7 +144,7 @@ namespace Microsoft.Data.OData.Metadata
                 Debug.Assert(foundSourceSegment.SubProperties.Count == 0, "If non-leaf, it means we allowed complex type to be a leaf node");
                 if (foundSourceSegment.EpmInfo.DefiningTypesAreEqual(epmInfo))
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_DuplicateEpmAttributesWithSameSourceName(epmInfo.DefiningType.ODataFullName(), epmInfo.Attribute.SourcePath));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_DuplicateEpmAttributesWithSameSourceName(epmInfo.DefiningType.ODataFullName(), epmInfo.Attribute.SourcePath));
                 }
 
                 // In case of inheritance, we need to remove the node from target tree which was mapped to base type property
@@ -201,19 +201,19 @@ namespace Microsoft.Data.OData.Metadata
             if (property != null)
             {
                 IEdmTypeReference propertyType = property.Type;
-                if (propertyType.IsNonEntityODataCollectionTypeKind())
+                if (propertyType.IsNonEntityCollectionType())
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_CollectionPropertyCannotBeMapped(propertyName, type.ODataFullName()));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_CollectionPropertyCannotBeMapped(propertyName, type.ODataFullName()));
                 }
                 
                 if (propertyType.IsStream())
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_StreamPropertyCannotBeMapped(propertyName, type.ODataFullName()));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_StreamPropertyCannotBeMapped(propertyName, type.ODataFullName()));
                 }
                 
                 if (propertyType.IsSpatial())
                 {
-                    throw new ODataException(o.Strings.EpmSourceTree_SpatialTypeCannotBeMapped(propertyName, type.ODataFullName()));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_SpatialTypeCannotBeMapped(propertyName, type.ODataFullName()));
                 }
                 
                 return property.Type;
@@ -221,7 +221,7 @@ namespace Microsoft.Data.OData.Metadata
 
             if (type != null && !type.IsOpenType())
             {
-                throw new ODataException(o.Strings.EpmSourceTree_MissingPropertyOnType(propertyName, type.ODataFullName()));
+                throw new ODataException(ODataErrorStrings.EpmSourceTree_MissingPropertyOnType(propertyName, type.ODataFullName()));
             }
 
             return null;

@@ -32,7 +32,20 @@ namespace Microsoft.Data.OData
         {
             DebugUtils.CheckNoExternalCallers();
 
-            return projectedProperties != null && !projectedProperties.IsPropertyProjected(propertyName);
+            if (projectedProperties == null)
+            {
+                return false;
+            }
+            else if (object.ReferenceEquals(ProjectedPropertiesAnnotation.EmptyProjectedPropertiesInstance, projectedProperties))
+            {
+                return true;
+            }
+            else if (object.ReferenceEquals(ProjectedPropertiesAnnotation.AllProjectedPropertiesInstance, projectedProperties))
+            {
+                return false;
+            }
+
+            return !projectedProperties.IsPropertyProjected(propertyName);
         }
     }
 }

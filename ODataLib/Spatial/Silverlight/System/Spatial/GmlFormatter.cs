@@ -22,18 +22,14 @@ namespace System.Spatial
     [Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Gml", Justification = "Gml is the accepted name in the industry")]
     public abstract class GmlFormatter : SpatialFormatter<XmlReader, XmlWriter>
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="GmlFormatter"/> class.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.GmlFormatter" /> class.</summary>
         /// <param name="creator">The implementation that created this instance.</param>
         protected GmlFormatter(SpatialImplementation creator) : base(creator)
         {
         }
 
-        /// <summary>
-        /// Creates the implementation of the formatter
-        /// </summary>
-        /// <returns>Returns the created GmlFormatter implementation</returns>
+        /// <summary>Creates the implementation of the formatter.</summary>
+        /// <returns>The created GmlFormatter implementation.</returns>
         public static GmlFormatter Create()
         {
             return SpatialImplementation.CurrentImplementation.CreateGmlFormatter();

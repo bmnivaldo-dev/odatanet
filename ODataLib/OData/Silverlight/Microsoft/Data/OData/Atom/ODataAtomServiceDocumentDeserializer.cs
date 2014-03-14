@@ -359,9 +359,9 @@ namespace Microsoft.Data.OData.Atom
                             }
                             else if (this.XmlReader.NamespaceEquals(this.AtomNamespace))
                             {
-                                if (enableAtomMetadataReading && this.XmlReader.LocalNameEquals(this.AtomTitleElementName))
+                                if (this.XmlReader.LocalNameEquals(this.AtomTitleElementName))
                                 {
-                                    this.ServiceDocumentMetadataDeserializer.ReadTitleElementInCollection(collectionMetadata);
+                                    this.ServiceDocumentMetadataDeserializer.ReadTitleElementInCollection(collectionMetadata, collectionInfo);
                                 }
                                 else
                                 {

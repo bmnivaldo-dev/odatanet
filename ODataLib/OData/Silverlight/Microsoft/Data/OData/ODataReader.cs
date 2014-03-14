@@ -26,26 +26,20 @@ namespace Microsoft.Data.OData
     /// </summary>
     public abstract class ODataReader
     {
-        /// <summary>
-        /// The current state of the reader.
-        /// </summary>
+        /// <summary>Gets the current state of the reader. </summary>
+        /// <returns>The current state of the reader.</returns>
         public abstract ODataReaderState State { get; }
 
-        /// <summary>
-        /// The most recent <see cref="ODataItem"/> that has been read.
-        /// </summary>
+        /// <summary>Gets the most recent <see cref="T:Microsoft.Data.OData.ODataItem" /> that has been read. </summary>
+        /// <returns>The most recent <see cref="T:Microsoft.Data.OData.ODataItem" /> that has been read.</returns>
         public abstract ODataItem Item { get; }
 
-        /// <summary>
-        /// Reads the next <see cref="ODataItem"/> from the message payload.
-        /// </summary>
+        /// <summary> Reads the next <see cref="T:Microsoft.Data.OData.ODataItem" /> from the message payload. </summary>
         /// <returns>true if more items were read; otherwise false.</returns>
         public abstract bool Read();
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads the next <see cref="ODataItem"/> from the message payload.
-        /// </summary>
+        /// <summary> Asynchronously reads the next <see cref="T:Microsoft.Data.OData.ODataItem" /> from the message payload. </summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
         public abstract Task<bool> ReadAsync();

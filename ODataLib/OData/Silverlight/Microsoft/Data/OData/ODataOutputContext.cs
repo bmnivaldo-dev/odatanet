@@ -18,13 +18,12 @@ namespace Microsoft.Data.OData
     using System;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
-    using System.Text;
 #if ODATALIB_ASYNC
     using System.Threading.Tasks;
 #endif
     using Microsoft.Data.Edm;
-    using Microsoft.Data.OData.Atom;
-    using Microsoft.Data.OData.Json;
+    using Microsoft.Data.Edm.Library;
+    using Microsoft.Data.OData.Metadata;
     #endregion Namespaces
 
     /// <summary>
@@ -51,6 +50,9 @@ namespace Microsoft.Data.OData
         /// <summary>The optional URL resolver to perform custom URL resolution for URLs written to the payload.</summary>
         private readonly IODataUrlResolver urlResolver;
 
+        /// <summary>The type resolver to use.</summary>
+        private readonly EdmTypeResolver edmTypeResolver;
+
         /// <summary>
         /// Constructor.
         /// </summary>
@@ -75,8 +77,9 @@ namespace Microsoft.Data.OData
             this.messageWriterSettings = messageWriterSettings;
             this.writingResponse = writingResponse;
             this.synchronous = synchronous;
-            this.model = model;
+            this.model = model ?? EdmCoreModel.Instance;
             this.urlResolver = urlResolver;
+            this.edmTypeResolver = EdmTypeWriterResolver.Instance;
         }
 
         /// <summary>
@@ -135,6 +138,7 @@ namespace Microsoft.Data.OData
             get
             {
                 DebugUtils.CheckNoExternalCallers();
+                Debug.Assert(this.model != null, "this.model != null");
                 return this.model;
             }
         }
@@ -148,6 +152,18 @@ namespace Microsoft.Data.OData
             {
                 DebugUtils.CheckNoExternalCallers();
                 return this.urlResolver;
+            }
+        }
+
+        /// <summary>
+        /// The type resolver to use.
+        /// </summary>
+        internal EdmTypeResolver EdmTypeResolver
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.edmTypeResolver;
             }
         }
 
@@ -185,6 +201,17 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// true if the WCF DS server compatibility API behavior should be used; otherwise false.
+        /// </summary>
+        protected internal bool UseServerApiBehavior
+        {
+            get
+            {
+                return this.messageWriterSettings.WriterBehavior.ApiBehaviorKind == ODataBehaviorKind.WcfDataServicesServer;
+            }
+        }
+
+        /// <summary>
         /// IDisposable.Dispose() implementation to cleanup unmanaged resources of the context.
         /// </summary>
         public void Dispose()
@@ -192,144 +219,6 @@ namespace Microsoft.Data.OData
             this.Dispose(true);
             GC.SuppressFinalize(this);
         }
-
-        /// <summary>
-        /// Creates an instance of the output context for the specified format.
-        /// </summary>
-        /// <param name="format">The format to create the context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>The newly created output context.</returns>
-        internal static ODataOutputContext CreateOutputContext(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            if (format == ODataFormat.Atom)
-            {
-                return ODataAtomOutputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.VerboseJson)
-            {
-                return ODataJsonOutputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.Metadata)
-            {
-                return ODataMetadataOutputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.Batch || format == ODataFormat.RawValue)
-            {
-                return ODataRawOutputContext.Create(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataOutputContext_CreateOutputContext_UnrecognizedFormat));
-        }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Creates an instance of the output context for the specified format.
-        /// </summary>
-        /// <param name="format">The format to create the context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>Task which represents the pending create operation.</returns>
-        internal static Task<ODataOutputContext> CreateOutputContextAsync(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            if (format == ODataFormat.Atom)
-            {
-                return ODataAtomOutputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            if (format == ODataFormat.VerboseJson)
-            {
-                return ODataJsonOutputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            //// Metadata output is only supported in synchronous operation.
-
-            if (format == ODataFormat.Batch || format == ODataFormat.RawValue)
-            {
-                return ODataRawOutputContext.CreateAsync(
-                    format,
-                    message,
-                    encoding,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    urlResolver);
-            }
-
-            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataOutputContext_CreateOutputContext_UnrecognizedFormat));
-        }
-#endif
 
         /// <summary>
         /// Writes an <see cref="ODataError"/> into the message payload.
@@ -381,9 +270,11 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual ODataWriter CreateODataFeedWriter()
+        internal virtual ODataWriter CreateODataFeedWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Feed);
@@ -393,9 +284,11 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>A running task for the created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual Task<ODataWriter> CreateODataFeedWriterAsync()
+        internal virtual Task<ODataWriter> CreateODataFeedWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Feed);
@@ -405,9 +298,11 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>The created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual ODataWriter CreateODataEntryWriter()
+        internal virtual ODataWriter CreateODataEntryWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Entry);
@@ -417,9 +312,11 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <returns>A running task for the created writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual Task<ODataWriter> CreateODataEntryWriterAsync()
+        internal virtual Task<ODataWriter> CreateODataEntryWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Entry);
@@ -429,9 +326,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>The created collection writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual ODataCollectionWriter CreateODataCollectionWriter()
+        internal virtual ODataCollectionWriter CreateODataCollectionWriter(IEdmTypeReference itemTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Collection);
@@ -441,9 +339,10 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Asynchronously creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>A running task for the created collection writer.</returns>
         /// <remarks>The write must flush the output when it's finished (inside the last Write call).</remarks>
-        internal virtual Task<ODataCollectionWriter> CreateODataCollectionWriterAsync()
+        internal virtual Task<ODataCollectionWriter> CreateODataCollectionWriterAsync(IEdmTypeReference itemTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.Collection);
@@ -599,8 +498,10 @@ namespace Microsoft.Data.OData
         /// Writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
         /// <remarks>It is the responsibility of this method to flush the output before the method returns.</remarks>
-        internal virtual void WriteEntityReferenceLinks(ODataEntityReferenceLinks links)
+        internal virtual void WriteEntityReferenceLinks(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLinks);
@@ -611,9 +512,11 @@ namespace Microsoft.Data.OData
         /// Asynchronously writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
         /// <returns>A task representing the asynchronous writing of the entity reference links.</returns>
         /// <remarks>It is the responsibility of this method to flush the output before the task finishes.</remarks>
-        internal virtual Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links)
+        internal virtual Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLinks);
@@ -624,8 +527,10 @@ namespace Microsoft.Data.OData
         /// Writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The entity reference link to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference link is being written, or null if none is available.</param>
         /// <remarks>It is the responsibility of this method to flush the output before the method returns.</remarks>
-        internal virtual void WriteEntityReferenceLink(ODataEntityReferenceLink link)
+        internal virtual void WriteEntityReferenceLink(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLink);
@@ -636,9 +541,11 @@ namespace Microsoft.Data.OData
         /// Asynchronously writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The link result to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference link is being written, or null if none is available.</param>
         /// <returns>A running task representing the writing of the link.</returns>
         /// <remarks>It is the responsibility of this method to flush the output before the task finishes.</remarks>
-        internal virtual Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link)
+        internal virtual Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             throw this.CreatePayloadKindNotSupportedException(ODataPayloadKind.EntityReferenceLink);
@@ -690,7 +597,7 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
 
 #if DEBUG
-            Debug.Assert(this.synchronous, "The method should only be called on a synchronous input context.");
+            Debug.Assert(this.synchronous, "The method should only be called on a synchronous output context.");
 #endif
         }
 
@@ -704,7 +611,7 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
 
 #if DEBUG
-            Debug.Assert(!this.synchronous, "The method should only be called on an asynchronous input context.");
+            Debug.Assert(!this.synchronous, "The method should only be called on an asynchronous output context.");
 #endif
         }
 

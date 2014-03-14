@@ -275,7 +275,7 @@ namespace Microsoft.Data.OData.Metadata
         /// <summary>
         /// Checks if mappings could potentially result in mixed content and dis-allows it.
         /// </summary>
-        /// <param name="currentSegment">Segment being processed.</param>
+        /// <param name="currentSegment">StartPath being processed.</param>
         /// <param name="ancestorsWithContent">A list of ancestor attributes that have content. 
         /// Can contain a maximum of one attribute when the method is called, must never contain more than two.</param>
         /// <returns>boolean indicating if the tree is valid or not.</returns>

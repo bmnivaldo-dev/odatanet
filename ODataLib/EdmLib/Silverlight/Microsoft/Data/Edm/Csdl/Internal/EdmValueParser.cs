@@ -12,24 +12,20 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
-using System;
-using System.Globalization;
-using System.Xml;
-
 namespace Microsoft.Data.Edm.Csdl.Internal
 {
+    using System;
+    using System.Globalization;
+    using System.Text.RegularExpressions;
+    using System.Xml;
+
     /// <summary>
     /// Contains xml parsing methods for Edm.
     /// </summary>
     internal static class EdmValueParser
     {
         private const string TimeExp = @"[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,3})?";
-        #if SILVERLIGHT || ORCAS
-        // RegexOptions.Compiled does not exists in Silverlight
-        private static System.Text.RegularExpressions.Regex TimeValidator = new System.Text.RegularExpressions.Regex(@"^" + TimeExp + @"$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.None);
-#else
-        private static System.Text.RegularExpressions.Regex TimeValidator = new System.Text.RegularExpressions.Regex(@"^" + TimeExp + @"$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.Compiled);
-        #endif
+        private static Regex TimeValidator = PlatformHelper.CreateCompiled(@"^" + TimeExp + @"$", RegexOptions.Singleline);
 
         internal static bool TryParseBinary(string value, out byte[] result)
         {
@@ -155,7 +151,7 @@ namespace Microsoft.Data.Edm.Csdl.Internal
         {
             try
             {
-                result = XmlConvert.ToDateTimeOffset(value);
+                result = PlatformHelper.ConvertStringToDateTimeOffset(value);
                 return true;
             }
             catch (FormatException)

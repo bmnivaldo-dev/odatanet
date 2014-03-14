@@ -160,13 +160,13 @@ namespace Microsoft.Data.OData.Metadata
         /// </summary>
         /// <param name="typeReference">The (non-null) <see cref="IEdmType"/> to check.</param>
         /// <returns>true if the <paramref name="typeReference"/> is a non-entity OData collection value type; otherwise false.</returns>
-        internal static bool IsNonEntityODataCollectionTypeKind(this IEdmTypeReference typeReference)
+        internal static bool IsNonEntityCollectionType(this IEdmTypeReference typeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             ExceptionUtils.CheckArgumentNotNull(typeReference, "typeReference");
             ExceptionUtils.CheckArgumentNotNull(typeReference.Definition, "typeReference.Definition");
 
-            return typeReference.Definition.IsNonEntityODataCollectionTypeKind();
+            return typeReference.Definition.IsNonEntityCollectionType();
         }
 
         /// <summary>
@@ -174,7 +174,7 @@ namespace Microsoft.Data.OData.Metadata
         /// </summary>
         /// <param name="type">The (non-null) <see cref="IEdmType"/> to check.</param>
         /// <returns>true if the <paramref name="type"/> is a non-entity OData collection value type; otherwise false.</returns>
-        internal static bool IsNonEntityODataCollectionTypeKind(this IEdmType type)
+        internal static bool IsNonEntityCollectionType(this IEdmType type)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(type != null, "type != null");
@@ -189,57 +189,6 @@ namespace Microsoft.Data.OData.Metadata
 
             Debug.Assert(collectionType.TypeKind == EdmTypeKind.Collection, "Expected collection type kind.");
             return true;
-        }
-
-        /// <summary>
-        /// Gets the full name of the definition referred to by the type reference.
-        /// </summary>
-        /// <param name="typeReference">The type reference to get the full name for.</param>
-        /// <returns>The full name of this <paramref name="typeReference"/>.</returns>
-        /// <remarks>
-        /// Note that this method is different from the EdmLib FullName extension method in that it also returns
-        /// names for collection types. For EdmLib, collection types are functions and thus don't have a full name.
-        /// The name/string they use in CSDL is just shorthand for them.
-        /// </remarks>
-        internal static string ODataFullName(this IEdmTypeReference typeReference)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            ExceptionUtils.CheckArgumentNotNull(typeReference, "typeReference");
-            ExceptionUtils.CheckArgumentNotNull(typeReference.Definition, "typeReference.Definition");
-            return typeReference.Definition.ODataFullName();
-        }
-
-        /// <summary>
-        /// Gets the full name of the type.
-        /// </summary>
-        /// <param name="type">The type to get the full name for.</param>
-        /// <returns>The full name of the <paramref name="type"/>.</returns>
-        /// <remarks>
-        /// Note that this method is different from the EdmLib FullName extension method in that it also returns
-        /// names for collection types. For EdmLib, collection types are functions and thus don't have a full name.
-        /// The name/string they use in CSDL is just shorthand for them.
-        /// </remarks>
-        internal static string ODataFullName(this IEdmType type)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(type != null, "type != null");
-
-            // Handle collection type names here since for EdmLib collection values are functions
-            // that do not have a full name
-            IEdmCollectionType collectionType = type as IEdmCollectionType;
-            if (collectionType != null)
-            {
-                string elementTypeName = collectionType.ElementType.ODataFullName();
-                if (elementTypeName == null)
-                {
-                    return null;
-                }
-
-                return "Collection(" + elementTypeName + ")";
-            }
-
-            var namedDefinition = type as IEdmSchemaElement;
-            return namedDefinition != null ? namedDefinition.FullName() : null;
         }
 
         /// <summary>
@@ -260,7 +209,7 @@ namespace Microsoft.Data.OData.Metadata
         }
 
         /// <summary>
-        /// Casts an <see cref="IEdmTypeReference"/> to a <see cref="IEdmComplexTypeReference"/> or returns null if this is not supported.
+        /// Casts an <see cref="IEdmTypeReference"/> to a <see cref="IEdmEntityTypeReference"/> or returns null if this is not supported.
         /// </summary>
         /// <param name="typeReference">The type reference to convert.</param>
         /// <returns>An <see cref="IEdmComplexTypeReference"/> instance or null if the <paramref name="typeReference"/> cannot be converted.</returns>
@@ -386,12 +335,7 @@ namespace Microsoft.Data.OData.Metadata
 
                     break;
                 default:
-                    if (sourcePrimitiveKind == targetPrimitiveKind)
-                    {
-                        return true;
-                    }
-
-                    break;
+                    return sourcePrimitiveKind == targetPrimitiveKind || targetPrimitiveType.IsAssignableFrom(sourcePrimitiveType);
             }
 
             return false;

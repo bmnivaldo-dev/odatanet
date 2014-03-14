@@ -19,6 +19,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
+    using System.Linq;
     using System.IO;
     using System.Text;
 #if ODATALIB_ASYNC
@@ -28,7 +29,7 @@ namespace Microsoft.Data.OData.Atom
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+
     #endregion Namespaces
 
     /// <summary>
@@ -53,9 +54,15 @@ namespace Microsoft.Data.OData.Atom
         /// Constructor creating an OData writer using the ATOM format.
         /// </summary>
         /// <param name="atomOutputContext">The output context to write to.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="writingFeed">True if the writer is created for writing a feed; false when it is created for writing an entry.</param>
-        internal ODataAtomWriter(ODataAtomOutputContext atomOutputContext, bool writingFeed)
-            : base(atomOutputContext, writingFeed)
+        internal ODataAtomWriter(
+            ODataAtomOutputContext atomOutputContext,
+            IEdmEntitySet entitySet,
+            IEdmEntityType entityType,
+            bool writingFeed)
+            : base(atomOutputContext, entitySet, entityType, writingFeed)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(atomOutputContext != null, "atomOutputContext != null");
@@ -209,13 +216,7 @@ namespace Microsoft.Data.OData.Atom
             // <category term="type" scheme="odatascheme"/>
             // If no type information is provided, don't include the category element for type at all
             // NOTE: the validation of the type name is done by the core writer.
-            string typeName = entry.TypeName;
-            SerializationTypeNameAnnotation serializationTypeNameAnnotation = entry.GetAnnotation<SerializationTypeNameAnnotation>();
-            if (serializationTypeNameAnnotation != null)
-            {
-                typeName = serializationTypeNameAnnotation.TypeName;
-            }
-
+            string typeName = this.atomOutputContext.TypeNameOracle.GetEntryTypeNameForWriting(entry);
             this.atomEntryAndFeedSerializer.WriteEntryTypeName(typeName, entryMetadata);
 
             // Write the edit link if it's available here.
@@ -235,6 +236,8 @@ namespace Microsoft.Data.OData.Atom
                 this.atomEntryAndFeedSerializer.WriteEntryReadLink(readLink, entryMetadata);
                 currentEntryScope.SetWrittenElement(AtomElement.ReadLink);
             }
+
+            this.WriteInstanceAnnotations(entry.InstanceAnnotations, currentEntryScope.InstanceAnnotationWriteTracker);
         }
 
         /// <summary>
@@ -274,9 +277,8 @@ namespace Microsoft.Data.OData.Atom
             }
 
             // Get the projected properties annotation
-            ProjectedPropertiesAnnotation projectedProperties = entry.GetAnnotation<ProjectedPropertiesAnnotation>();
-
             AtomEntryScope currentEntryScope = this.CurrentEntryScope;
+            ProjectedPropertiesAnnotation projectedProperties = GetProjectedPropertiesAnnotation(currentEntryScope);
             AtomEntryMetadata entryMetadata = entry.Atom();
 
             if (!currentEntryScope.IsElementWritten(AtomElement.Id))
@@ -381,6 +383,8 @@ namespace Microsoft.Data.OData.Atom
                     this.atomOutputContext);
             }
 
+            this.WriteInstanceAnnotations(entry.InstanceAnnotations, currentEntryScope.InstanceAnnotationWriteTracker);
+
             // </entry>
             this.atomOutputContext.XmlWriter.WriteEndElement();
 
@@ -400,6 +404,12 @@ namespace Microsoft.Data.OData.Atom
                 this.ParentNavigationLink == null || !this.ParentNavigationLink.IsCollection.HasValue || this.ParentNavigationLink.IsCollection.Value,
                 "We should have already verified that the IsCollection matches the actual content of the link (feed/entry).");
 
+            // Verify non-empty ID
+            if (string.IsNullOrEmpty(feed.Id))
+            {
+                throw new ODataException(OData.Strings.ODataAtomWriter_FeedsMustHaveNonEmptyId);
+            }
+
             this.CheckAndWriteParentNavigationLinkStartForInlineElement();
 
             // <atom:feed>
@@ -414,10 +424,11 @@ namespace Microsoft.Data.OData.Atom
                     this.atomEntryAndFeedSerializer.WriteCount(feed.Count.Value, false);
                 }
             }
-
+            
             bool authorWritten;
             this.atomEntryAndFeedSerializer.WriteFeedMetadata(feed, this.updatedTime, out authorWritten);
             this.CurrentFeedScope.AuthorWritten = authorWritten;
+            this.WriteFeedInstanceAnnotations(feed, this.CurrentFeedScope);
         }
 
         /// <summary>
@@ -438,14 +449,28 @@ namespace Microsoft.Data.OData.Atom
                 this.atomEntryAndFeedSerializer.WriteFeedDefaultAuthor();
             }
 
+            this.WriteFeedInstanceAnnotations(feed, currentFeedScope);
             this.atomEntryAndFeedSerializer.WriteFeedNextPageLink(feed);
+
+            // Write delta link only in case of writing response for a top level feed.
+            if (this.IsTopLevel)
+            {
+                if (this.atomOutputContext.WritingResponse)
+                {
+                    this.atomEntryAndFeedSerializer.WriteFeedDeltaLink(feed);
+                }
+            }
+            else
+            {
+                this.ValidateNoDeltaLinkForExpandedFeed(feed);
+            }
 
             // </atom:feed>
             this.atomOutputContext.XmlWriter.WriteEndElement();
 
             this.CheckAndWriteParentNavigationLinkEndForInlineElement();
         }
-
+        
         /// <summary>
         /// Start writing a navigation link.
         /// </summary>
@@ -508,22 +533,59 @@ namespace Microsoft.Data.OData.Atom
         /// Create a new feed scope.
         /// </summary>
         /// <param name="feed">The feed for the new scope.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
         /// <returns>The newly create scope.</returns>
-        protected override FeedScope CreateFeedScope(ODataFeed feed, bool skipWriting)
+        protected override FeedScope CreateFeedScope(ODataFeed feed, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
         {
-            return new AtomFeedScope(feed, skipWriting);
+            return new AtomFeedScope(feed, entitySet, entityType, skipWriting, selectedProperties);
         }
 
         /// <summary>
         /// Create a new entry scope.
         /// </summary>
         /// <param name="entry">The entry for the new scope.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
         /// <returns>The newly create scope.</returns>
-        protected override EntryScope CreateEntryScope(ODataEntry entry, bool skipWriting)
+        protected override EntryScope CreateEntryScope(ODataEntry entry, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
         {
-            return new AtomEntryScope(entry, skipWriting, this.atomOutputContext.WritingResponse, this.atomOutputContext.MessageWriterSettings.WriterBehavior);
+            return new AtomEntryScope(entry, this.GetEntrySerializationInfo(entry), entitySet, entityType, skipWriting, this.atomOutputContext.WritingResponse, this.atomOutputContext.MessageWriterSettings.WriterBehavior, selectedProperties);
+        }
+
+        /// <summary>
+        /// Writes the collection of <see cref="ODataInstanceAnnotation"/> to the ATOM payload.
+        /// </summary>
+        /// <param name="instanceAnnotations">The collection of <see cref="ODataInstanceAnnotation"/> to write.</param>
+        /// <param name="tracker">Helper class to track if an annotation has been writen.</param>
+        private void WriteInstanceAnnotations(IEnumerable<ODataInstanceAnnotation> instanceAnnotations, InstanceAnnotationWriteTracker tracker)
+        {
+            IEnumerable<AtomInstanceAnnotation> atomInstanceAnnotations = instanceAnnotations.Select(instanceAnnotation => AtomInstanceAnnotation.CreateFrom(instanceAnnotation, /*target*/ null));
+            this.atomEntryAndFeedSerializer.WriteInstanceAnnotations(atomInstanceAnnotations, tracker);
+        }
+
+        /// <summary>
+        /// Writes the collection of <see cref="ODataInstanceAnnotation"/> for the given <paramref name="feed"/> to the ATOM payload.
+        /// </summary>
+        /// <param name="feed">The feed to write the <see cref="ODataInstanceAnnotation"/> for.</param>
+        /// <param name="currentFeedScope">The current feed scope.</param>
+        private void WriteFeedInstanceAnnotations(ODataFeed feed, AtomFeedScope currentFeedScope)
+        {
+            if (this.IsTopLevel)
+            {
+                this.WriteInstanceAnnotations(feed.InstanceAnnotations, currentFeedScope.InstanceAnnotationWriteTracker);
+            }
+            else
+            {
+                if (feed.InstanceAnnotations.Count > 0)
+                {
+                    throw new ODataException(OData.Strings.ODataJsonLightWriter_InstanceAnnotationNotSupportedOnExpandedFeed);
+                }
+            }
         }
 
         /// <summary>
@@ -670,21 +732,8 @@ namespace Microsoft.Data.OData.Atom
         /// will be ignored. If this parameter is null, the Url from the navigation link is used.</param>
         private void WriteNavigationLinkStart(ODataNavigationLink navigationLink, Uri navigationLinkUrlOverride)
         {
-            // IsCollection is required for ATOM
-            if (!navigationLink.IsCollection.HasValue)
-            {
-                throw new ODataException(o.Strings.ODataWriterCore_LinkMustSpecifyIsCollection);
-            }
-
-            // Navigation link must specify the Url
-            // NOTE: we currently only require a non-null Url for ATOM payloads and non-expanded navigation links in JSON.
-            //       There is no place in JSON to write a Url if the navigation link is expanded. We can't change that for v1 and v2; we
-            //       might fix the protocol for v3.
-            if (navigationLink.Url == null)
-            {
-                throw new ODataException(o.Strings.ODataWriter_NavigationLinkMustSpecifyUrl);
-            }
-
+            WriterValidationUtils.ValidateNavigationLinkHasCardinality(navigationLink);
+            WriterValidationUtils.ValidateNavigationLinkUrlPresent(navigationLink);
             this.atomEntryAndFeedSerializer.WriteNavigationLinkStart(navigationLink, navigationLinkUrlOverride);
         }
 
@@ -714,7 +763,7 @@ namespace Microsoft.Data.OData.Atom
                 {
                     if (object.ReferenceEquals(this.atomOutputContext.XmlWriter, entryWriter))
                     {
-                        throw new ODataException(o.Strings.ODataAtomWriter_StartEntryXmlCustomizationCallbackReturnedSameInstance);
+                        throw new ODataException(OData.Strings.ODataAtomWriter_StartEntryXmlCustomizationCallbackReturnedSameInstance);
                     }
                 }
                 else
@@ -755,9 +804,12 @@ namespace Microsoft.Data.OData.Atom
             /// Constructor to create a new feed scope.
             /// </summary>
             /// <param name="feed">The feed for the new scope.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
-            internal AtomFeedScope(ODataFeed feed, bool skipWriting)
-                : base(feed, skipWriting)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal AtomFeedScope(ODataFeed feed, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
+                : base(feed, entitySet, entityType, skipWriting, selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
             }
@@ -793,11 +845,15 @@ namespace Microsoft.Data.OData.Atom
             /// Constructor to create a new entry scope.
             /// </summary>
             /// <param name="entry">The entry for the new scope.</param>
+            /// <param name="serializationInfo">The serialization info for the current entry.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
             /// <param name="writingResponse">true if we are writing a response, false if it's a request.</param>
             /// <param name="writerBehavior">The <see cref="ODataWriterBehavior"/> instance controlling the behavior of the writer.</param>
-            internal AtomEntryScope(ODataEntry entry, bool skipWriting, bool writingResponse, ODataWriterBehavior writerBehavior)
-                : base(entry, skipWriting, writingResponse, writerBehavior)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal AtomEntryScope(ODataEntry entry, ODataFeedAndEntrySerializationInfo serializationInfo, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, bool writingResponse, ODataWriterBehavior writerBehavior, SelectedPropertiesNode selectedProperties)
+                : base(entry, serializationInfo, entitySet, entityType, skipWriting, writingResponse, writerBehavior, selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
             }

@@ -17,7 +17,7 @@ namespace Microsoft.Data.OData.Atom
     #region Namespaces
     using System;
     using System.Diagnostics;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -106,7 +106,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (term == null)
             {
-                throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_CategoryMustSpecifyTerm);
+                throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_CategoryMustSpecifyTerm);
             }
 
             this.XmlWriter.WriteAttributeString(
@@ -274,7 +274,7 @@ namespace Microsoft.Data.OData.Atom
             // href="..."
             if (href == null)
             {
-                throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_LinkMustSpecifyHref);
+                throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_LinkMustSpecifyHref);
             }
 
             this.XmlWriter.WriteAttributeString(AtomConstants.AtomHRefAttributeName, href);

@@ -19,7 +19,7 @@ namespace Microsoft.Data.OData.Query
     using System.Diagnostics.CodeAnalysis;
     using System.Spatial;
     using Microsoft.Data.Edm;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion
 
     /// <summary>
@@ -54,7 +54,7 @@ namespace Microsoft.Data.OData.Query
             ExceptionUtils.CheckArgumentNotNull(value, "value");
             if (typeReference != null && model == null)
             {
-                throw new ODataException(o.Strings.ODataUriUtils_ConvertFromUriLiteralTypeRefWithoutModel);
+                throw new ODataException(ODataErrorStrings.ODataUriUtils_ConvertFromUriLiteralTypeRefWithoutModel);
             }
 
             if (model == null)
@@ -63,30 +63,32 @@ namespace Microsoft.Data.OData.Query
             }
 
             // Let ExpressionLexer try to get a primitive
-            ExpressionLexer lexer = new ExpressionLexer(value, false /*moveToFirstToken*/);
+            ExpressionLexer lexer = new ExpressionLexer(value, false /*moveToFirstToken*/, false /*useSemicolonDelimeter*/);
             Exception error;
             ExpressionToken token;
 
-            if (lexer.TryPeekNextToken(out token, out error))
+            lexer.TryPeekNextToken(out token, out error);
+
+            if (token.Kind == ExpressionTokenKind.BracketedExpression)
             {
-                object result = lexer.ReadLiteralToken();
-
-                // If we have a typeReference then perform verification and convert if necessary
-                if (typeReference != null)
-                {
-                    result = ODataUriConversionUtils.VerifyAndCoerceUriPrimitiveLiteral(result, model, typeReference, version);
-                }
-
-                if (result is ISpatial)
-                {
-                    ODataVersionChecker.CheckSpatialValue(version);
-                }
-
-                return result;
+                // Should be a complex or collection value
+                return ODataUriConversionUtils.ConvertFromComplexOrCollectionValue(value, version, model, typeReference);
             }
 
-            // Should be a complex or collection value
-            return ODataUriConversionUtils.ConvertFromComplexOrCollectionValue(value, version, model, typeReference);
+            object result = lexer.ReadLiteralToken();
+
+            // If we have a typeReference then perform verification and convert if necessary
+            if (typeReference != null)
+            {
+                result = ODataUriConversionUtils.VerifyAndCoerceUriPrimitiveLiteral(result, model, typeReference, version);
+            }
+
+            if (result is ISpatial)
+            {
+                ODataVersionChecker.CheckSpatialValue(version);
+            }
+
+            return result;  
         }
 
         /// <summary>
@@ -113,6 +115,21 @@ namespace Microsoft.Data.OData.Query
         [SuppressMessage("Microsoft.Design", "CA1055:UriReturnValuesShouldNotBeStrings", Justification = "designed to aid the creation on a URI, not create a full one")]
         public static string ConvertToUriLiteral(object value, ODataVersion version, IEdmModel model)
         {
+            return ConvertToUriLiteral(value, version, model, ODataFormat.VerboseJson);
+        }
+
+        /// <summary>
+        /// Converts the given object to a string in the specified format for use in a Uri. Does not perform any of the escaping that <see cref="System.Uri"/> provides.
+        /// Will perform type verification based on the given model if possible.
+        /// </summary>
+        /// <param name="value">Value to be converted.</param>
+        /// <param name="version">Version to be compliant with.</param>
+        /// <param name="model">Optional model to perform verification against.</param>
+        /// <param name="format">ODataFormat to use for structured values such as complex types and collections.</param>
+        /// <returns>A string representation of <paramref name="value"/> for use in a Url.</returns>
+        [SuppressMessage("Microsoft.Design", "CA1055:UriReturnValuesShouldNotBeStrings", Justification = "designed to aid the creation on a URI, not create a full one")]
+        public static string ConvertToUriLiteral(object value, ODataVersion version, IEdmModel model, ODataFormat format)
+        {
             if (value == null)
             {
                 value = new ODataUriNullValue();
@@ -126,19 +143,19 @@ namespace Microsoft.Data.OData.Query
             ODataUriNullValue nullValue = value as ODataUriNullValue;
             if (nullValue != null)
             {
-                return ODataUriConversionUtils.ConvertToUriNullValue(nullValue, model);
+                return ODataUriConversionUtils.ConvertToUriNullValue(nullValue);
             }
 
             ODataCollectionValue collectionValue = value as ODataCollectionValue;
             if (collectionValue != null)
             {
-                return ODataUriConversionUtils.ConvertToUriCollectionLiteral(collectionValue, model, version);
+                return ODataUriConversionUtils.ConvertToUriCollectionLiteral(collectionValue, model, version, format);
             }
 
             ODataComplexValue complexValue = value as ODataComplexValue;
             if (complexValue != null)
             {
-                return ODataUriConversionUtils.ConvertToUriComplexLiteral(complexValue, model, version);
+                return ODataUriConversionUtils.ConvertToUriComplexLiteral(complexValue, model, version, format);
             }
 
             return ODataUriConversionUtils.ConvertToUriPrimitiveLiteral(value, version);

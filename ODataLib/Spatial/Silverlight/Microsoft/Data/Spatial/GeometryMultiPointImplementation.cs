@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geometry Multi-Point
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeometryMultiPointImplementation : GeometryMultiPoint
     {
         /// <summary>
@@ -67,7 +72,7 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<Geometry> Geometries
         {
-            get { return this.points.AsReadOnly<Geometry>(); }
+            get { return new ReadOnlyCollection<Geometry>(this.points); }
         }
 
         /// <summary>
@@ -75,9 +80,21 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<GeometryPoint> Points
         {
-            get { return this.points.AsReadOnly(); }
+            get { return new ReadOnlyCollection<GeometryPoint>(this.points); }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal GeometryPoint array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeometryPoint[] PointsArray
+        {
+            get { return this.points; }
+
+            set { this.points = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given pipeline
         /// </summary>

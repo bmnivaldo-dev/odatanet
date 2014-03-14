@@ -14,16 +14,14 @@
 
 namespace Microsoft.Data.OData
 {
-    #region Namespaces
     using System;
     using System.Xml;
     using Microsoft.Data.Edm;
-    #endregion Namespaces
 
     /// <summary>
     /// Configuration settings for OData message readers.
     /// </summary>
-    public sealed class ODataMessageReaderSettings
+    public sealed class ODataMessageReaderSettings : ODataMessageReaderSettingsBase
     {
         /// <summary>
         /// A instance representing any knobs that control the behavior of the readers
@@ -32,31 +30,17 @@ namespace Microsoft.Data.OData
         private ODataReaderBehavior readerBehavior;
 
         /// <summary>
-        /// Quotas to use for limiting resource consumption when reading an OData message.
-        /// </summary>
-        private ODataMessageQuotas messageQuotas;
-
-        /// <summary>
         /// ATOM entry XML customization callback.
         /// </summary>
         private Func<ODataEntry, XmlReader, Uri, XmlReader> atomFormatEntryXmlCustomizationCallback;
 
-        /// <summary>
-        /// Constructor to create default settings for OData readers.
-        /// </summary>
-        public ODataMessageReaderSettings()
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataMessageReaderSettings" /> class with default values.</summary>
+        public ODataMessageReaderSettings() 
+            : base()
         {
             this.DisablePrimitiveTypeConversion = false;
             this.DisableMessageStreamDisposal = false;
             this.UndeclaredPropertyBehaviorKinds = ODataUndeclaredPropertyBehaviorKinds.None;
-
-            // On reading the default value for 'CheckCharacters' is set to false so that we 
-            // can consume valid and invalid Xml documents per default.
-            this.CheckCharacters = false;
-
-            // ATOM metadata reading is disabled by default for performance reasons and because 
-            // few clients will need the ATOM metadata.
-            this.EnableAtomMetadataReading = false;
 
             // Create the default reader behavior
             this.readerBehavior = ODataReaderBehavior.DefaultBehavior;
@@ -64,20 +48,16 @@ namespace Microsoft.Data.OData
             this.MaxProtocolVersion = ODataConstants.ODataDefaultProtocolVersion;
         }
 
-        /// <summary>
-        /// Copy constructor.
-        /// </summary>
-        /// <param name="other">The instance to copy.</param>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataMessageReaderSettings" /> class.</summary>
+        /// <param name="other">The other message reader settings.</param>
         public ODataMessageReaderSettings(ODataMessageReaderSettings other)
+            : base(other)
         {
             ExceptionUtils.CheckArgumentNotNull(other, "other");
 
             this.BaseUri = other.BaseUri;
-            this.CheckCharacters = other.CheckCharacters;
             this.DisableMessageStreamDisposal = other.DisableMessageStreamDisposal;
             this.DisablePrimitiveTypeConversion = other.DisablePrimitiveTypeConversion;
-            this.EnableAtomMetadataReading = other.EnableAtomMetadataReading;
-            this.messageQuotas = new ODataMessageQuotas(other.MessageQuotas);
             this.UndeclaredPropertyBehaviorKinds = other.UndeclaredPropertyBehaviorKinds;
             this.MaxProtocolVersion = other.MaxProtocolVersion;
             this.atomFormatEntryXmlCustomizationCallback = other.atomFormatEntryXmlCustomizationCallback;
@@ -86,9 +66,8 @@ namespace Microsoft.Data.OData
             this.readerBehavior = other.ReaderBehavior;
         }
 
-        /// <summary>
-        /// Document base Uri (used as base for all relative Uris). If this is set, it must be an absolute URI.
-        /// </summary>
+        /// <summary>Gets or sets the document base URI (used as base for all relative URIs). If this is set, it must be an absolute URI.</summary>
+        /// <returns>The base URI.</returns>
         /// <remarks>
         /// Note that for typical OData services this should end with a slash character. For example "http://services.odata.org/OData/OData.svc/" will work as expected,
         /// that is a relative URI "Products(0)" will correctly combine with the base to produce "http://services.odata.org/OData/OData.svc/Products(0)".
@@ -102,71 +81,90 @@ namespace Microsoft.Data.OData
             set;
         }
 
-        /// <summary>
-        /// false (default) - convert all primitive values to the type specified in metadata.
-        /// true - do not convert primitive values, report values with the type specified in the payload.
-        /// </summary>
+        /// <summary>Gets or sets a value that indicates whether not to convert all primitive values to the type specified in the model or provided as an expected type. Note that values will still be converted to the type specified in the payload itself.</summary>
+        /// <returns>true if primitive values and report values are not converted; false if all primitive values are converted to the type specified in the model or provided as an expected type. The default value is false.</returns>
         public bool DisablePrimitiveTypeConversion
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The behavior the reader should use when it finds undeclared property.
-        /// </summary>
+        /// <summary>Gets or sets the behavior the reader should use when it finds undeclared property.</summary>
+        /// <returns>The behavior the reader should use when it finds undeclared property.</returns>
         /// <remarks>
         /// This setting has no effect if there's no model specified for the reader.
         /// This setting must be set to Default when reading request payloads.
-        /// 
+        ///
         /// Detailed behavior description:
         /// ODataUndeclaredPropertyBehaviorKind.Default
         ///   If an undeclared property is found reading fails.
-        ///   
-        /// ODataUndeclaredPropertyBehaviorKind.DisableReferencePropertyValidation
-        ///   ATOM 
+        ///
+        /// ODataUndeclaredPropertyBehaviorKind.ReportUndeclaredLinkProperty
+        ///   ATOM
         ///     - Undeclared deferred navigation link will be read and reported.
         ///     - Undeclared expanded navigation link will fail.
         ///     - Undeclared stream property link (both read and edit) will be read and reported.
         ///     - Undeclared association link will be read and reported.
         ///     - Undeclared properties inside m:properties fail.
-        ///   JSON
+        ///   Verbose JSON
         ///     - If an undeclared property is found a detection logic will run:
         ///       - __deferred value is found - the link will be read and reported as a deferred navigation link.
         ///       - __mediaresource value is found - the link will be read and reported as a stream property
         ///       - If nothing from the above matches the reading fails.
         ///     - Undeclared association links inside __metadata/properties will be read and reported.
-        ///     
-        /// ODataUndeclaredPropertyBehaviorKind.IgnoreValueProperty
+        ///   JSON Light
+        ///     - If an undeclared property is found a detection logic will run:
+        ///       - The property has 'odata.navigationLink' or 'odata.associationLink' annotation on it and no value - it will be read as navigation/association link
+        ///       - The property has 'odata.mediaEditLink', 'odata.mediaReadLink', 'odata.mediaContentType' or 'odata.mediaETag' on it and no value
+        ///             - it will be read as a stream property.
+        ///       - Any other property (that is property with a value or property with no annotation mentioned above) will fail.
+        ///
+        /// ODataUndeclaredPropertyBehaviorKind.IgnoreUndeclaredValueProperty
         ///   ATOM
         ///     - Undeclared property inside m:properties is ignored (not even read).
         ///     - Undeclared navigation link, stream property link or association link fail.
-        ///   JSON
+        ///   Verbose JSON
         ///     - If an undeclared property is found a detection logic will run:
         ///       - __deferred value is found - fail as undeclared deferred nav. link.
         ///       - __mediaresource value is found - fail as undeclared stream property.
         ///       - All other properties are ignored and not read.
         ///     - Undeclared association links inside __metadata/properties fail.
-        ///     
-        /// ODataUndeclaredPropertyBehaviorKind.DisableReferencePropertyValidation | ODataUndeclaredPropertyBehaviorKind.IgnoreValueProperty
+        ///   JSON Light
+        ///     - If an undeclared property is found a detection logic will run:
+        ///       - The property has 'odata.navigationLink' or 'odata.associationLink' annotation on it (deferred or expanded navigation link)
+        ///             - fail as undeclared navigation property
+        ///       - The property has 'odata.mediaEditLink', 'odata.mediaReadLink', 'odata.mediaContentType' or 'odata.mediaETag' on it and no value
+        ///             - fail as undeclared stream property.
+        ///       - The property has a value and no annotation mentioned above - the property is ignored and not read.
+        ///
+        /// ODataUndeclaredPropertyBehaviorKind.ReportUndeclaredLinkProperty | ODataUndeclaredPropertyBehaviorKind.IgnoreUndeclaredValueProperty
         ///   ATOM
         ///     - Undeclared deferred navigation link will be read and reported.
         ///     - Undeclared expanded navigation link will be read and the navigation link part will be reported,
-        ///       the expanded content will be ignored and not read or reported. (Same goes for entity reference links).
+        ///       the expanded content will be ignored and not read or reported.
         ///     - Undeclared stream property link (both read and edit) will be read and reported.
         ///     - Undeclared association link will be read and reported.
         ///     - Undeclared properties inside m:properties will be ignored and not read.
-        ///   JSON
+        ///   Verbose JSON
         ///     - If an undeclared property is found a detection logic will run:
         ///       - __deferred value is found - read and report a deferred navigation link.
         ///       - __mediaresource value is found - read and report stream property.
         ///       - All other properties are ignore and not read.
         ///     - Undeclared association links inside __metadata/properties are read and reported.
-        ///     
-        ///   Note that there's one difference between ATOM and JSON. In ATOM expanded links are treated as both 
-        ///   reference property and value property. The link itself is the reference part, the expanded content is the value part. 
-        ///   In JSON expanded links are treated as a value property as a whole. Since in JSON expanded links don't actually have 
-        ///   the reference part (the payload doesn't contain the "href") this is not such a big difference.
+        ///   JSON Light
+        ///     - If an undeclared property is found a detection logic will run:
+        ///       - The property has 'odata.navigationLink' or 'odata.associationLink' annotation on it and no value (deferred navigation link)
+        ///             - it will be read as navigation/association link
+        ///       - The property has 'odata.navigationLink' or 'odata.associationLink' annotation on it and with value (expanded navigation link)
+        ///             - it will be read, the navigation and association link will be reported and the content will be ignored.
+        ///       - The property has 'odata.mediaEditLink', 'odata.mediaReadLink', 'odata.mediaContentType' or 'odata.mediaETag' on it and no value
+        ///             - it will be read as a stream property.
+        ///       - The property has a value and no annotation mentioned above - the property is ignored and not read.
+        ///
+        ///   Note that there's one difference between ATOM/JSON Light and Verbose JSON. In ATOM and JSON Light expanded links are treated as both
+        ///   undeclared link and a value property. The URLs are the link part, the expanded content is the value part.
+        ///   In Verbose JSON expanded links are treated as a value property as a whole. Since in JSON expanded links don't actually have
+        ///   the link part (the payload doesn't contain the "href") this is not such a big difference.
         /// </remarks>
         public ODataUndeclaredPropertyBehaviorKinds UndeclaredPropertyBehaviorKinds
         {
@@ -174,37 +172,16 @@ namespace Microsoft.Data.OData
             set;
         }
 
-        /// <summary>
-        /// Flag to control whether the reader should check for valid Xml characters or not.
-        /// </summary>
-        public bool CheckCharacters
-        {
-            get;
-            set;
-        }
-
-        /// <summary>
-        /// false (default) - dispose the message stream after finish writing the message.
-        /// true - do not dispose the message stream after finish writing the message.
-        /// </summary>
+        /// <summary>Gets or sets a value that indicates whether the message stream will not be disposed after finishing writing with the message.</summary>
+        /// <returns>true if the message stream will not be disposed after finishing writing with the message; otherwise false. The default value is false.</returns>
         public bool DisableMessageStreamDisposal
         {
-            get;
+            get; 
             set;
         }
 
-        /// <summary>
-        /// Flag to control whether ATOM metadata is read in ATOM payloads.
-        /// </summary>
-        public bool EnableAtomMetadataReading
-        {
-            get;
-            set;
-        }
-
-        /// <summary>
-        /// The maximum OData protocol version the reader should accept and understand.
-        /// </summary>
+        /// <summary>Gets or sets the maximum OData protocol version the reader should accept and understand.</summary>
+        /// <returns>The maximum OData protocol version the reader should accept and understand.</returns>
         /// <remarks>
         /// If the payload to be read has higher DataServiceVersion than the value specified for this property
         /// the reader will fail.
@@ -215,27 +192,6 @@ namespace Microsoft.Data.OData
         {
             get;
             set;
-        }
-
-        /// <summary>
-        /// Quotas to use for limiting resource consumption when reading an OData message.
-        /// </summary>
-        public ODataMessageQuotas MessageQuotas
-        {
-            get
-            {
-                if (this.messageQuotas == null)
-                {
-                    this.messageQuotas = new ODataMessageQuotas();
-                }
-
-                return this.messageQuotas;
-            }
-
-            set
-            {
-                this.messageQuotas = value;
-            }
         }
 
         /// <summary>
@@ -296,13 +252,33 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Sets ATOM entry XML customization.
-        /// This method only affects ATOM format payloads. For payloads of other formats this method has no effect.
+        /// Whether or not to report any undeclared link properties in the payload. Computed from the UndeclaredPropertyBehaviorKinds enum property.
         /// </summary>
-        /// <param name="atomEntryXmlCustomizationCallback">
-        /// If non-null this func will be called when an entry start is found and the entry is to be read and provides a possiblity to the caller to inspect the raw XML of the entry.
-        /// </param>
+        internal bool ReportUndeclaredLinkProperties
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.ReportUndeclaredLinkProperty);
+            }
+        }
+
+        /// <summary>
+        /// Whether or not to ignore any undeclared value properties in the payload. Computed from the UndeclaredPropertyBehaviorKinds enum property.
+        /// </summary>
+        internal bool IgnoreUndeclaredValueProperties
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.IgnoreUndeclaredValueProperty);
+            }
+        }
+
+        /// <summary>Sets the atom entry XML customization callback.</summary>
+        /// <param name="atomEntryXmlCustomizationCallback">The atom entry XML customization callback.</param>
         /// <remarks>
+        /// This method only affects ATOM format payloads. For payloads of other formats this method has no effect.
         /// It takes three parameters:
         ///  - ODataEntry entry - which is the entry to be read.
         ///  - XmlReader reader - which is the current XmlReader used by the ODataReader to read the entry. The reader is positioned on the atom:entry start element tag.
@@ -326,9 +302,7 @@ namespace Microsoft.Data.OData
             this.atomFormatEntryXmlCustomizationCallback = atomEntryXmlCustomizationCallback;
         }
 
-        /// <summary>
-        /// Enables the default behavior of the OData library.
-        /// </summary>
+        /// <summary>Enables the default behavior.</summary>
         public void EnableDefaultBehavior()
         {
             // We have to reset the ATOM entry XML customization since in the default behavior no atom entry customization is used.
@@ -336,10 +310,8 @@ namespace Microsoft.Data.OData
             this.readerBehavior = ODataReaderBehavior.DefaultBehavior;
         }
 
-        /// <summary>
-        /// Enables the same behavior that the WCF Data Services server has.
-        /// </summary>
-        /// <param name="usesV1Provider">true if the server uses a V1 provider; otherwise false.</param>
+        /// <summary>Specifies whether the WCF data services server behavior is enabled.</summary>
+        /// <param name="usesV1Provider">true to use V1 provider; otherwise, false.</param>
         public void EnableWcfDataServicesServerBehavior(bool usesV1Provider)
         {
             // We have to reset the ATOM entry XML customization since in the server behavior no atom entry customization is used.
@@ -389,6 +361,61 @@ namespace Microsoft.Data.OData
 
             this.SetAtomEntryXmlCustomizationCallback(entryXmlCustomizationCallback);
             this.readerBehavior = ODataReaderBehavior.CreateWcfDataServicesClientBehavior(typeResolver, odataNamespace, typeScheme);
+        }
+
+        /// <summary>
+        /// Enables the same behavior that the WCF Data Services client has. Also, lets the user set the values for custom data namespace and type scheme.
+        /// </summary>
+        /// <param name="typeResolver">Custom type resolver which takes both expected type and type name.
+        /// This function is used instead of the IEdmModel.FindType if it's specified.
+        /// The first parameter to the function is the expected type (the type inferred from the parent property or specified by the external caller).
+        /// The second parameter is the type name from the payload.
+        /// The function should return the resolved type, or null if no such type was found.</param>
+        /// <param name="odataNamespace">Custom data namespace.</param>
+        /// <param name="typeScheme">Custom type scheme to use when resolving types. This should be validated to be a valid URI, this method will not check that.</param>
+        /// <param name="entryXmlCustomizationCallback">
+        /// If non-null this func will be called when an entry start is found and the entry is to be read.
+        /// It takes three parameters:
+        ///  - ODataEntry entry - which is the entry to be read.
+        ///  - XmlReader reader - which is the current XmlReader used by the ODataReader to read the entry. The reader is positioned on the atom:entry start element tag.
+        ///     Note that the reader might not be the exact instance of the reader create by the parent entry customization or passed in by other means to the ODataReader,
+        ///     the ODataReader sometimes needs to wrap the readers and the wrapped XmlReader might be passed in here.
+        ///  - Uri - the current xml:base URI value for the reader. If there is no active xml:base this parameter is passed a null value.
+        /// It returns XmlReader:
+        ///  - null - means there's no need for customization and the original XmlReader will be used to read the entry.
+        ///  - non-null XmlReader - an XmlReader which the ODataReader will use to read the entry. This reader must be positioned on the atom:entry start element tag.
+        ///     The ODataReader will not close or dispose the reader. It will read from it and leave the reader positioned on the atom:entry end element tag
+        ///     (or the empty atom:entry start tag).
+        ///     Once the ODataReader reports the ODataReaderState.EntryEnd for the entry, it will not use this XmlReader anymore.
+        ///     After the ODataReaderState.EntryEnd is reported the parent reader (the parameter to the func) is expected to be positioned on the node AFTER
+        ///     the atom:entry end element tag (or after the atom:entry empty start tag).
+        ///     Note that this means that the ODataReader will only read till the end tag on the inner reader, but it expects the parent reader to move after the end tag.
+        ///     It's the resposibility of the caller to move the parent read after the end tag manually if necessary.
+        ///     The func must NOT return the same XmlReader instance as the XmlReader passed to it.
+        /// </param>
+        /// <param name="shouldQualifyOperations">Callback to determine whether operations bound to a particular entity type must be qualified with a container name when appearing in a $select clause.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1704", Justification = "odataNamespace is valid")]
+        [Obsolete("The 'shouldQualifyOperations' parameter is no longer needed and will be removed. Use the overload which does not take it.")]
+        public void EnableWcfDataServicesClientBehavior(
+            Func<IEdmType, string, IEdmType> typeResolver,
+            string odataNamespace,
+            string typeScheme,
+            Func<ODataEntry, XmlReader, Uri, XmlReader> entryXmlCustomizationCallback,
+            Func<IEdmEntityType, bool> shouldQualifyOperations)
+        {
+            this.EnableWcfDataServicesClientBehavior(typeResolver, odataNamespace, typeScheme, entryXmlCustomizationCallback);
+            this.readerBehavior.OperationsBoundToEntityTypeMustBeContainerQualified = shouldQualifyOperations;
+        }
+
+        /// <summary>
+        /// Returns true to indicate that the annotation with the name <paramref name="annotationName"/> should be skipped, false otherwise.
+        /// </summary>
+        /// <param name="annotationName">The name of the annotation in question.</param>
+        /// <returns>Returns true to indicate that the annotation with the name <paramref name="annotationName"/> should be skipped, false otherwise.</returns>
+        internal bool ShouldSkipAnnotation(string annotationName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return this.MaxProtocolVersion < ODataVersion.V3 || this.ShouldIncludeAnnotation == null || !this.ShouldIncludeAnnotation(annotationName);
         }
     }
 }

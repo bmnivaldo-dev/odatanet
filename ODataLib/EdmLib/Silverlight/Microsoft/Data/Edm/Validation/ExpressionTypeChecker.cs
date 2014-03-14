@@ -28,7 +28,7 @@ namespace Microsoft.Data.Edm.Validation
     public static class ExpressionTypeChecker
     {
         private static readonly bool[,] promotionMap = InitializePromotionMap();
-        
+
         /// <summary>
         /// Determines if the type of an expression is compatible with the provided type
         /// </summary>
@@ -40,6 +40,23 @@ namespace Microsoft.Data.Edm.Validation
         /// If an expression claims a type, it must be validated that the type is valid for the expression. If the expression does not claim a type
         /// this method will attempt to check the validity of the expression itself with the asserted type.</remarks>
         public static bool TryAssertType(this IEdmExpression expression, IEdmTypeReference type, out IEnumerable<EdmError> discoveredErrors)
+        {
+            return TryAssertType(expression, type, null, false, out discoveredErrors);
+        }
+        
+        /// <summary>
+        /// Determines if the type of an expression is compatible with the provided type
+        /// </summary>
+        /// <param name="expression">The expression to assert the type of.</param>
+        /// <param name="type">The type to assert the expression as.</param>
+        /// <param name="context">The context paths are to be evaluated in.</param>
+        /// <param name="matchExactly">A value indicating whether the expression must match the asserted type exactly, or simply be compatible.</param>
+        /// <param name="discoveredErrors">Errors produced if the expression does not match the specified type.</param>
+        /// <returns>A value indicating whether the expression is valid for the given type or not.</returns>
+        /// <remarks>If the expression has an associated type, this function will check that it matches the expected type and stop looking further. 
+        /// If an expression claims a type, it must be validated that the type is valid for the expression. If the expression does not claim a type
+        /// this method will attempt to check the validity of the expression itself with the asserted type.</remarks>
+        public static bool TryAssertType(this IEdmExpression expression, IEdmTypeReference type, IEdmType context, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
             EdmUtil.CheckArgumentNull(expression, "expression");
 
@@ -65,14 +82,14 @@ namespace Microsoft.Data.Edm.Validation
                     IEdmPrimitiveValue primitiveValue = (IEdmPrimitiveValue)expression;
                     if (primitiveValue.Type != null)
                     {
-                        return TestTypeMatch(primitiveValue.Type, type, expression.Location(), out discoveredErrors);
+                        return TestTypeReferenceMatch(primitiveValue.Type, type, expression.Location(), matchExactly, out discoveredErrors);
                     }
 
                     return TryAssertPrimitiveAsType(primitiveValue, type, out discoveredErrors);
                 case EdmExpressionKind.Null:
                     return TryAssertNullAsType((IEdmNullExpression)expression, type, out discoveredErrors);
                 case EdmExpressionKind.Path:
-                    return TryAssertPathAsType((IEdmPathExpression)expression, type, out discoveredErrors);
+                    return TryAssertPathAsType((IEdmPathExpression)expression, type, context, matchExactly, out discoveredErrors);
                 case EdmExpressionKind.FunctionApplication:
                     IEdmApplyExpression applyExpression = (IEdmApplyExpression)expression;
                     if (applyExpression.AppliedFunction != null)
@@ -80,7 +97,7 @@ namespace Microsoft.Data.Edm.Validation
                         IEdmFunctionBase function = applyExpression.AppliedFunction as IEdmFunctionBase;
                         if (function != null)
                         {
-                            return TestTypeMatch(function.ReturnType, type, expression.Location(), out discoveredErrors);
+                            return TestTypeReferenceMatch(function.ReturnType, type, expression.Location(), matchExactly, out discoveredErrors);
                         }
                     }
 
@@ -88,29 +105,29 @@ namespace Microsoft.Data.Edm.Validation
                     discoveredErrors = Enumerable.Empty<EdmError>();
                     return true;
                 case EdmExpressionKind.If:
-                    return TryAssertIfAsType((IEdmIfExpression)expression, type, out discoveredErrors);
+                    return TryAssertIfAsType((IEdmIfExpression)expression, type, context, matchExactly, out discoveredErrors);
                 case EdmExpressionKind.IsType:
-                    return TestTypeMatch(EdmCoreModel.Instance.GetBoolean(false), type, expression.Location(), out discoveredErrors);
+                    return TestTypeReferenceMatch(EdmCoreModel.Instance.GetBoolean(false), type, expression.Location(), matchExactly, out discoveredErrors);
                 case EdmExpressionKind.Record:
                     IEdmRecordExpression recordExpression = (IEdmRecordExpression)expression;
                     if (recordExpression.DeclaredType != null)
                     {
-                        return TestTypeMatch(recordExpression.DeclaredType, type, expression.Location(), out discoveredErrors);
+                        return TestTypeReferenceMatch(recordExpression.DeclaredType, type, expression.Location(), matchExactly, out discoveredErrors);
                     }
 
-                    return TryAssertRecordAsType(recordExpression, type, out discoveredErrors);
+                    return TryAssertRecordAsType(recordExpression, type, context, matchExactly, out discoveredErrors);
                 case EdmExpressionKind.Collection:
                     IEdmCollectionExpression collectionExpression = (IEdmCollectionExpression)expression;
                     if (collectionExpression.DeclaredType != null)
                     {
-                        return TestTypeMatch(collectionExpression.DeclaredType, type, expression.Location(), out discoveredErrors);
+                        return TestTypeReferenceMatch(collectionExpression.DeclaredType, type, expression.Location(), matchExactly, out discoveredErrors);
                     }
 
-                    return TryAssertCollectionAsType(collectionExpression, type, out discoveredErrors);
+                    return TryAssertCollectionAsType(collectionExpression, type, context, matchExactly, out discoveredErrors);
                 case EdmExpressionKind.Labeled:
-                    return TryAssertType(((IEdmLabeledExpression)expression).Expression, type, out discoveredErrors);
+                    return TryAssertType(((IEdmLabeledExpression)expression).Expression, type, context, matchExactly, out discoveredErrors);
                 case EdmExpressionKind.AssertType:
-                    return TestTypeMatch(((IEdmAssertTypeExpression)expression).Type, type, expression.Location(), out discoveredErrors);
+                    return TestTypeReferenceMatch(((IEdmAssertTypeExpression)expression).Type, type, expression.Location(), matchExactly, out discoveredErrors);
                 case EdmExpressionKind.LabeledExpressionReference:
                     return TryAssertType(((IEdmLabeledExpressionReferenceExpression)expression).ReferencedLabeledExpression, type, out discoveredErrors);
                 default:
@@ -167,18 +184,46 @@ namespace Microsoft.Data.Edm.Validation
             return true;
         }
 
-        internal static bool TryAssertPathAsType(this IEdmPathExpression expression, IEdmTypeReference type, out IEnumerable<EdmError> discoveredErrors)
+        internal static bool TryAssertPathAsType(this IEdmPathExpression expression, IEdmTypeReference type, IEdmType context, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
+            IEdmStructuredType structuredContext = context as IEdmStructuredType;
+            if (structuredContext != null)
+            {
+                IEdmType result = context;
+
+                foreach (string segment in expression.Path)
+                {
+                    IEdmStructuredType structuredResult = result as IEdmStructuredType;
+                    if (structuredResult == null)
+                    {
+                        discoveredErrors = new EdmError[] { new EdmError(expression.Location(), EdmErrorCode.PathIsNotValidForTheGivenContext, Edm.Strings.EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext(segment)) };
+                        return false;
+                    }
+
+                    IEdmProperty resultProperty = structuredResult.FindProperty(segment);
+                    result = (resultProperty != null) ? resultProperty.Type.Definition : null;
+
+                    // If the path is not resolved, it could refer to an open type, and we cannot make an assertion about its type.
+                    if (result == null)
+                    {
+                        discoveredErrors = Enumerable.Empty<EdmError>();
+                        return true;
+                    }
+                }
+
+                return TestTypeMatch(result, type.Definition, expression.Location(), matchExactly, out discoveredErrors);
+            }
+
             discoveredErrors = Enumerable.Empty<EdmError>();
             return true;
         }
 
-        internal static bool TryAssertIfAsType(this IEdmIfExpression expression, IEdmTypeReference type, out IEnumerable<EdmError> discoveredErrors)
+        internal static bool TryAssertIfAsType(this IEdmIfExpression expression, IEdmTypeReference type, IEdmType context, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
             IEnumerable<EdmError> ifTrueErrors;
             IEnumerable<EdmError> ifFalseErrors;
-            bool success = TryAssertType(expression.TrueExpression, type, out ifTrueErrors);
-            success = TryAssertType(expression.FalseExpression, type, out ifFalseErrors) && success;
+            bool success = TryAssertType(expression.TrueExpression, type, context, matchExactly, out ifTrueErrors);
+            success = TryAssertType(expression.FalseExpression, type, context, matchExactly, out ifFalseErrors) && success;
             if (!success)
             {
                 List<EdmError> errorList = new List<EdmError>(ifTrueErrors);
@@ -193,7 +238,7 @@ namespace Microsoft.Data.Edm.Validation
             return success;
         }
 
-        internal static bool TryAssertRecordAsType(this IEdmRecordExpression expression, IEdmTypeReference type, out IEnumerable<EdmError> discoveredErrors)
+        internal static bool TryAssertRecordAsType(this IEdmRecordExpression expression, IEdmTypeReference type, IEdmType context, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
             EdmUtil.CheckArgumentNull(expression, "expression");
             EdmUtil.CheckArgumentNull(type, "type");
@@ -218,7 +263,7 @@ namespace Microsoft.Data.Edm.Validation
                 else
                 {
                     IEnumerable<EdmError> recursiveErrors;
-                    if (!expressionProperty.Value.TryAssertType(typeProperty.Type, out recursiveErrors))
+                    if (!expressionProperty.Value.TryAssertType(typeProperty.Type, context, matchExactly, out recursiveErrors))
                     {
                         foreach (EdmError error in recursiveErrors)
                         {
@@ -251,7 +296,7 @@ namespace Microsoft.Data.Edm.Validation
             return true;
         }
 
-        internal static bool TryAssertCollectionAsType(this IEdmCollectionExpression expression, IEdmTypeReference type, out IEnumerable<EdmError> discoveredErrors)
+        internal static bool TryAssertCollectionAsType(this IEdmCollectionExpression expression, IEdmTypeReference type, IEdmType context, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
             if (!type.IsCollection())
             {
@@ -265,7 +310,7 @@ namespace Microsoft.Data.Edm.Validation
             IEnumerable<EdmError> recursiveErrors;
             foreach (IEdmExpression element in expression.Elements)
             {
-                success = TryAssertType(element, collectionElementType, out recursiveErrors) && success;
+                success = TryAssertType(element, collectionElementType, context, matchExactly, out recursiveErrors) && success;
                 errors.AddRange(recursiveErrors);
             }
 
@@ -433,34 +478,59 @@ namespace Microsoft.Data.Edm.Validation
             return true;
         }
 
-        private static bool TestTypeMatch(this IEdmTypeReference expressionType, IEdmTypeReference assertedType, EdmLocation location, out IEnumerable<EdmError> discoveredErrors)
+        private static bool TestTypeReferenceMatch(this IEdmTypeReference expressionType, IEdmTypeReference assertedType, EdmLocation location, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
         {
             if (!TestNullabilityMatch(expressionType, assertedType, location, out discoveredErrors))
             {
                 return false;
             }
 
-            // A bad type matches anything (so as to avoid generating spurious errors).
-            if (expressionType.TypeKind() == EdmTypeKind.None || expressionType.IsBad())
+            // A bad type reference matches anything (so as to avoid generating spurious errors).
+            if (expressionType.IsBad())
             {
                 discoveredErrors = Enumerable.Empty<EdmError>();
                 return true;
             }
 
-            if (expressionType.IsPrimitive() && assertedType.IsPrimitive())
+            return TestTypeMatch(expressionType.Definition, assertedType.Definition, location, matchExactly, out discoveredErrors);
+        }
+
+        private static bool TestTypeMatch(this IEdmType expressionType, IEdmType assertedType, EdmLocation location, bool matchExactly, out IEnumerable<EdmError> discoveredErrors)
+        {
+            if (matchExactly)
             {
-                if (!expressionType.PrimitiveKind().PromotesTo(assertedType.AsPrimitive().PrimitiveKind()))
+                if (!expressionType.IsEquivalentTo(assertedType))
                 {
-                    discoveredErrors = new EdmError[] { new EdmError(location, EdmErrorCode.ExpressionPrimitiveKindNotValidForAssertedType, Edm.Strings.EdmModel_Validator_Semantic_ExpressionPrimitiveKindCannotPromoteToAssertedType(expressionType.FullName(), assertedType.FullName())) };
+                    discoveredErrors = new EdmError[] { new EdmError(location, EdmErrorCode.ExpressionNotValidForTheAssertedType, Edm.Strings.EdmModel_Validator_Semantic_ExpressionNotValidForTheAssertedType) };
                     return false;
                 }
             }
             else
             {
-                if (!expressionType.Definition.IsEquivalentTo(assertedType.Definition))
+                // A bad type matches anything (so as to avoid generating spurious errors).
+                if (expressionType.TypeKind == EdmTypeKind.None || expressionType.IsBad())
                 {
-                    discoveredErrors = new EdmError[] { new EdmError(location, EdmErrorCode.ExpressionNotValidForTheAssertedType, Edm.Strings.EdmModel_Validator_Semantic_ExpressionNotValidForTheAssertedType) };
-                    return false;
+                    discoveredErrors = Enumerable.Empty<EdmError>();
+                    return true;
+                }
+
+                if (expressionType.TypeKind == EdmTypeKind.Primitive && assertedType.TypeKind == EdmTypeKind.Primitive)
+                {
+                    IEdmPrimitiveType primitiveExpressionType = expressionType as IEdmPrimitiveType;
+                    IEdmPrimitiveType primitiveAssertedType = assertedType as IEdmPrimitiveType;
+                    if (!primitiveExpressionType.PrimitiveKind.PromotesTo(primitiveAssertedType.PrimitiveKind))
+                    {
+                        discoveredErrors = new EdmError[] { new EdmError(location, EdmErrorCode.ExpressionPrimitiveKindNotValidForAssertedType, Edm.Strings.EdmModel_Validator_Semantic_ExpressionPrimitiveKindCannotPromoteToAssertedType(expressionType.ToTraceString(), assertedType.ToTraceString())) };
+                        return false;
+                    }
+                }
+                else
+                {
+                    if (!expressionType.IsOrInheritsFrom(assertedType))
+                    {
+                        discoveredErrors = new EdmError[] { new EdmError(location, EdmErrorCode.ExpressionNotValidForTheAssertedType, Edm.Strings.EdmModel_Validator_Semantic_ExpressionNotValidForTheAssertedType) };
+                        return false;
+                    }
                 }
             }
 

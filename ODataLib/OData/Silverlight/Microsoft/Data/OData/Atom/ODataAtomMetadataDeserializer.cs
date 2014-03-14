@@ -216,7 +216,7 @@ namespace Microsoft.Data.OData.Atom
 
             // As a fallback use XmlConvert.ToDateTimeOffset (Note that Syndication API would actually fails if it got here).
             // This is what ATOM RFC specifies, the value should conform to xsd:dateTime, which is exactly what the below method parses.
-            return XmlConvert.ToDateTimeOffset(stringValue);
+            return PlatformHelper.ConvertStringToDateTimeOffset(stringValue);
         }
 
         /// <summary>

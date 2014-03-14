@@ -16,25 +16,26 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System.Collections;
+    using System.Collections.Generic;
+    using System.Linq;
+
     #endregion Namespaces
 
     /// <summary>
     /// OData representation of a Collection.
     /// </summary>
-    public sealed class ODataCollectionValue : ODataAnnotatable
+    public sealed class ODataCollectionValue : ODataValue
     {
-        /// <summary>
-        /// The type of the collection value.
-        /// </summary>
+        /// <summary>Gets or sets the type of the collection value.</summary>
+        /// <returns>The type of the collection value.</returns>
         public string TypeName
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The items in the bag value.
-        /// </summary>
+        /// <summary>Gets or sets the items in the bag value.</summary>
+        /// <returns>The items in the bag value.</returns>
         public IEnumerable Items
         {
             get;

@@ -1247,5 +1247,10 @@ namespace Microsoft.Data.Edm.Validation
         /// Could not find a target with this name.
         /// </summary>
         BadUnresolvedTarget = 361,
+
+        /// <summary>
+        /// Path cannot be resolved in the given context.
+        /// </summary>
+        PathIsNotValidForTheGivenContext = 362,
     }
 }

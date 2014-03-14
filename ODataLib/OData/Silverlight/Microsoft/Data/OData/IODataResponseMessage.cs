@@ -25,9 +25,8 @@ namespace Microsoft.Data.OData
     /// </summary>
     public interface IODataResponseMessage
     {
-        /// <summary>
-        /// Returns an enumerable over all the headers for this message.
-        /// </summary>
+        /// <summary>Gets an enumerable over all the headers for this message.</summary>
+        /// <returns>An enumerable over all the headers for this message.</returns>
         [SuppressMessage("Microsoft.Design", "CA1006:DoNotNestGenericTypesInMemberSignatures",
             Justification = "Users will never have to instantiate these; the rule does not apply.")]
         IEnumerable<KeyValuePair<string, string>> Headers
@@ -36,33 +35,26 @@ namespace Microsoft.Data.OData
             get;
         }
 
-        /// <summary>
-        /// The result status code of the response message.
-        /// </summary>
+        /// <summary>Gets or sets the result status code of the response message.</summary>
+        /// <returns>The result status code of the response message.</returns>
         int StatusCode
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Returns a value of an HTTP header.
-        /// </summary>
-        /// <param name="headerName">The name of the header to get.</param>
+        /// <summary>Returns a value of an HTTP header.</summary>
         /// <returns>The value of the HTTP header, or null if no such header was present on the message.</returns>
+        /// <param name="headerName">The name of the header to get.</param>
         string GetHeader(string headerName);
 
-        /// <summary>
-        /// Sets the value of an HTTP header.
-        /// </summary>
+        /// <summary>Sets the value of an HTTP header.</summary>
         /// <param name="headerName">The name of the header to set.</param>
         /// <param name="headerValue">The value of the HTTP header or 'null' if the header should be removed.</param>
         void SetHeader(string headerName, string headerValue);
 
-        /// <summary>
-        /// Get the stream backing this message.
-        /// </summary>
-        /// <returns>The stream for this message.</returns>
+        /// <summary>Gets the stream backing for this message.</summary>
+        /// <returns>The stream backing for this message.</returns>
         [SuppressMessage("Microsoft.Design", "CA1024:UsePropertiesWhereAppropriate", Justification = "This is intentionally a method.")]
         Stream GetStream();
     }

@@ -38,16 +38,16 @@ namespace Microsoft.Data.OData
         /// <summary>String representation of the version 3.0 of the OData protocol.</summary>
         private const string Version3NumberString = "3.0";
 
-        /// <summary>
-        /// Sets the content-type and data service version headers on the message used by the message writer.
+        /// <summary>Sets the content-type and data service version headers on the message used by the message writer.</summary>
+        /// <returns>The content-type and data service version headers on the message used by the message writer.</returns>
+        /// <param name="messageWriter">The message writer to set the headers for.</param>
+        /// <param name="payloadKind">The kind of payload to be written with the message writer.</param>
+        /// <remarks>
         /// This method can be called if it is important to set all the message headers before calling any of the
         /// write methods on the <paramref name="messageWriter"/>.
         /// If it is sufficient to set the headers when the write methods on the <paramref name="messageWriter"/> 
         /// are called, you don't have to call this method and setting the headers will happen automatically.
-        /// </summary>
-        /// <param name="messageWriter">The message writer to set the headers for.</param>
-        /// <param name="payloadKind">The kind of payload to be written with the message writer.</param>
-        /// <returns>The <see cref="ODataFormat"/> used for the specified <paramref name="payloadKind"/>.</returns>
+        /// </remarks>
         public static ODataFormat SetHeadersForPayload(ODataMessageWriter messageWriter, ODataPayloadKind payloadKind)
         {
             ExceptionUtils.CheckArgumentNotNull(messageWriter, "messageWriter");
@@ -60,12 +60,10 @@ namespace Microsoft.Data.OData
             return messageWriter.SetHeaders(payloadKind);
         }
 
-        /// <summary>
-        /// Returns the format used by the message reader for reading the payload.
-        /// </summary>
-        /// <param name="messageReader">The <see cref="ODataMessageReader"/> to get the read format from.</param>
-        /// <returns>The format used by the <paramref name="messageReader"/> for reading the payload.</returns>
-        /// <remarks>This method must only be called once reading has started. 
+        /// <summary>Returns the format used by the message reader for reading the payload.</summary>
+        /// <returns>The format used by the messageReader for reading the payload.</returns>
+        /// <param name="messageReader">The <see cref="T:Microsoft.Data.OData.ODataMessageReader" /> to get the read format from.</param>
+        /// <remarks>This method must only be called once reading has started.
         /// This means that a read method has been called on the <paramref name="messageReader"/> or that a reader (for entries, feeds, collections, etc.) has been created.
         /// If the method is called prior to that it will throw.</remarks>
         public static ODataFormat GetReadFormat(ODataMessageReader messageReader)
@@ -406,11 +404,9 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// Converts the version number enum into the string header value.
-        /// </summary>
-        /// <param name="version"> The <see cref="ODataVersion"/> to convert into a string.</param>
-        /// <returns>A string representation of the version number.</returns>
+        /// <summary>Displays the OData version to string representation.</summary>
+        /// <returns>The OData version.</returns>
+        /// <param name="version">The OData version.</param>
         public static string ODataVersionToString(ODataVersion version)
         {
             switch (version)
@@ -430,11 +426,9 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// Converts the version string into the internal enum.
-        /// </summary>
-        /// <param name="version"> The string to convert into a <see cref="ODataVersion"/>.</param>
-        /// <returns>A <see cref="ODataVersion"/> representation of the version string.</returns>
+        /// <summary>Displays a string to OData version representation.</summary>
+        /// <returns>The OData version.</returns>
+        /// <param name="version">The OData version.</param>
         public static ODataVersion StringToODataVersion(string version)
         {
             // don't want to edit the string later.
@@ -468,6 +462,42 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Translates the <paramref name="annotationFilter"/> to a func that would evalutate whether the filter would match a given annotation name.
+        /// The func would evaluate to true if the <paramref name="annotationFilter"/> matches the annotation name that's passed to the it, and false otherwise.
+        /// </summary>
+        /// <param name="annotationFilter">
+        /// The filter string may be a comma delimited list of any of the following supported patterns:
+        ///   "*"        -- Matches all annotation names.
+        ///   "ns.*"     -- Matches all annotation names under the namespace "ns".
+        ///   "ns.name"  -- Matches only the annotation name "ns.name".
+        ///   "-"        -- The exclude operator may be used with any of the supported pattern, for example:
+        ///                 "-ns.*"    -- Excludes all annotation names under the namespace "ns".
+        ///                 "-ns.name" -- Excludes only the annotation name "ns.name".
+        /// Null or empty filter is equivalent to "-*".
+        /// 
+        /// The relative priority of the pattern is base on the relative specificity of the patterns being compared. If pattern1 is under the namespace pattern2,
+        /// pattern1 is more specific than pattern2 because pattern1 matches a subset of what pattern2 matches. We give higher priority to the pattern that is more specific.
+        /// For example:
+        ///  "ns.*" has higher priority than "*"
+        ///  "ns.name" has higher priority than "ns.*"
+        ///  "ns1.name" has same priority as "ns2.*"
+        /// 
+        /// Patterns with the exclude operator takes higher precedence than the same pattern without.
+        /// For example: "-ns.name" has higher priority than "ns.name".
+        /// 
+        /// Examples:
+        ///   "ns1.*,ns.name"       -- Matches any annotation name under the "ns1" namespace and the "ns.name" annotation.
+        ///   "*,-ns.*,ns.name"     -- Matches any annotation name outside of the "ns" namespace and only "ns.name" under the "ns" namespace.
+        /// </param>
+        /// <returns>Returns a func which would evaluate to true if the <paramref name="annotationFilter"/> matches the annotation name that's passed to the it,
+        /// and false otherwise.</returns>
+        public static Func<string, bool> CreateAnnotationFilter(string annotationFilter)
+        {
+            AnnotationFilter filter = AnnotationFilter.Create(annotationFilter);
+            return filter.Matches;
+        }
+
+        /// <summary>
         /// Turns the in-memory representations of the supported, OData-specific annotations into their serializable form.
         /// Assumes that the entity type and the model have been validated.
         /// </summary>
@@ -498,7 +528,7 @@ namespace Microsoft.Data.OData
                         {
                             model.SaveEpmAnnotationsForProperty(property, epmCache);
                         }
-                        else if (property.Type.IsNonEntityODataCollectionTypeKind())
+                        else if (property.Type.IsNonEntityCollectionType())
                         {
                             model.SaveEpmAnnotationsForProperty(property, epmCache);
                         }

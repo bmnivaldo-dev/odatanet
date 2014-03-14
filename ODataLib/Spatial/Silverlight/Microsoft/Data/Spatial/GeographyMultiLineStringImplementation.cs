@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geography Multi-LineString
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeographyMultiLineStringImplementation : GeographyMultiLineString
     {
         /// <summary>
@@ -67,7 +72,7 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<Geography> Geographies
         {
-            get { return this.lineStrings.AsReadOnly<Geography>(); }
+            get { return new ReadOnlyCollection<Geography>(this.lineStrings); }
         }
 
         /// <summary>
@@ -75,9 +80,21 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<GeographyLineString> LineStrings
         {
-            get { return this.lineStrings.AsReadOnly(); }
+            get { return new ReadOnlyCollection<GeographyLineString>(this.lineStrings); }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal GeographyLineString array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeographyLineString[] LineStringsArray
+        {
+            get { return this.lineStrings; }
+
+            set { this.lineStrings = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given sink
         /// </summary>

@@ -164,6 +164,17 @@ namespace Microsoft.Data.OData
 #endif
 
         /// <summary>
+        /// Queries the message for the specified interface type.
+        /// </summary>
+        /// <typeparam name="TInterface">The type of the interface to query for.</typeparam>
+        /// <returns>The instance of the interface asked for or null if it was not implemented by the message.</returns>
+        internal override TInterface QueryInterface<TInterface>()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return null;
+        }
+
+        /// <summary>
         /// Method to implement a custom URL resolution scheme.
         /// This method returns null if not custom resolution is desired.
         /// If the method returns a non-null URL that value will be used without further validation.

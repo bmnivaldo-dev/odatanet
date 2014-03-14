@@ -14,17 +14,18 @@
 
 namespace System.Spatial
 {
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
 
-    /// <summary>
-    /// Geography Curve
-    /// </summary>
+    /// <summary>Represents the curve of geography.</summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public abstract class GeographyCurve : Geography
     {
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="coordinateSystem">The CoordinateSystem</param>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.GeographyCurve" /> class.</summary>
+        /// <param name="coordinateSystem">The coordinate system of this geography curve.</param>
         /// <param name="creator">The implementation that created this instance.</param>
         protected GeographyCurve(CoordinateSystem coordinateSystem, SpatialImplementation creator)
             : base(coordinateSystem, creator)

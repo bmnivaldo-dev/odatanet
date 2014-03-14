@@ -14,17 +14,18 @@
 
 namespace System.Spatial
 {
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
 
-    /// <summary>
-    /// Geometry MultiCurve
-    /// </summary>
+    /// <summary>Represents the geometry multi-curve.</summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public abstract class GeometryMultiCurve : GeometryCollection
     {
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="coordinateSystem">The CoordinateSystem</param>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.GeometryMultiCurve" /> class.</summary>
+        /// <param name="coordinateSystem">The coordinate system of this instance.</param>
         /// <param name="creator">The implementation that created this instance.</param>
         protected GeometryMultiCurve(CoordinateSystem coordinateSystem, SpatialImplementation creator)
             : base(coordinateSystem, creator)

@@ -22,11 +22,13 @@ namespace Microsoft.Data.OData.Query
     using System.IO;
     using System.Spatial;
     using System.Text;
-    using System.Xml;
     using Microsoft.Data.Edm;
-    using Microsoft.Data.OData.Json;
+    using Microsoft.Data.OData.Evaluation;
+    using Microsoft.Data.OData.JsonLight;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using Microsoft.Data.OData.VerboseJson;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
+    using ODataPlatformHelper = Microsoft.Data.OData.PlatformHelper;
     #endregion
 
     /// <summary>
@@ -46,129 +48,24 @@ namespace Microsoft.Data.OData.Query
             ExceptionUtils.CheckArgumentNotNull(value, "value");
 
             /* This should have the same behavior of Astoria with these differences: (iawillia, 10/7/11)
-             * TODO BUG 292670: Differences betwen Astoria and ODL's Uri literals
+             * TODO BUG 292670: Differences between Astoria and ODL's Uri literals
              * 1) Cannot handle the System.Data.Linq.Binary type
              * 2) Cannot handle the System.Data.Linq.XElement type
              * 3) Astoria does not put a 'd' or 'D' on double values
              */
-
-            StringBuilder builder = new StringBuilder();
-
-            Type valueType = value.GetType();
-            valueType = Nullable.GetUnderlyingType(valueType) ?? valueType;
-
-            TypeCode code = o.PlatformHelper.GetTypeCode(valueType);
-            switch (code)
+            
+            if (value is ISpatial)
             {
-                case TypeCode.Boolean:
-                    builder.Append(XmlConvert.ToString((bool)value));
-                    return builder.ToString();
-
-                case TypeCode.Byte:
-                    builder.Append(XmlConvert.ToString((byte)value));
-                    return builder.ToString();
-
-                case TypeCode.DateTime:
-                    builder.Append(ExpressionConstants.LiteralPrefixDateTime);
-                    builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    builder.Append(o.PlatformHelper.ConvertDateTimeToString((DateTime)value));
-                    builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    return builder.ToString();
-
-                case TypeCode.Decimal:
-                    builder.Append(XmlConvert.ToString((Decimal)value));
-                    builder.Append(ExpressionConstants.LiteralSuffixDecimal);
-                    return builder.ToString();
-
-                case TypeCode.Double:
-                    builder.Append(AppendDecimalMarkerToDouble(XmlConvert.ToString((Double)value)));
-                    builder.Append(ExpressionConstants.LiteralSuffixDouble);
-                    return builder.ToString();
-
-                case TypeCode.Int16:
-                    builder.Append(XmlConvert.ToString((Int16)value));
-                    return builder.ToString();
-
-                case TypeCode.Int32:
-                    builder.Append(XmlConvert.ToString((Int32)value));
-                    return builder.ToString();
-
-                case TypeCode.Int64:
-                    builder.Append(XmlConvert.ToString((Int64)value));
-                    builder.Append(ExpressionConstants.LiteralSuffixInt64);
-                    return builder.ToString();
-
-                case TypeCode.Object:
-                    if (valueType == typeof(byte[]))
-                    {
-                        builder.Append(ConvertByteArrayToKeyString((byte[])value));
-                    }
-                    else if (valueType == typeof(Guid))
-                    {
-                        builder.Append(ExpressionConstants.LiteralPrefixGuid);
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                        builder.Append(value.ToString());
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    }
-                    else if (valueType == typeof(DateTimeOffset))
-                    {
-                        builder.Append(ExpressionConstants.LiteralPrefixDateTimeOffset);
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                        builder.Append(XmlConvert.ToString((DateTimeOffset)value));
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    }
-                    else if (valueType == typeof(TimeSpan))
-                    {
-                        builder.Append(ExpressionConstants.LiteralPrefixTime);
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                        builder.Append(XmlConvert.ToString((TimeSpan)value));
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    }
-                    else if (typeof(Geography).IsAssignableFrom(valueType))
-                    {
-                        ODataVersionChecker.CheckSpatialValue(version);
-                        builder.Append(ExpressionConstants.LiteralPrefixGeography);
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                        builder.Append(WellKnownTextSqlFormatter.Create(true).Write((Geography)value));
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    }
-                    else if (typeof(Geometry).IsAssignableFrom(valueType))
-                    {
-                        ODataVersionChecker.CheckSpatialValue(version);
-                        builder.Append(ExpressionConstants.LiteralPrefixGeometry);
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                        builder.Append(WellKnownTextSqlFormatter.Create(true).Write((Geometry)value));
-                        builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    }
-                    else
-                    {
-                        throw new ODataException(o.Strings.ODataUriUtils_ConvertToUriLiteralUnsupportedType(valueType.ToString()));
-                    }
-
-                    return builder.ToString();
-
-                case TypeCode.SByte:
-                    builder.Append(XmlConvert.ToString((SByte)value));
-                    return builder.ToString();
-
-                case TypeCode.Single:
-                    builder.Append(XmlConvert.ToString((Single)value));
-                    builder.Append(ExpressionConstants.LiteralSuffixSingle);
-                    return builder.ToString();
-
-                case TypeCode.String:
-                    builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    builder.Append(((String)value).Replace("'", "''"));
-                    builder.Append(ExpressionConstants.LiteralSingleQuote);
-                    return builder.ToString();
-
-                default:
-                    throw new ODataException(o.Strings.ODataUriUtils_ConvertToUriLiteralUnsupportedType(valueType.ToString()));
+                ODataVersionChecker.CheckSpatialValue(version);
             }
+            
+            // for legacy backwards compatibility reasons, use the formatter which does not URL-encode the resulting string.
+            return LiteralFormatter.ForConstantsWithoutEncoding.Format(value);
         }
 
         /// <summary>
         /// Converts the given string <paramref name="value"/> to an ODataComplexValue or ODataCollectionValue and returns it.
+        /// Tries in both JSON light and Verbose JSON.
         /// </summary>
         /// <remarks>Does not handle primitive values.</remarks>
         /// <param name="value">Value to be deserialized.</param>
@@ -181,9 +78,60 @@ namespace Microsoft.Data.OData.Query
             DebugUtils.CheckNoExternalCallers();
 
             ODataMessageReaderSettings settings = new ODataMessageReaderSettings();
+
+            // Try read as JSON (light) so long as a custom model was provided
+            if (model.IsUserModel())
+            {
+                try
+                {
+                    using (StringReader reader = new StringReader(value))
+                    {
+                        using (ODataJsonLightInputContext context = new ODataJsonLightInputContext(
+                            ODataFormat.Json,
+                            reader,
+                            new MediaType(MimeConstants.MimeApplicationType, MimeConstants.MimeJsonSubType),
+                            settings,
+                            version,
+                            false /*readingResponse*/,
+                            true /*synchronous*/,
+                            model,
+                            null /*urlResolver*/,
+                            null /*payloadKindDetectionState*/))
+                        {
+                            ODataJsonLightPropertyAndValueDeserializer deserializer = new ODataJsonLightPropertyAndValueDeserializer(context);
+
+                            // TODO The way JSON array literals look in the URI is different that response payload with an array in it.
+                            // The fact that we have to manually setup the underlying reader shows this different in the protocol.
+                            // There is a discussion on if we should change this or not.
+                            deserializer.JsonReader.Read(); // Move to first thing
+                            object rawResult = deserializer.ReadNonEntityValue(
+                                null /*payloadTypeName*/,
+                                typeReference,
+                                null /*DuplicatePropertyNameChecker*/,
+                                null /*CollectionWithoutExpectedTypeValidator*/,
+                                true /*validateNullValue*/,
+                                false /*isTopLevelPropertyValue*/,
+                                false /*insideComplexValue*/,
+                                null /*propertyName*/);
+                            deserializer.ReadPayloadEnd(false);
+
+                            Debug.Assert(rawResult is ODataComplexValue || rawResult is ODataCollectionValue, "rawResult is ODataComplexValue || rawResult is ODataCollectionValue");
+                            return rawResult;
+                        }
+                    }
+                }
+                catch (ODataException)
+                {
+                    // Swallow. We'll try reading it as Verbose JSON instead. 
+                    // If an error occurs then, we'll surface that error message. 
+                    // Since we shipped Verbose JSON only support in 5.0, it's nice to preserve the Verbose JSON error messages.
+                }
+            }
+
+            // Read as Verbose JSON
             using (StringReader reader = new StringReader(value))
             {
-                using (ODataJsonInputContext context = new ODataJsonInputContext(
+                using (ODataVerboseJsonInputContext context = new ODataVerboseJsonInputContext(
                     ODataFormat.VerboseJson,
                     reader,
                     settings,
@@ -193,10 +141,15 @@ namespace Microsoft.Data.OData.Query
                     model,
                     null /*urlResolver*/))
                 {
-                    ODataJsonPropertyAndValueDeserializer deserializer = new ODataJsonPropertyAndValueDeserializer(context);
+                    ODataVerboseJsonPropertyAndValueDeserializer deserializer = new ODataVerboseJsonPropertyAndValueDeserializer(context);
 
                     deserializer.ReadPayloadStart(false);
-                    object rawResult = deserializer.ReadNonEntityValue(typeReference, null /*DuplicatePropertyNameChecker*/, null /*CollectionWithoutExpectedTypeValidator*/, true /*validateNullValue*/);
+                    object rawResult = deserializer.ReadNonEntityValue(
+                        typeReference, 
+                        null /*DuplicatePropertyNameChecker*/, 
+                        null /*CollectionWithoutExpectedTypeValidator*/,
+                        true /*validateNullValue*/,
+                        null /*propertyName*/);
                     deserializer.ReadPayloadEnd(false);
 
                     Debug.Assert(rawResult is ODataComplexValue || rawResult is ODataCollectionValue, "rawResult is ODataComplexValue || rawResult is ODataCollectionValue");                
@@ -226,10 +179,17 @@ namespace Microsoft.Data.OData.Query
             {
                 if (!expectedTypeReference.IsNullable)
                 {
-                    throw new ODataException(o.Strings.ODataUriUtils_ConvertFromUriLiteralNullOnNonNullableType(expectedTypeReference.ODataFullName()));
+                    throw new ODataException(ODataErrorStrings.ODataUriUtils_ConvertFromUriLiteralNullOnNonNullableType(expectedTypeReference.ODataFullName()));
                 }
 
-                IEdmType actualResolvedType = ValidationUtils.ValidateValueTypeName(model, nullValue.TypeName, expectedTypeReference.Definition.TypeKind);
+                // If it was just 'null' on the wire (no typed null) then just take what was expected and use that
+                if (nullValue.TypeName == null)
+                {
+                    nullValue.TypeName = expectedTypeReference.ODataFullName();
+                    return nullValue;
+                }
+
+                IEdmType actualResolvedType = TypeNameOracle.ResolveAndValidateTypeName(model, nullValue.TypeName, expectedTypeReference.Definition.TypeKind);
                 Debug.Assert(actualResolvedType != null, "This is a primitive-only codepath so actualResolvedType != null.");
 
                 if (actualResolvedType.IsSpatial())
@@ -243,14 +203,14 @@ namespace Microsoft.Data.OData.Query
                     return nullValue;
                 }
 
-                throw new ODataException(o.Strings.ODataUriUtils_ConvertFromUriLiteralNullTypeVerificationFailure(expectedTypeReference.ODataFullName(), nullValue.TypeName));
+                throw new ODataException(ODataErrorStrings.ODataUriUtils_ConvertFromUriLiteralNullTypeVerificationFailure(expectedTypeReference.ODataFullName(), nullValue.TypeName));
             }
 
             // Only other positive case is a numeric primitive that needs to be coerced
             IEdmPrimitiveTypeReference expectedPrimitiveTypeReference = expectedTypeReference.AsPrimitiveOrNull();
             if (expectedPrimitiveTypeReference == null)
             {
-                throw new ODataException(o.Strings.ODataUriUtils_ConvertFromUriLiteralTypeVerificationFailure(expectedTypeReference.ODataFullName(), primitiveValue));
+                throw new ODataException(ODataErrorStrings.ODataUriUtils_ConvertFromUriLiteralTypeVerificationFailure(expectedTypeReference.ODataFullName(), primitiveValue));
             }
 
             object coercedResult = CoerceNumericType(primitiveValue, expectedPrimitiveTypeReference.PrimitiveDefinition());
@@ -268,7 +228,7 @@ namespace Microsoft.Data.OData.Query
                 return primitiveValue;
             }
 
-            throw new ODataException(o.Strings.ODataUriUtils_ConvertFromUriLiteralTypeVerificationFailure(expectedPrimitiveTypeReference.ODataFullName(), primitiveValue));
+            throw new ODataException(ODataErrorStrings.ODataUriUtils_ConvertFromUriLiteralTypeVerificationFailure(expectedPrimitiveTypeReference.ODataFullName(), primitiveValue));
         }
 
         /// <summary>
@@ -277,8 +237,9 @@ namespace Microsoft.Data.OData.Query
         /// <param name="complexValue">Instance to convert.</param>
         /// <param name="model">Model to be used for validation. User model is optional. The EdmLib core model is expected as a minimum.</param>
         /// <param name="version">Version to be compliant with.</param>
+        /// <param name="format">ODataFormat to use for the format of the literal.</param>
         /// <returns>A string representation of <paramref name="complexValue"/> to be added to a Url.</returns>
-        internal static string ConvertToUriComplexLiteral(ODataComplexValue complexValue, IEdmModel model, ODataVersion version)
+        internal static string ConvertToUriComplexLiteral(ODataComplexValue complexValue, IEdmModel model, ODataVersion version, ODataFormat format)
         {
             DebugUtils.CheckNoExternalCallers();
             ExceptionUtils.CheckArgumentNotNull(complexValue, "complexValue");
@@ -287,35 +248,44 @@ namespace Microsoft.Data.OData.Query
             StringBuilder builder = new StringBuilder();
             using (TextWriter textWriter = new StringWriter(builder, CultureInfo.InvariantCulture))
             {
-                JsonWriter jsonWriter = new JsonWriter(textWriter, false);
-                bool writingResponse = false;
                 ODataMessageWriterSettings messageWriterSettings = new ODataMessageWriterSettings()
                 {
-                    Version = version
+                    Version = version,
+                    Indent = false
                 };
 
-                // Calling dispose since it's the right thing to do, but when created from JsonWriter
-                // the output context Dispose will not actually dispose anything, it will just cleanup itself.
-                using (ODataJsonOutputContext jsonOutputContext = ODataJsonOutputContext.Create(
-                    ODataFormat.VerboseJson,
-                    jsonWriter,
-                    messageWriterSettings,
-                    writingResponse,
-                    model,
-                    null /*urlResolver*/))
+                if (format == ODataFormat.VerboseJson)
                 {
-                    ODataJsonPropertyAndValueSerializer jsonPropertyAndValueSerializer = new ODataJsonPropertyAndValueSerializer(jsonOutputContext);
-
-                    jsonPropertyAndValueSerializer.WriteComplexValue(
-                        complexValue,
-                        null, /*propertyTypeReference - this call will fill this in and verify if possible*/
-                        true, /*isOpenPropertyType - this determines if the TypeName will be written*/
-                        jsonPropertyAndValueSerializer.CreateDuplicatePropertyNamesChecker(),
-                        null /*collectionValidator*/);
-                    jsonPropertyAndValueSerializer.AssertRecursionDepthIsZero();
+                    WriteJsonVerboseLiteral(
+                        model,
+                        messageWriterSettings,
+                        textWriter,
+                        (serializer) => serializer.WriteComplexValue(
+                            complexValue,
+                            null /*propertyTypeReference*/,
+                            true /*isOpenPropertyType*/,
+                            serializer.CreateDuplicatePropertyNamesChecker(),
+                            null /*collectionValidator*/));
+                }
+                else if (format == ODataFormat.Json)
+                {
+                    WriteJsonLightLiteral(
+                        model,
+                        messageWriterSettings,
+                        textWriter,
+                        (serializer) => serializer.WriteComplexValue(
+                            complexValue,
+                            null /*metadataTypeReference*/,
+                            false /*isTopLevel*/,
+                            true /*isOpenPropetyType*/,
+                            serializer.CreateDuplicatePropertyNamesChecker()));
+                }
+                else
+                {
+                    throw new ArgumentException(ODataErrorStrings.ODataUriUtils_ConvertToUriLiteralUnsupportedFormat(format.ToString()));
                 }
             }
-            
+
             return builder.ToString();
         }
 
@@ -323,17 +293,14 @@ namespace Microsoft.Data.OData.Query
         /// Converts an <see cref="ODataUriNullValue"/> to a string for use in a Url.
         /// </summary>
         /// <param name="nullValue">Instance to convert.</param>
-        /// <param name="model">Model to verify against. If not a user model, <paramref name="nullValue"/> will only be checked against empty/whitespace.</param>
         /// <returns>A string representation of <paramref name="nullValue"/> to be added to a Url.</returns>
-        internal static string ConvertToUriNullValue(ODataUriNullValue nullValue, IEdmModel model)
+        internal static string ConvertToUriNullValue(ODataUriNullValue nullValue)
         {
             DebugUtils.CheckNoExternalCallers();
             ExceptionUtils.CheckArgumentNotNull(nullValue, "nullValue");
             
             if (nullValue.TypeName != null)
             {
-                ValidationUtils.ValidateTypeName(model, nullValue.TypeName);
-
                 StringBuilder builder = new StringBuilder();
                 builder.Append(ExpressionConstants.KeywordNull);
                 builder.Append(ExpressionConstants.LiteralSingleQuote);
@@ -351,8 +318,9 @@ namespace Microsoft.Data.OData.Query
         /// <param name="collectionValue">Instance to convert.</param>
         /// <param name="model">Model to be used for validation. User model is optional. The EdmLib core model is expected as a minimum.</param>
         /// <param name="version">Version to be compliant with. Collection requires >= V3.</param>
+        /// <param name="format">ODataFormat to use for the format of the literal.</param>
         /// <returns>A string representation of <paramref name="collectionValue"/> to be added to a Url.</returns>
-        internal static string ConvertToUriCollectionLiteral(ODataCollectionValue collectionValue, IEdmModel model, ODataVersion version)
+        internal static string ConvertToUriCollectionLiteral(ODataCollectionValue collectionValue, IEdmModel model, ODataVersion version, ODataFormat format)
         {
             DebugUtils.CheckNoExternalCallers();
             ExceptionUtils.CheckArgumentNotNull(collectionValue, "collectionValue");
@@ -363,46 +331,81 @@ namespace Microsoft.Data.OData.Query
             StringBuilder builder = new StringBuilder();
             using (TextWriter textWriter = new StringWriter(builder, CultureInfo.InvariantCulture))
             {
-                JsonWriter jsonWriter = new JsonWriter(textWriter, false);
                 ODataMessageWriterSettings messageWriterSettings = new ODataMessageWriterSettings()
                 {
-                    Version = version
+                    Version = version,
+                    Indent = false
                 };
 
-                // Calling dispose since it's the right thing to do, but when created from JsonWriter
-                // the output context Dispose will not actually dispose anything, it will just cleanup itself.
-                using (ODataJsonOutputContext jsonOutputContext = ODataJsonOutputContext.Create(
-                    ODataFormat.VerboseJson,
-                    jsonWriter,
-                    messageWriterSettings,
-                    false /*writingResponse*/,
-                    model,
-                    null /*urlResolver*/))
+                if (format == ODataFormat.VerboseJson)
                 {
-                    ODataJsonPropertyAndValueSerializer jsonPropertyAndValueSerializer = new ODataJsonPropertyAndValueSerializer(jsonOutputContext);
-
-                    jsonPropertyAndValueSerializer.WriteCollectionValue(
-                        collectionValue,
-                        null, /*propertyTypeRefereence*/
-                        false /*openPropertyType - this determines if the TypeName will be written*/);
-                    jsonPropertyAndValueSerializer.AssertRecursionDepthIsZero();
+                    WriteJsonVerboseLiteral(
+                        model,
+                        messageWriterSettings,
+                        textWriter,
+                        (serializer) => serializer.WriteCollectionValue(
+                            collectionValue,
+                            null /*metadataTypeReference*/,
+                            false /*isOpenPropertyType*/));
+                }
+                else if (format == ODataFormat.Json)
+                {
+                    WriteJsonLightLiteral(
+                        model,
+                        messageWriterSettings,
+                        textWriter,
+                        (serializer) => serializer.WriteCollectionValue(
+                            collectionValue,
+                            null /*metadataTypeReference*/,
+                            false /*isTopLevelProperty*/,
+                            true /*isInUri*/,
+                            false /*isOpenPropertyType*/));
+                }
+                else
+                {
+                    throw new ArgumentException(ODataErrorStrings.ODataUriUtils_ConvertToUriLiteralUnsupportedFormat(format.ToString()));
                 }
             }
 
             return builder.ToString();
         }
 
-        /// <summary>Appends the decimal marker to string form of double value if necessary.</summary>
-        /// <param name="input">Input string.</param>
-        /// <returns>String with decimal marker optionally added.</returns>
-        private static string AppendDecimalMarkerToDouble(string input)
+        /// <summary>
+        /// Write a literal value in JSON Verbose format.
+        /// </summary>
+        /// <param name="model">EDM Model to use for validation and type lookups.</param>
+        /// <param name="messageWriterSettings">Settings to use when writing.</param>
+        /// <param name="textWriter">TextWriter to use as the output for the value.</param>
+        /// <param name="writeValue">Delegate to use to actually write the value.</param>
+        private static void WriteJsonVerboseLiteral(IEdmModel model, ODataMessageWriterSettings messageWriterSettings, TextWriter textWriter, Action<ODataVerboseJsonPropertyAndValueSerializer> writeValue)
         {
-            if (input.Contains(".") || input.Contains("INF") || input.Contains("NaN"))
+            // Calling dispose since it's the right thing to do, but when created from a custom-built TextWriter
+            // the output context Dispose will not actually dispose anything, it will just cleanup itself.
+            using (ODataVerboseJsonOutputContext jsonOutputContext = new ODataVerboseJsonOutputContext(ODataFormat.VerboseJson, textWriter, messageWriterSettings, model))
             {
-                return input;
+                ODataVerboseJsonPropertyAndValueSerializer jsonPropertyAndValueSerializer = new ODataVerboseJsonPropertyAndValueSerializer(jsonOutputContext);
+                writeValue(jsonPropertyAndValueSerializer);
+                jsonPropertyAndValueSerializer.AssertRecursionDepthIsZero();
             }
+        }
 
-            return input + ".0";
+        /// <summary>
+        /// Write a literal value in JSON Light format.
+        /// </summary>
+        /// <param name="model">EDM Model to use for validation and type lookups.</param>
+        /// <param name="messageWriterSettings">Settings to use when writing.</param>
+        /// <param name="textWriter">TextWriter to use as the output for the value.</param>
+        /// <param name="writeValue">Delegate to use to actually write the value.</param>
+        private static void WriteJsonLightLiteral(IEdmModel model, ODataMessageWriterSettings messageWriterSettings, TextWriter textWriter, Action<ODataJsonLightValueSerializer> writeValue)
+        {
+            // Calling dispose since it's the right thing to do, but when created from a custom-built TextWriter
+            // the output context Dispose will not actually dispose anything, it will just cleanup itself.
+            using (ODataJsonLightOutputContext jsonOutputContext = new ODataJsonLightOutputContext(ODataFormat.Json, textWriter, messageWriterSettings, model))
+            {
+                ODataJsonLightValueSerializer jsonLightValueSerializer = new ODataJsonLightValueSerializer(jsonOutputContext);
+                writeValue(jsonLightValueSerializer);
+                jsonLightValueSerializer.AssertRecursionDepthIsZero();
+            }
         }
 
         /// <summary>
@@ -420,7 +423,7 @@ namespace Microsoft.Data.OData.Query
             ExceptionUtils.CheckArgumentNotNull(targetEdmType, "targetEdmType");
 
             Type fromType = primitiveValue.GetType();
-            TypeCode fromTypeCode = o.PlatformHelper.GetTypeCode(fromType);
+            TypeCode fromTypeCode = ODataPlatformHelper.GetTypeCode(fromType);
             EdmPrimitiveTypeKind targetPrimitiveKind = targetEdmType.PrimitiveKind;
 
             switch (fromTypeCode)
@@ -544,23 +547,6 @@ namespace Microsoft.Data.OData.Query
             }
 
             return null;
-        }
-
-        /// <summary>Converts the given byte[] into string.</summary>
-        /// <param name="byteArray">byte[] that needs to be converted.</param>
-        /// <returns>String containing hex values representing the byte[].</returns>
-        private static string ConvertByteArrayToKeyString(byte[] byteArray)
-        {
-            StringBuilder hexBuilder = new StringBuilder(3 + byteArray.Length * 2);
-            hexBuilder.Append(ExpressionConstants.LiteralPrefixShortBinary);
-            hexBuilder.Append(ExpressionConstants.LiteralSingleQuote);
-            for (int i = 0; i < byteArray.Length; i++)
-            {
-                hexBuilder.Append(byteArray[i].ToString("X2", CultureInfo.InvariantCulture));
-            }
-
-            hexBuilder.Append(ExpressionConstants.LiteralSingleQuote);
-            return hexBuilder.ToString();
         }
     }
 }

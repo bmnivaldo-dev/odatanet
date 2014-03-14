@@ -49,7 +49,7 @@ namespace Microsoft.Data.OData
         /// <param name="synchronous">true if the output should be written synchronously; false if it should be written asynchronously.</param>
         /// <param name="model">The model to use.</param>
         /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        private ODataMetadataOutputContext(
+        internal ODataMetadataOutputContext(
             ODataFormat format,
             Stream messageStream,
             Encoding encoding,
@@ -60,6 +60,8 @@ namespace Microsoft.Data.OData
             IODataUrlResolver urlResolver)
             : base(format, messageWriterSettings, writingResponse, synchronous, model, urlResolver)
         {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(messageStream != null, "messageStream != null");
             Debug.Assert(synchronous, "Metadata output context is only supported in synchronous operations.");
 
             try
@@ -77,43 +79,6 @@ namespace Microsoft.Data.OData
 
                 throw;
             }
-        }
-
-        /// <summary>
-        /// Create metadata output context.
-        /// </summary>
-        /// <param name="format">The format to create the output context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>The newly created output context.</returns>
-        internal static ODataOutputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.Metadata, "This method only supports the Metadata format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
-
-            Stream messageStream = message.GetStream();
-            return new ODataMetadataOutputContext(
-                format,
-                messageStream,
-                encoding,
-                messageWriterSettings,
-                writingResponse,
-                true,
-                model,
-                urlResolver);
         }
 
         /// <summary>

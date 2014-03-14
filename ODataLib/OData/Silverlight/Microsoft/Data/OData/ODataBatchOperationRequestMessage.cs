@@ -69,26 +69,23 @@ namespace Microsoft.Data.OData
             this.message = new ODataBatchOperationMessage(contentStreamCreatorFunc, headers, operationListener, urlResolver, writing);
         }
 
-        /// <summary>
-        /// Returns an enumerable over all the headers for this message.
-        /// </summary>
+        /// <summary>Gets an enumerable over all the headers for this message.</summary>
+        /// <returns>An enumerable over all the headers for this message.</returns>
         public IEnumerable<KeyValuePair<string, string>> Headers
         {
             get { return this.message.Headers; }
         }
 
-        /// <summary>
-        /// The request Url for this request message.
-        /// </summary>
+        /// <summary>Gets or sets the request URL for this request message.</summary>
+        /// <returns>The request URL for this request message.</returns>
         public Uri Url
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The HTTP method used for this request message.
-        /// </summary>
+        /// <summary>Gets or Sets the HTTP method used for this request message.</summary>
+        /// <returns>The HTTP method used for this request message.</returns>
         public string Method
         {
             get;
@@ -107,19 +104,15 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// Returns a value of an HTTP header of this operation.
-        /// </summary>
-        /// <param name="headerName">The name of the header to get.</param>
+        /// <summary>Returns a value of an HTTP header of this operation.</summary>
         /// <returns>The value of the HTTP header, or null if no such header was present on the message.</returns>
+        /// <param name="headerName">The name of the header to get.</param>
         public string GetHeader(string headerName)
         {
             return this.message.GetHeader(headerName);
         }
 
-        /// <summary>
-        /// Sets the value of an HTTP header of this operation.
-        /// </summary>
+        /// <summary>Sets the value of an HTTP header of this operation.</summary>
         /// <param name="headerName">The name of the header to set.</param>
         /// <param name="headerValue">The value of the HTTP header or 'null' if the header should be removed.</param>
         public void SetHeader(string headerName, string headerValue)
@@ -127,37 +120,26 @@ namespace Microsoft.Data.OData
             this.message.SetHeader(headerName, headerValue);
         }
 
-        /// <summary>
-        /// Get the stream backing this message.
-        /// </summary>
-        /// <returns>The stream for this message.</returns>
+        /// <summary>Gets the stream backing for this message.</summary>
+        /// <returns>The stream backing for this message.</returns>
         public Stream GetStream()
         {
             return this.message.GetStream();
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously get the stream backing this message.
-        /// </summary>
-        /// <returns>The stream for this message.</returns>
+        /// <summary>Asynchronously get the stream backing for this message.</summary>
+        /// <returns>The stream backing for this message.</returns>
         public Task<Stream> GetStreamAsync()
         {
             return this.message.GetStreamAsync();
         }
 #endif
 
-        /// <summary>
-        /// Method to implement a custom URL resolution scheme.
-        /// This method returns null if not custom resolution is desired.
-        /// If the method returns a non-null URL that value will be used without further validation.
-        /// </summary>
+        /// <summary>Implements a custom URL resolution scheme.</summary>
+        /// <returns>A <see cref="Uri"/> instance that reflects the custom resolution of the method arguments into a URL or null if no custom resolution is desired; in that case the default resolution is used.</returns>
         /// <param name="baseUri">The (optional) base URI to use for the resolution.</param>
         /// <param name="payloadUri">The URI read from the payload.</param>
-        /// <returns>
-        /// A <see cref="Uri"/> instance that reflects the custom resolution of the method arguments
-        /// into a URL or null if no custom resolution is desired; in that case the default resolution is used.
-        /// </returns>
         Uri IODataUrlResolver.ResolveUrl(Uri baseUri, Uri payloadUri)
         {
             return this.message.ResolveUrl(baseUri, payloadUri);

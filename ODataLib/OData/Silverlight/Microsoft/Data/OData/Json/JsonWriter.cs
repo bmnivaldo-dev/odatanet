@@ -30,7 +30,7 @@ namespace Microsoft.Data.OData.Json
     /// Writer for the JSON format. http://www.json.org
     /// </summary>
     [SuppressMessage("Microsoft.Design", "CA1001:TypesThatOwnDisposableFieldsShouldBeDisposable", Justification = "This class does not own the underlying stream/writer and thus should never dispose it.")]
-    internal sealed class JsonWriter
+    internal sealed class JsonWriter : IJsonWriter
     {
         /// <summary>
         /// Writer to write text into.
@@ -43,21 +43,29 @@ namespace Microsoft.Data.OData.Json
         private readonly Stack<Scope> scopes;
 
         /// <summary>
+        /// If true, all double values will be written so that they either have an 'E' for scientific notation or contain a decimal point.
+        /// </summary>
+        private readonly bool mustWriteDecimalPointInDoubleValues;
+
+        /// <summary>
         /// Creates a new instance of Json writer.
         /// </summary>
         /// <param name="writer">Writer to which text needs to be written.</param>
         /// <param name="indent">If the output should be indented or not.</param>
-        internal JsonWriter(TextWriter writer, bool indent)
+        /// <param name="jsonFormat">The json-based format to use when writing.</param>
+        internal JsonWriter(TextWriter writer, bool indent, ODataFormat jsonFormat)
         {
             DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(jsonFormat == ODataFormat.Json || jsonFormat == ODataFormat.VerboseJson, "Expected a json-based format.");
             this.writer = new IndentedTextWriter(writer, indent);
             this.scopes = new Stack<Scope>();
+            this.mustWriteDecimalPointInDoubleValues = jsonFormat == ODataFormat.Json;
         }
 
         /// <summary>
         /// Various scope types for Json writer.
         /// </summary>
-        private enum ScopeType
+        internal enum ScopeType
         {
             /// <summary>
             /// Array scope.
@@ -67,13 +75,45 @@ namespace Microsoft.Data.OData.Json
             /// <summary>
             /// Object scope.
             /// </summary>
-            Object = 1
+            Object = 1,
+
+            /// <summary>
+            /// JSON padding function scope.
+            /// </summary>
+            Padding = 2,
+        }
+
+        /// <summary>
+        /// Start the padding function scope.
+        /// </summary>
+        public void StartPaddingFunctionScope()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(this.scopes.Count == 0, "Padding scope can only be the outer most scope.");
+            this.StartScope(ScopeType.Padding);
+        }
+
+        /// <summary>
+        /// End the padding function scope.
+        /// </summary>
+        public void EndPaddingFunctionScope()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(this.scopes.Count > 0, "No scope to end.");
+
+            this.writer.WriteLine();
+            this.writer.DecreaseIndentation();
+            Scope scope = this.scopes.Pop();
+
+            Debug.Assert(scope.Type == ScopeType.Padding, "Ending scope does not match.");
+
+            this.writer.Write(scope.EndString);
         }
 
         /// <summary>
         /// Start the object scope.
         /// </summary>
-        internal void StartObjectScope()
+        public void StartObjectScope()
         {
             DebugUtils.CheckNoExternalCallers();
             this.StartScope(ScopeType.Object);
@@ -82,27 +122,24 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// End the current object scope.
         /// </summary>
-        internal void EndObjectScope()
+        public void EndObjectScope()
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(this.scopes.Count > 0, "No scope to end.");
 
             this.writer.WriteLine();
             this.writer.DecreaseIndentation();
-
-#if DEBUG
             Scope scope = this.scopes.Pop();
-            Debug.Assert(scope.Type == ScopeType.Object, "Calling EndArrayScope when the current active scope is an object.");
-#else
-            this.scopes.Pop();
-#endif
-            this.writer.Write(JsonConstants.EndObjectScope);
+
+            Debug.Assert(scope.Type == ScopeType.Object, "Ending scope does not match.");
+
+            this.writer.Write(scope.EndString);
         }
 
         /// <summary>
         /// Start the array scope.
         /// </summary>
-        internal void StartArrayScope()
+        public void StartArrayScope()
         {
             DebugUtils.CheckNoExternalCallers();
             this.StartScope(ScopeType.Array);
@@ -111,27 +148,24 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// End the current array scope.
         /// </summary>
-        internal void EndArrayScope()
+        public void EndArrayScope()
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(this.scopes.Count > 0, "No scope to end.");
 
             this.writer.WriteLine();
             this.writer.DecreaseIndentation();
-
-#if DEBUG
             Scope scope = this.scopes.Pop();
-            Debug.Assert(scope.Type == ScopeType.Array, "Calling EndArrayScope when the current active scope is an object.");
-#else
-            this.scopes.Pop();
-#endif
-            this.writer.Write(JsonConstants.EndArrayScope);
+
+            Debug.Assert(scope.Type == ScopeType.Array, "Ending scope does not match.");
+
+            this.writer.Write(scope.EndString);
         }
 
         /// <summary>
         /// Write the "d" wrapper text.
         /// </summary>
-        internal void WriteDataWrapper()
+        public void WriteDataWrapper()
         {
             DebugUtils.CheckNoExternalCallers();
             this.writer.Write(JsonConstants.ODataDataWrapper);
@@ -140,7 +174,7 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// Write the "results" header for the data array.
         /// </summary>
-        internal void WriteDataArrayName()
+        public void WriteDataArrayName()
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteName(JsonConstants.ODataResultsName);
@@ -150,7 +184,7 @@ namespace Microsoft.Data.OData.Json
         /// Write the name for the object property.
         /// </summary>
         /// <param name="name">Name of the object property.</param>
-        internal void WriteName(string name)
+        public void WriteName(string name)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(!string.IsNullOrEmpty(name), "The name must be specified.");
@@ -170,10 +204,20 @@ namespace Microsoft.Data.OData.Json
         }
 
         /// <summary>
+        /// Writes a function name for JSON padding.
+        /// </summary>
+        /// <param name="functionName">Name of the padding function to write.</param>
+        public void WritePaddingFunctionName(string functionName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            this.writer.Write(functionName);
+        }
+
+        /// <summary>
         /// Write a boolean value.
         /// </summary>
         /// <param name="value">Boolean value to be written.</param>
-        internal void WriteValue(bool value)
+        public void WriteValue(bool value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -184,7 +228,7 @@ namespace Microsoft.Data.OData.Json
         /// Write an integer value.
         /// </summary>
         /// <param name="value">Integer value to be written.</param>
-        internal void WriteValue(int value)
+        public void WriteValue(int value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -195,7 +239,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a float value.
         /// </summary>
         /// <param name="value">Float value to be written.</param>
-        internal void WriteValue(float value)
+        public void WriteValue(float value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -206,7 +250,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a short value.
         /// </summary>
         /// <param name="value">Short value to be written.</param>
-        internal void WriteValue(short value)
+        public void WriteValue(short value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -217,7 +261,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a long value.
         /// </summary>
         /// <param name="value">Long value to be written.</param>
-        internal void WriteValue(long value)
+        public void WriteValue(long value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -228,18 +272,18 @@ namespace Microsoft.Data.OData.Json
         /// Write a double value.
         /// </summary>
         /// <param name="value">Double value to be written.</param>
-        internal void WriteValue(double value)
+        public void WriteValue(double value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
-            JsonValueUtils.WriteValue(this.writer, value);
+            JsonValueUtils.WriteValue(this.writer, value, this.mustWriteDecimalPointInDoubleValues);
         }
 
         /// <summary>
         /// Write a Guid value.
         /// </summary>
         /// <param name="value">Guid value to be written.</param>
-        internal void WriteValue(Guid value)
+        public void WriteValue(Guid value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -250,7 +294,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a decimal value
         /// </summary>
         /// <param name="value">Decimal value to be written.</param>
-        internal void WriteValue(decimal value)
+        public void WriteValue(decimal value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -262,7 +306,7 @@ namespace Microsoft.Data.OData.Json
         /// </summary>
         /// <param name="value">DateTime value to be written.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        internal void WriteValue(DateTime value, ODataVersion odataVersion)
+        public void WriteValue(DateTime value, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -281,7 +325,7 @@ namespace Microsoft.Data.OData.Json
         /// </summary>
         /// <param name="value">DateTimeOffset value to be written.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        internal void WriteValue(DateTimeOffset value, ODataVersion odataVersion)
+        public void WriteValue(DateTimeOffset value, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -299,7 +343,7 @@ namespace Microsoft.Data.OData.Json
         /// Writes a TimeSpan value
         /// </summary>
         /// <param name="value">TimeSpan value to be written.</param>
-        internal void WriteValue(TimeSpan value)
+        public void WriteValue(TimeSpan value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -310,7 +354,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a byte value.
         /// </summary>
         /// <param name="value">Byte value to be written.</param>
-        internal void WriteValue(byte value)
+        public void WriteValue(byte value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -321,7 +365,7 @@ namespace Microsoft.Data.OData.Json
         /// Write an sbyte value.
         /// </summary>
         /// <param name="value">SByte value to be written.</param>
-        internal void WriteValue(sbyte value)
+        public void WriteValue(sbyte value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -332,7 +376,7 @@ namespace Microsoft.Data.OData.Json
         /// Write a string value.
         /// </summary>
         /// <param name="value">String value to be written.</param>
-        internal void WriteValue(string value)
+        public void WriteValue(string value)
         {
             DebugUtils.CheckNoExternalCallers();
             this.WriteValueSeparator();
@@ -342,7 +386,7 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// Clears all buffers for the current writer.
         /// </summary>
-        internal void Flush()
+        public void Flush()
         {
             DebugUtils.CheckNoExternalCallers();
             this.writer.Flush();
@@ -351,7 +395,7 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// Writes a separator of a value if it's needed for the next value to be written.
         /// </summary>
-        private void WriteValueSeparator()
+        public void WriteValueSeparator()
         {
             if (this.scopes.Count == 0)
             {
@@ -374,9 +418,9 @@ namespace Microsoft.Data.OData.Json
         /// Start the scope given the scope type.
         /// </summary>
         /// <param name="type">The scope type to start.</param>
-        private void StartScope(ScopeType type)
+        public void StartScope(ScopeType type)
         {
-            if (this.scopes.Count != 0)
+            if (this.scopes.Count != 0 && this.scopes.Peek().Type != ScopeType.Padding)
             {
                 Scope currentScope = this.scopes.Peek();
                 if ((currentScope.Type == ScopeType.Array) &&
@@ -391,7 +435,7 @@ namespace Microsoft.Data.OData.Json
             Scope scope = new Scope(type);
             this.scopes.Push(scope);
 
-            this.writer.Write(type == ScopeType.Array ? JsonConstants.StartArrayScope : JsonConstants.StartObjectScope);
+            this.writer.Write(scope.StartString);
             this.writer.IncreaseIndentation();
             this.writer.WriteLine();
         }
@@ -413,6 +457,39 @@ namespace Microsoft.Data.OData.Json
             public Scope(ScopeType type)
             {
                 this.type = type;
+                switch (type)
+                {
+                    case ScopeType.Array:
+                        this.StartString = JsonConstants.StartArrayScope;
+                        this.EndString = JsonConstants.EndArrayScope;
+                        break;
+                    case ScopeType.Object:
+                        this.StartString = JsonConstants.StartObjectScope;
+                        this.EndString = JsonConstants.EndObjectScope;
+                        break;
+                    case ScopeType.Padding:
+                        this.StartString = JsonConstants.StartPaddingFunctionScope;
+                        this.EndString = JsonConstants.EndPaddingFunctionScope;
+                        break;
+                }
+            }
+
+            /// <summary>
+            /// What to write at the beginning of this scope.
+            /// </summary>
+            public string StartString
+            {
+                get;
+                private set;
+            }
+
+            /// <summary>
+            /// What to write at teh end of this scope.
+            /// </summary>
+            public string EndString
+            {
+                get;
+                private set;
             }
 
             /// <summary>

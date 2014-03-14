@@ -16,7 +16,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Edm.Csdl;
+using Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics;
 
 namespace Microsoft.Data.Edm
 {
@@ -36,17 +38,11 @@ namespace Microsoft.Data.Edm
         private const string NameExp = StartCharacterExp + OtherCharacterExp + "{0,}";
 
         // private static Regex ValidDottedName=new Regex(@"^"+NameExp+@"(\."+NameExp+@"){0,}$",RegexOptions.Singleline);
-#if SILVERLIGHT || ORCAS
-        // from : http://msdn.microsoft.com/en-us/library/system.text.regularexpressions.regexoptions(VS.95).aspx#1
-        // RegexOptions.Compiled does not exists in Silverlight
-        private static System.Text.RegularExpressions.Regex UndottedNameValidator = new System.Text.RegularExpressions.Regex(@"^" + NameExp + @"$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.None);
-#else
-        private static System.Text.RegularExpressions.Regex UndottedNameValidator = new System.Text.RegularExpressions.Regex(@"^" + NameExp + @"$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.Compiled);
-#endif
+        private static Regex UndottedNameValidator = PlatformHelper.CreateCompiled(@"^" + NameExp + @"$", RegexOptions.Singleline);
         
         public static bool IsNullOrWhiteSpaceInternal(String value)
         {
-            return value == null || value.All(Char.IsWhiteSpace);
+            return value == null || value.ToCharArray().All(Char.IsWhiteSpace);
         }
 
         public static String JoinInternal<T>(String separator, IEnumerable<T> values)
@@ -136,6 +132,15 @@ namespace Microsoft.Data.Edm
             int parameterCount = function.Parameters.Count();
             StringBuilder sb = new StringBuilder();
 
+            UnresolvedFunction unresolvedFunctionImport = function as UnresolvedFunction;
+            if (unresolvedFunctionImport != null)
+            {
+                sb.Append(unresolvedFunctionImport.Namespace);
+                sb.Append("/");
+                sb.Append(unresolvedFunctionImport.Name);
+                return sb.ToString();
+            }
+
             // If we have a function (rather than a function import), we want the parameterized name to include the namespace
             IEdmSchemaElement schemaFunction = function as IEdmSchemaElement;
             if (schemaFunction != null)
@@ -176,16 +181,26 @@ namespace Microsoft.Data.Edm
 
         public static bool TryGetNamespaceNameFromQualifiedName(string qualifiedName, out string namespaceName, out string name)
         {
-            int lastDot = qualifiedName.LastIndexOf('.');
-            if (lastDot < 0)
+            // Qualified name can be a function import name which is separated by '/'
+            int lastSlash = qualifiedName.LastIndexOf('/');
+            if (lastSlash < 0)
             {
-                namespaceName = string.Empty;
-                name = qualifiedName;
-                return false;
+                // Not a FunctionImport
+                int lastDot = qualifiedName.LastIndexOf('.');
+                if (lastDot < 0)
+                {
+                    namespaceName = string.Empty;
+                    name = qualifiedName;
+                    return false;
+                }
+
+                namespaceName = qualifiedName.Substring(0, lastDot);
+                name = qualifiedName.Substring(lastDot + 1);
+                return true;
             }
 
-            namespaceName = qualifiedName.Substring(0, lastDot);
-            name = qualifiedName.Substring(lastDot + 1);
+            namespaceName = qualifiedName.Substring(0, lastSlash);
+            name = qualifiedName.Substring(lastSlash + 1);
             return true;
         }
 

@@ -44,6 +44,15 @@ namespace Microsoft.Data.OData
         /// <summary>The possible payload kinds based on content type negotiation.</summary>
         private readonly IEnumerable<ODataPayloadKind> possiblePayloadKinds;
 
+        /// <summary>Format specific state created during payload kind detection for that format.</summary>
+        /// <remarks>
+        /// This instance will be stored on the message reader and passed to the format if it will be used
+        /// for actually reading the payload.
+        /// Format can store information which was already extracted from the payload during payload kind detection
+        /// and which it wants to avoid to recompute again during actual reading.
+        /// </remarks>
+        private object payloadKindDetectionFormatState;
+
         /// <summary>
         /// Constructor.
         /// </summary>
@@ -108,6 +117,18 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// The format specific payload kind detection state.
+        /// </summary>
+        internal object PayloadKindDetectionFormatState
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.payloadKindDetectionFormatState;
+            }
+        }
+
+        /// <summary>
         /// The encoding derived from the content type or the default encoding.
         /// </summary>
         /// <returns>The encoding derived from the content type or the default encoding.</returns>
@@ -115,6 +136,21 @@ namespace Microsoft.Data.OData
         public Encoding GetEncoding()
         {
             return this.encoding ?? this.contentType.SelectEncoding();
+        }
+
+        /// <summary>
+        /// Sets a format specific state created during payload kind detection.
+        /// </summary>
+        /// <param name="state">A format specific state, the value is opaque to the message reader, it only stores the reference.</param>
+        /// <remarks>
+        /// The state will be stored on the message reader and passed to the format if it will be used
+        /// for actually reading the payload.
+        /// Format can store information which was already extracted from the payload during payload kind detection
+        /// and which it wants to avoid to recompute again during actual reading.
+        /// </remarks>
+        public void SetPayloadKindDetectionFormatState(object state)
+        {
+            this.payloadKindDetectionFormatState = state;
         }
     }
 }

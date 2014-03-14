@@ -17,6 +17,9 @@ namespace Microsoft.Data.OData
     #region Namespaces
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Diagnostics.CodeAnalysis;
+    using System.Linq;
+    using Microsoft.Data.Edm;
     #endregion Namespaces
 
     /// <summary>
@@ -24,21 +27,6 @@ namespace Microsoft.Data.OData
     /// </summary>
     internal static class ReaderUtils
     {
-        /// <summary>
-        /// Empty list of association links.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<ODataAssociationLink> EmptyAssociationLinksList = new ReadOnlyEnumerable<ODataAssociationLink>();
-
-        /// <summary>
-        /// Empty list of Actions.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<ODataAction> EmptyActionsList = new ReadOnlyEnumerable<ODataAction>();
-
-        /// <summary>
-        /// Empty list of Functions.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<ODataFunction> EmptyFunctionsList = new ReadOnlyEnumerable<ODataFunction>();
-        
         /// <summary>
         /// Creates a new <see cref="ODataEntry"/> instance to return to the user.
         /// </summary>
@@ -51,117 +39,78 @@ namespace Microsoft.Data.OData
             return new ODataEntry
             {
                 Properties = new ReadOnlyEnumerable<ODataProperty>(),
-                AssociationLinks = EmptyAssociationLinksList,
-                Actions = EmptyActionsList,
-                Functions = EmptyFunctionsList
+                AssociationLinks = ReadOnlyEnumerable<ODataAssociationLink>.Empty(),
+                Actions = ReadOnlyEnumerable<ODataAction>.Empty(),
+                Functions = ReadOnlyEnumerable<ODataFunction>.Empty()
             };
         }
 
-        /// <summary>
-        /// Given the value of the specified collection as a list which can be modified.
-        /// This methods returns the internal List of the collection.
-        /// </summary>
-        /// <typeparam name="T">The type of the item in the collection get.</typeparam>
-        /// <param name="collection">The value of the collection to get the list for.</param>
-        /// <param name="collectionName">The name of the collection to report in case there's an error.</param>
-        /// <returns>The underlying list to modify.</returns>
-        internal static List<T> GetSourceListOfEnumerable<T>(IEnumerable<T> collection, string collectionName)
+        /// <summary>Checks for duplicate navigation links and if there already is an association link with the same name
+        /// sets the association link URL on the navigation link.</summary>
+        /// <param name="duplicatePropertyNamesChecker">The duplicate property names checker for the current scope.</param>
+        /// <param name="navigationLink">The navigation link to be checked.</param>
+        /// <param name="isExpanded">true if the link is expanded, false otherwise.</param>
+        /// <param name="isCollection">true if the navigation link is a collection, false if it's a singleton or null if we don't know.</param>
+        internal static void CheckForDuplicateNavigationLinkNameAndSetAssociationLink(
+            DuplicatePropertyNamesChecker duplicatePropertyNamesChecker,
+            ODataNavigationLink navigationLink,
+            bool isExpanded,
+            bool? isCollection)
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(collection != null, "collection != null");
-            Debug.Assert(!string.IsNullOrEmpty(collectionName), "collectionName must not be null or empty.");
+            Debug.Assert(duplicatePropertyNamesChecker != null, "duplicatePropertyNamesChecker != null");
+            Debug.Assert(navigationLink != null, "navigationLink != null");
+            
+            ODataAssociationLink associationLink = duplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(navigationLink, isExpanded, isCollection);
 
-            ReadOnlyEnumerable<T> readonlyCollection = collection as ReadOnlyEnumerable<T>;
-            if (readonlyCollection == null)
+            // We must not set the AssociationLinkUrl to null since that would disable templating on it, but we want templating to work if the association link was not in the payload.
+            if (associationLink != null && associationLink.Url != null && navigationLink.AssociationLinkUrl == null)
             {
-                throw new ODataException(Strings.ReaderUtils_EnumerableModified(collectionName));
+                navigationLink.AssociationLinkUrl = associationLink.Url;
             }
-
-            List<T> collectionList = readonlyCollection.SourceList;
-            Debug.Assert(collectionList != null, "collectionList != null");
-
-            return collectionList;
         }
 
-        /// <summary>
-        /// Given the value of the Properties collection previously populated by CreateNewEntry
-        /// this methods returns the internal List of properties which can be modified to add new properties.
-        /// </summary>
-        /// <param name="properties">The value of the Properties property to get the list for.</param>
-        /// <returns>The underlying list of properties to modify.</returns>
-        internal static List<ODataProperty> GetPropertiesList(IEnumerable<ODataProperty> properties)
+        /// <summary>Checks that for duplicate association links and if there already is a navigation link with the same name
+        /// sets the association link URL on that navigation link.</summary>
+        /// <param name="duplicatePropertyNamesChecker">The duplicate property names checker for the current scope.</param>
+        /// <param name="associationLink">The association link to be checked.</param>
+        internal static void CheckForDuplicateAssociationLinkAndUpdateNavigationLink(
+            DuplicatePropertyNamesChecker duplicatePropertyNamesChecker,
+            ODataAssociationLink associationLink)
         {
             DebugUtils.CheckNoExternalCallers();
-            return GetSourceListOfEnumerable(properties, "Properties");
-        }
+            Debug.Assert(duplicatePropertyNamesChecker != null, "duplicatePropertyNamesChecker != null");
+            Debug.Assert(associationLink != null, "associationLink != null");
 
-        /// <summary>
-        /// Adds a property to the Properties collection which must have been previously populated by CreateNewEntry.
-        /// </summary>
-        /// <param name="properties">The value of the Properties property to add the property to.</param>
-        /// <param name="propertyToAdd">The property to add.</param>
-        internal static void AddPropertyToPropertiesList(IEnumerable<ODataProperty> properties, ODataProperty propertyToAdd)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(propertyToAdd != null, "propertyToAdd != null");
-            ReaderUtils.GetPropertiesList(properties).Add(propertyToAdd);
+            ODataNavigationLink navigationLink = duplicatePropertyNamesChecker.CheckForDuplicateAssociationLinkNames(associationLink);
+
+            // We must not set the AssociationLinkUrl to null since that would disable templating on it, but we want templating to work if the association link was not in the payload.
+            if (navigationLink != null && navigationLink.AssociationLinkUrl == null && associationLink.Url != null)
+            {
+                navigationLink.AssociationLinkUrl = associationLink.Url;
+            }
         }
 
         /// <summary>
         /// Adds an association link to an entry.
         /// </summary>
-        /// <param name="entry">The entry to add the association link to.</param>
-        /// <param name="associationLink">The association link to add.</param>
-        internal static void AddAssociationLinkToEntry(ODataEntry entry, ODataAssociationLink associationLink)
+        /// <param name="entry">The entry to get or create the association link for.</param>
+        /// <param name="navigationProperty">The navigation property to get or create the association link for.</param>
+        /// <returns>The association link that we either retrieved or created for the <paramref name="navigationProperty"/>.</returns>
+        internal static ODataAssociationLink GetOrCreateAssociationLinkForNavigationProperty(ODataEntry entry, IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entry != null, "entry != null");
-            Debug.Assert(associationLink != null, "associationLink != null");
+            Debug.Assert(navigationProperty != null, "navigationProperty != null");
 
-            if (object.ReferenceEquals(entry.AssociationLinks, EmptyAssociationLinksList))
+            ODataAssociationLink associationLink = entry.AssociationLinks.FirstOrDefault(al => al.Name == navigationProperty.Name);
+            if (associationLink == null)
             {
-                entry.AssociationLinks = new ReadOnlyEnumerable<ODataAssociationLink>();
+                associationLink = new ODataAssociationLink { Name = navigationProperty.Name };
+                entry.AddAssociationLink(associationLink);
             }
 
-            ReaderUtils.GetSourceListOfEnumerable(entry.AssociationLinks, "AssociationLinks").Add(associationLink);
-        }
-
-        /// <summary>
-        /// Adds an ODataAction to an entry.
-        /// </summary>
-        /// <param name="entry">The entry to add the action.</param>
-        /// <param name="action">The action to add.</param>
-        internal static void AddActionToEntry(ODataEntry entry, ODataAction action)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(entry != null, "entry != null");
-            Debug.Assert(action != null, "action != null");
-
-            if (object.ReferenceEquals(entry.Actions, EmptyActionsList))
-            {
-                entry.Actions = new ReadOnlyEnumerable<ODataAction>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entry.Actions, "Actions").Add(action);
-        }
-
-        /// <summary>
-        /// Adds an ODataFunction to an entry.
-        /// </summary>
-        /// <param name="entry">The entry to add the function.</param>
-        /// <param name="function">The function to add.</param>
-        internal static void AddFunctionToEntry(ODataEntry entry, ODataFunction function)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(entry != null, "entry != null");
-            Debug.Assert(function != null, "function != null");
-
-            if (object.ReferenceEquals(entry.Functions, EmptyFunctionsList))
-            {
-                entry.Functions = new ReadOnlyEnumerable<ODataFunction>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entry.Functions, "Functions").Add(function);
+            return associationLink;
         }
 
         /// <summary>
@@ -176,6 +125,24 @@ namespace Microsoft.Data.OData
             Debug.Assert(((int)flag | ((int)flag - 1)) + 1 == (int)flag * 2, "Only one flag must be set.");
 
             return (undeclaredPropertyBehaviorKinds & flag) == flag;
+        }
+
+        /// <summary>
+        /// Gets the expected property name from the specified property or function import.
+        /// </summary>
+        /// <param name="expectedProperty">The <see cref="IEdmProperty"/> to get the expected property name for (or null if none is specified).</param>
+        /// <returns>The expected name of the property to be read from the payload.</returns>
+        [SuppressMessage("Microsoft.Performance", "CA1800:DoNotCastUnnecessarily", Justification = "Ignoring violation because of Debug.Assert.")]
+        internal static string GetExpectedPropertyName(IEdmStructuralProperty expectedProperty)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (expectedProperty == null)
+            {
+                return null;
+            }
+
+            return expectedProperty.Name;
         }
     }
 }

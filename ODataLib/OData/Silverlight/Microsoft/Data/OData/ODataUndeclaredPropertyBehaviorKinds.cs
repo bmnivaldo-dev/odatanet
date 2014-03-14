@@ -18,9 +18,7 @@ namespace Microsoft.Data.OData
     using System;
     #endregion Namespaces
 
-    /// <summary>
-    /// Behavior of readers when reading undeclared property.
-    /// </summary>
+    /// <summary>Enumerates the behavior of readers when reading undeclared property.</summary>
     [Flags]
     public enum ODataUndeclaredPropertyBehaviorKinds
     {
@@ -31,12 +29,10 @@ namespace Microsoft.Data.OData
         None = 0,
 
         /// <summary>
-        /// The reader will skip reading the property if it's not declared by the model.
+        /// The reader will skip reading the property if it's not declared by the model and the current type is not open.
         /// </summary>
         /// <remarks>
         /// This flag can only be used when reading responses.
-        /// Note that this setting is not compatible with open types. The reader will fail if it finds undeclared property on an open type
-        /// while this setting is used.
         /// All information about the undeclared property is going to be ignored, so for example ATOM metadata related to that property
         /// will not be reported either.
         /// </remarks>
@@ -47,8 +43,6 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <remarks>
         /// This flag can only be used when reading responses.
-        /// Note that this setting is not compatible with open types. The reader will fail if it finds undeclared property on an open type
-        /// while this setting is used.
         /// If a link property in the payload is defined in the model it will be read as usual. If it is not declared
         /// it will still be read and reported, but it won't be validated against the model.
         /// 

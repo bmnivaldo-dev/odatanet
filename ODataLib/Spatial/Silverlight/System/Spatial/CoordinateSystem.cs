@@ -18,10 +18,16 @@ namespace System.Spatial
     using Diagnostics.CodeAnalysis;
     using Globalization;
     using Microsoft.Data.Spatial;
+#if WINDOWS_PHONE
+    using Runtime.Serialization;
+#endif
 
     /// <summary>
     ///   Coordinate System Reference
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public class CoordinateSystem
     {
         /// <summary>
@@ -47,11 +53,9 @@ namespace System.Spatial
         /// <summary>
         ///   The shape of the space that this coordinate system measures.
         /// </summary>
-        private readonly Topology topology;
+        private Topology topology;
 
-        /// <summary>
-        ///   Static Constructor
-        /// </summary>
+        /// <summary>Initializes a static instance of the <see cref="T:System.Spatial.CoordinateSystem" /> class.</summary>
         [SuppressMessage("Microsoft.Performance", "CA1810", Justification = "Static Constructor required")]
         [SuppressMessage("Microsoft.MSInternal", "CA908", Justification = "generic of int required")]
         static CoordinateSystem()
@@ -61,9 +65,7 @@ namespace System.Spatial
             AddRef(DefaultGeography);
         }
 
-        /// <summary>
-        ///   Constructor
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.CoordinateSystem" /> class.</summary>
         /// <param name = "epsgId">The coordinate system ID, according to the EPSG</param>
         /// <param name = "name">The Name of the system</param>
         /// <param name = "topology">The topology of this coordinate system</param>
@@ -91,59 +93,66 @@ namespace System.Spatial
             Geometry
         }
 
-        /// <summary>
-        ///   The coordinate system ID according to the EPSG, or NULL if this is not an EPSG coordinate system.
-        /// </summary>
+        /// <summary>Gets the coordinate system ID according to the EPSG, or NULL if this is not an EPSG coordinate system.</summary>
+        /// <returns>The coordinate system ID according to the EPSG.</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Epsg", Justification = "This is not hungarian notation, but the widley accepted abreviation")]
-        public int? EpsgId { get; private set; }
+#if WINDOWS_PHONE
+        [DataMember]
+#endif
+        public int? EpsgId { get; internal set; }
 
-        /// <summary>
-        ///   The coordinate system Id, no matter what scheme is used.
-        /// </summary>
+        /// <summary>Gets the coordinate system Id, no matter what scheme is used.</summary>
+        /// <returns>The coordinate system Id.</returns>
         public string Id
         {
             get { return EpsgId.Value.ToString(CultureInfo.InvariantCulture); }
         }
 
-        /// <summary>
-        ///   The Name of the Reference
-        /// </summary>
-        public string Name { get; private set; }
+        /// <summary>Gets the Name of the Reference.</summary>
+        /// <returns>The Name of the Reference.</returns>
+#if WINDOWS_PHONE
+        [DataMember]
+#endif
+        public string Name { get; internal set; }
 
+#if WINDOWS_PHONE
         /// <summary>
-        ///   Gets or creates a Geography coordinate system with the ID, or the default if null is given.
+        /// internal property used to save state when this instance is serialized.
         /// </summary>
-        /// <param name = "epsgId">The coordinate system id, according to the EPSG. Null indicates the default should be returned</param>
-        /// <returns>The coordinate system</returns>
+        [DataMember]
+        internal Topology TopologyValue
+        {
+            get { return this.topology; }
+
+            set { this.topology = value; }
+        }
+#endif
+        /// <summary>Gets or creates a Geography coordinate system with the ID, or the default if null is given.</summary>
+        /// <returns>The coordinate system.</returns>
+        /// <param name="epsgId">The coordinate system id, according to the EPSG. Null indicates the default should be returned.</param>
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "epsg", Justification = "This is not hungarian notation, but the widley accepted abreviation")]
         public static CoordinateSystem Geography(int? epsgId)
         {
             return epsgId.HasValue ? GetOrCreate(epsgId.Value, Topology.Geography) : DefaultGeography;
         }
 
-        /// <summary>
-        ///   Gets or creates a Geometry coordinate system with the ID, or the default if null is given.
-        /// </summary>
-        /// <param name = "epsgId">The coordinate system id, according to the EPSG. Null indicates the default should be returned</param>
-        /// <returns>The coordinate system</returns>
+        /// <summary>Gets or creates a Geometry coordinate system with the ID, or the default if null is given.</summary>
+        /// <returns>The coordinate system.</returns>
+        /// <param name="epsgId">The coordinate system id, according to the EPSG. Null indicates the default should be returned.</param>
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "epsg", Justification = "This is not hungarian notation, but the widley accepted abreviation")]
         public static CoordinateSystem Geometry(int? epsgId)
         {
             return epsgId.HasValue ? GetOrCreate(epsgId.Value, Topology.Geometry) : DefaultGeometry;
         }
 
-        /// <summary>
-        ///   Display the coordinate system for debugging
-        /// </summary>
-        /// <returns>String representation of the coordinate system, for debugging</returns>
+        /// <summary>Displays the coordinate system for debugging.</summary>
+        /// <returns>The coordinate system, for debugging.</returns>
         public override string ToString()
         {
             return string.Format(CultureInfo.InvariantCulture, "{0}CoordinateSystem(EpsgId={1})", this.topology, this.EpsgId);
         }
 
-        /// <summary>
-        ///   To a string that can be used with extended WKT.
-        /// </summary>
+        /// <summary>Displays a string that can be used with extended WKT.</summary>
         /// <returns>String representation in the form of SRID=#;</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Wkt", Justification = "This is not hungarian notation, but the widley accepted abreviation")]
         public string ToWktId()
@@ -151,21 +160,17 @@ namespace System.Spatial
             return WellKnownTextConstants.WktSrid + WellKnownTextConstants.WktEquals + this.EpsgId + WellKnownTextConstants.WktSemiColon;
         }
 
-        /// <summary>
-        ///   Equals overload
-        /// </summary>
-        /// <param name = "obj">The other CoordinateSystem</param>
-        /// <returns>True if equal</returns>
+        /// <summary>Indicates the Equals overload.</summary>
+        /// <returns>True if equal.</returns>
+        /// <param name="obj">The other CoordinateSystem.</param>
         public override bool Equals(object obj)
         {
             return this.Equals(obj as CoordinateSystem);
         }
 
-        /// <summary>
-        ///   Equals overload
-        /// </summary>
-        /// <param name = "other">The other CoordinateSystem</param>
-        /// <returns>True if equal</returns>
+        /// <summary>Indicates the Equals overload.</summary>
+        /// <returns>True if equal.</returns>
+        /// <param name="other">The other CoordinateSystem.</param>
         public bool Equals(CoordinateSystem other)
         {
             if (ReferenceEquals(null, other))
@@ -181,12 +186,8 @@ namespace System.Spatial
             return Equals(other.topology, this.topology) && other.EpsgId.Equals(this.EpsgId);
         }
 
-        /// <summary>
-        ///   Returns a hash code for this instance.
-        /// </summary>
-        /// <returns>
-        ///   A hash code for this instance, suitable for use in hashing algorithms and data structures like a hash table. 
-        /// </returns>
+        /// <summary>Returns a hash code for this instance.</summary>
+        /// <returns>A hash code for this instance, suitable for use in hashing algorithms and data structures like a hash table.</returns>
         public override int GetHashCode()
         {
             unchecked

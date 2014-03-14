@@ -124,31 +124,6 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Method to use the custom URL resolver to resolve a base URI and a payload URI.
-        /// This method returns null if not custom resolution is desired.
-        /// If the method returns a non-null URL that value will be used without further validation.
-        /// </summary>
-        /// <param name="baseUri">The (optional) base URI to use for the resolution.</param>
-        /// <param name="payloadUri">The URI read from the payload.</param>
-        /// <returns>
-        /// A <see cref="Uri"/> instance that reflects the custom resolution of the method arguments
-        /// into a URL or null if no custom resolution is desired; in that case the default resolution is used.
-        /// </returns>
-        internal Uri ResolveUri(Uri baseUri, Uri payloadUri)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(payloadUri != null, "uri != null");
-
-            IODataUrlResolver urlResolver = this.inputContext.UrlResolver;
-            if (urlResolver != null)
-            {
-                return urlResolver.ResolveUrl(baseUri, payloadUri);
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// Creates a new instance of a duplicate property names checker.
         /// </summary>
         /// <returns>The newly created instance of duplicate property names checker.</returns>

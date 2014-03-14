@@ -24,7 +24,8 @@ namespace Microsoft.Data.OData.Atom
 #endif
     using System.Xml;
     using Microsoft.Data.Edm;
-    using o = Microsoft.Data.OData;
+    using Microsoft.Data.OData.Metadata;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -42,10 +43,9 @@ namespace Microsoft.Data.OData.Atom
         /// Constructor.
         /// </summary>
         /// <param name="atomOutputContext">The output context to write to.</param>
-        /// <param name="expectedItemType">The type reference of the expected item type or null if no expected item type exists.</param>
-        /// <param name="listener">If not null, the writer will notify the implementer of the interface of relevant state changes in the writer.</param>
-        internal ODataAtomCollectionWriter(ODataAtomOutputContext atomOutputContext, IEdmTypeReference expectedItemType, IODataReaderWriterListener listener)
-            : base(atomOutputContext, expectedItemType, listener)
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
+        internal ODataAtomCollectionWriter(ODataAtomOutputContext atomOutputContext, IEdmTypeReference itemTypeReference)
+            : base(atomOutputContext, itemTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(atomOutputContext != null, "atomOutputContext != null");
@@ -112,7 +112,7 @@ namespace Microsoft.Data.OData.Atom
             if (collectionName == null)
             {
                 // null collection names are not allowed in ATOM
-                throw new ODataException(o.Strings.ODataAtomCollectionWriter_CollectionNameMustNotBeNull);
+                throw new ODataException(ODataErrorStrings.ODataAtomCollectionWriter_CollectionNameMustNotBeNull);
             }
 
             // Note that we don't perform metadata validation of the name of the collection.
@@ -189,7 +189,9 @@ namespace Microsoft.Data.OData.Atom
                 {
                     Debug.Assert(!(item is ODataCollectionValue), "!(item is ODataCollectionValue)");
                     Debug.Assert(!(item is ODataStreamReferenceValue), "!(item is ODataStreamReferenceValue)");
-                    this.atomCollectionSerializer.WritePrimitiveValue(item, this.CollectionValidator, expectedItemType);
+
+                    // Note: Currently there is no way for a user to control primitive type information when the primitive values are part of a collection.
+                    this.atomCollectionSerializer.WritePrimitiveValue(item, this.CollectionValidator, expectedItemType, /*serializationTypeNameAnnotation*/ null);
                 }
             }
 

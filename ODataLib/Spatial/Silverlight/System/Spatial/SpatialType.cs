@@ -14,9 +14,7 @@
 
 namespace System.Spatial
 {
-    /// <summary>
-    /// Defines a list of allowed OpenGisTypes types. 
-    /// </summary>
+    /// <summary> Defines a list of allowed OpenGisTypes types.  </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1028", Justification = "byte required for packing")]
     public enum SpatialType : byte
     {

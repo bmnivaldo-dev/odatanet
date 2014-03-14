@@ -26,32 +26,51 @@ namespace Microsoft.Data.OData
     public sealed class ODataEntityReferenceLinks : ODataAnnotatable
     {
         /// <summary>
-        /// Represents the optional inline count of the $links collection.
+        /// Provides additional serialization information to the <see cref="ODataMessageWriter"/> for this <see cref="ODataEntityReferenceLinks"/>.
         /// </summary>
+        private ODataEntityReferenceLinksSerializationInfo serializationInfo;
+
+        /// <summary>Gets or sets the optional inline count of the $links collection.</summary>
+        /// <returns>The optional inline count of the $links collection.</returns>
         public long? Count
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Represents the optional next link of the $links collection.
-        /// </summary>
+        /// <summary>Gets or sets the optional next link of the $links collection.</summary>
+        /// <returns>The optional next link of the $links collection.</returns>
         public Uri NextPageLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// An enumerable of <see cref="ODataEntityReferenceLink"/> instances representing the 
-        /// links of the referenced entities.
-        /// </summary>
+        /// <summary>Gets or sets the enumerable of <see cref="T:Microsoft.Data.OData.ODataEntityReferenceLink" /> instances representing the links of the referenced entities.</summary>
+        /// <returns>The enumerable of <see cref="T:Microsoft.Data.OData.ODataEntityReferenceLink" /> instances.</returns>
         /// <remarks>These links should be usable to retrieve or modify the referenced entities.</remarks>
         public IEnumerable<ODataEntityReferenceLink> Links
         {
             get;
             set;
+        }
+
+        /// <summary>
+        /// Provides additional serialization information to the <see cref="ODataMessageWriter"/> for this <see cref="ODataEntityReferenceLinks"/>.
+        /// </summary>
+        internal ODataEntityReferenceLinksSerializationInfo SerializationInfo
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.serializationInfo;
+            }
+
+            set
+            {
+                DebugUtils.CheckNoExternalCallers();
+                this.serializationInfo = ODataEntityReferenceLinksSerializationInfo.Validate(value);
+            }
         }
     }
 }

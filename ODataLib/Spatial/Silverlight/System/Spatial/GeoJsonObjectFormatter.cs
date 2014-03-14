@@ -17,33 +17,25 @@ namespace System.Spatial
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
 
-    /// <summary>
-    /// Formatter for Json Object
-    /// </summary>
+    /// <summary>Represents a formatter for Json object.</summary>
     public abstract class GeoJsonObjectFormatter
     {
-        /// <summary>
-        /// Creates the implementation of the formatter
-        /// </summary>
-        /// <returns>Returns the created GeoJsonFormatter implementation</returns>
+        /// <summary>Creates the implementation of the formatter.</summary>
+        /// <returns>The created <see cref="T:System.Spatial.GeoJsonObjectFormatter" /> implementation.</returns>
         public static GeoJsonObjectFormatter Create()
         {
             return SpatialImplementation.CurrentImplementation.CreateGeoJsonObjectFormatter();
         }
 
-        /// <summary>
-        /// Read from the source
-        /// </summary>
-        /// <typeparam name="T">The spatial type to read</typeparam>
-        /// <param name="source">The source json object</param>
-        /// <returns>The read instance</returns>
+        /// <summary>Reads from the source.</summary>
+        /// <returns>The <see cref="T:System.Spatial.GeoJsonObjectFormatter" /> object that was read.</returns>
+        /// <param name="source">The source json object.</param>
+        /// <typeparam name="T">The spatial type to read.</typeparam>
         public abstract T Read<T>(IDictionary<String, Object> source) where T : class, ISpatial;
 
-        /// <summary>
-        /// Convert spatial value to a Json Object
-        /// </summary>
-        /// <param name="value">The spatial value</param>
-        /// <returns>The json object</returns>
+        /// <summary>Converts spatial value to a Json object.</summary>
+        /// <returns>The json object.</returns>
+        /// <param name="value">The spatial value.</param>
         public abstract IDictionary<String, Object> Write(ISpatial value);
     }
 }

@@ -439,12 +439,86 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Reads a line (all bytes until a line feed) from the underlying stream.
+        /// Reads the headers of a batch part or an operation.
         /// </summary>
-        /// <returns>Returns the string that was read from the underyling stream (not including a terminating line feed).</returns>
-        internal string ReadLine()
+        /// <returns>A dictionary of header names to header values; never null.</returns>
+        internal ODataBatchOperationHeaders ReadHeaders()
         {
             DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(this.batchEncoding != null, "Batch encoding should have been established on first call to SkipToBoundary.");
+
+            ODataBatchOperationHeaders headers = new ODataBatchOperationHeaders();
+
+            // Read all the headers
+            string headerLine = this.ReadLine();
+            while (headerLine != null && headerLine.Length > 0)
+            {
+                string headerName, headerValue;
+                ValidateHeaderLine(headerLine, out headerName, out headerValue);
+
+                if (headers.ContainsKeyOrdinal(headerName))
+                {
+                    throw new ODataException(Strings.ODataBatchReaderStream_DuplicateHeaderFound(headerName));
+                }
+
+                headers.Add(headerName, headerValue);
+                headerLine = this.ReadLine();
+            }
+
+            return headers;
+        }
+
+        /// <summary>
+        /// Read and return the next line from the batch stream, skipping all empty lines.
+        /// </summary>
+        /// <remarks>This method will throw if end-of-input was reached while looking for the next line.</remarks>
+        /// <returns>The text of the first non-empty line (not including any terminating newline characters).</returns>
+        internal string ReadFirstNonEmptyLine()
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            string line;
+            do
+            {
+                line = this.ReadLine();
+
+                // null indicates end of input, which is unexpected at this point.
+                if (line == null)
+                {
+                    throw new ODataException(Strings.ODataBatchReaderStream_UnexpectedEndOfInput);
+                }
+            }
+            while (line.Length == 0);
+
+            return line;
+        }
+
+        /// <summary>
+        /// Parses a header line and validates that it has the correct format.
+        /// </summary>
+        /// <param name="headerLine">The header line to validate.</param>
+        /// <param name="headerName">The name of the header.</param>
+        /// <param name="headerValue">The value of the header.</param>
+        private static void ValidateHeaderLine(string headerLine, out string headerName, out string headerValue)
+        {
+            Debug.Assert(headerLine != null && headerLine.Length > 0, "Expected non-empty header line.");
+
+            int colon = headerLine.IndexOf(':');
+            if (colon <= 0)
+            {
+                throw new ODataException(Strings.ODataBatchReaderStream_InvalidHeaderSpecified(headerLine));
+            }
+
+            headerName = headerLine.Substring(0, colon).Trim();
+            headerValue = headerLine.Substring(colon + 1).Trim();
+        }
+
+        /// <summary>
+        /// Reads a line (all bytes until a line feed) from the underlying stream.
+        /// </summary>
+        /// <returns>Returns the string that was read from the underyling stream (not including a terminating line feed), or null if the end of input was reached.</returns>
+        private string ReadLine()
+        {
             Debug.Assert(this.batchEncoding != null, "Batch encoding should have been established on first call to SkipToBoundary.");
             Debug.Assert(this.lineBuffer != null && this.lineBuffer.Length == LineBufferLength, "Line buffer should have been created.");
 
@@ -459,6 +533,7 @@ namespace Microsoft.Data.OData
             {
                 int byteCount, lineEndStartPosition, lineEndEndPosition;
                 scanResult = this.batchBuffer.ScanForLineEnd(out lineEndStartPosition, out lineEndEndPosition);
+
                 switch (scanResult)
                 {
                     case ODataBatchReaderStreamScanResult.NoMatch:
@@ -473,6 +548,13 @@ namespace Microsoft.Data.OData
 
                         if (this.underlyingStreamExhausted)
                         {
+                            if (lineBufferSize == 0)
+                            {
+                                // If there's nothing more to pull from the underlying stream, and we didn't read anything 
+                                // in this invocation of ReadLine(), return null to indicate end of input.
+                                return null;
+                            }
+
                             // Nothing more to read; stop looping
                             scanResult = ODataBatchReaderStreamScanResult.Match;
                             this.batchBuffer.SkipTo(this.batchBuffer.CurrentReadPosition + byteCount);
@@ -531,62 +613,9 @@ namespace Microsoft.Data.OData
                 }
             }
 
-            if (bytesForString == null)
-            {
-                return string.Empty;
-            }
+            Debug.Assert(bytesForString != null, "bytesForString != null");
 
             return this.CurrentEncoding.GetString(bytesForString, 0, lineBufferSize);
-        }
-
-        /// <summary>
-        /// Reads the headers of a batch part or an operation.
-        /// </summary>
-        /// <returns>A dictionary of header names to header values; never null.</returns>
-        internal ODataBatchOperationHeaders ReadHeaders()
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(this.batchEncoding != null, "Batch encoding should have been established on first call to SkipToBoundary.");
-
-            ODataBatchOperationHeaders headers = new ODataBatchOperationHeaders();
-
-            // Read all the headers
-            string headerLine = this.ReadLine();
-            while (headerLine != null && headerLine.Length > 0)
-            {
-                string headerName, headerValue;
-                ValidateHeaderLine(headerLine, out headerName, out headerValue);
-
-                if (headers.ContainsKeyOrdinal(headerName))
-                {
-                    throw new ODataException(Strings.ODataBatchReaderStream_DuplicateHeaderFound(headerName));
-                }
-
-                headers.Add(headerName, headerValue);
-                headerLine = this.ReadLine();
-            }
-
-            return headers;
-        }
-
-        /// <summary>
-        /// Parses a header line and validates that it has the correct format.
-        /// </summary>
-        /// <param name="headerLine">The header line to validate.</param>
-        /// <param name="headerName">The name of the header.</param>
-        /// <param name="headerValue">The value of the header.</param>
-        private static void ValidateHeaderLine(string headerLine, out string headerName, out string headerValue)
-        {
-            Debug.Assert(headerLine != null && headerLine.Length > 0, "Expected non-empty header line.");
-
-            int colon = headerLine.IndexOf(':');
-            if (colon <= 0)
-            {
-                throw new ODataException(Strings.ODataBatchReaderStream_InvalidHeaderSpecified(headerLine));
-            }
-
-            headerName = headerLine.Substring(0, colon).Trim();
-            headerValue = headerLine.Substring(colon + 1).Trim();
         }
 
         /// <summary>
@@ -629,7 +658,7 @@ namespace Microsoft.Data.OData
                 Debug.Assert(this.underlyingStreamExhausted, "Underlying stream must be exhausted if we have less than 2 bytes in the buffer after refilling.");
 
                 // If we cannot read any of the known preambles we fall back to the default encoding, which is US-ASCII.
-#if SILVERLIGHT || WINDOWS_PHONE
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB
                 // ASCII not available; use UTF8 without preamble
                 return MediaType.FallbackEncoding;
 #else
@@ -648,7 +677,7 @@ namespace Microsoft.Data.OData
                     this.batchBuffer[this.batchBuffer.CurrentReadPosition + 2] == 0 &&
                     this.batchBuffer[this.batchBuffer.CurrentReadPosition + 3] == 0)
                 {
-#if SILVERLIGHT || WINDOWS_PHONE
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB
                     // Little Endian UTF32 not available
                     throw Error.NotSupported();
 #else
@@ -675,7 +704,7 @@ namespace Microsoft.Data.OData
                      this.batchBuffer[this.batchBuffer.CurrentReadPosition + 3] == 0xFF)
             {   
                 // Big Endian UTF32
-#if SILVERLIGHT || WINDOWS_PHONE
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB
                 // Big Endian UTF32 not available
                 throw Error.NotSupported();
 #else
@@ -684,7 +713,7 @@ namespace Microsoft.Data.OData
             }
             else
             {
-#if SILVERLIGHT || WINDOWS_PHONE
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB
                 // ASCII not available; use UTF8 without preamble
                 return MediaType.FallbackEncoding;
 #else

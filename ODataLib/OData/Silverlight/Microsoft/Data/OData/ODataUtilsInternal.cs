@@ -16,7 +16,9 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Linq;
     #endregion Namespaces
 
     /// <summary>
@@ -129,6 +131,49 @@ namespace Microsoft.Data.OData
                     Debug.Assert(false, "Unsupported payload kind found: " + payloadKind.ToString());
                     throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataUtilsInternal_IsPayloadKindSupported_UnreachableCodePath));
             }
+        }
+
+        /// <summary>
+        /// Concats two enumerables.
+        /// </summary>
+        /// <typeparam name="T">Element type of the enumerable.</typeparam>
+        /// <param name="enumerable1">Enumerable 1 to concat.</param>
+        /// <param name="enumerable2">Enumerable 2 to concat.</param>
+        /// <returns>Returns the combined enumerable.</returns>
+        internal static IEnumerable<T> ConcatEnumerables<T>(IEnumerable<T> enumerable1, IEnumerable<T> enumerable2)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            // Note that we allow null, instead of empty enumerable, to be returned here because the OData OM can return null for IE<T>.
+            if (enumerable1 == null)
+            {
+                return enumerable2;
+            }
+
+            if (enumerable2 == null)
+            {
+                return enumerable1;
+            }
+
+            return enumerable1.Concat(enumerable2);
+        }
+
+        /// <summary>
+        /// Gets the selected properties from the given <paramref name="metadataDocumentUri"/>.
+        /// </summary>
+        /// <param name="metadataDocumentUri">The <see cref="ODataMetadataDocumentUri"/> instance to get the selected properties node from.</param>
+        /// <returns>The selected properties node instance.</returns>
+        /// <remarks>This can be a property on <see cref="ODataMetadataDocumentUri"/>. Having it as an extension method here so we don't have to do the null check at the call site.</remarks>
+        internal static SelectedPropertiesNode SelectedProperties(this ODataMetadataDocumentUri metadataDocumentUri)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (metadataDocumentUri == null)
+            {
+                return SelectedPropertiesNode.Create(null);
+            }
+
+            return SelectedPropertiesNode.Create(metadataDocumentUri.SelectClause);
         }
     }
 }

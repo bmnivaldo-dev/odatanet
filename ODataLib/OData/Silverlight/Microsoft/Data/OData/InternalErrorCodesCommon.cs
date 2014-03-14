@@ -30,8 +30,11 @@ namespace Microsoft.Data.OData
         /// <summary>Unreachable codepath in EdmLibraryExtensions.PrimitiveTypeReference (unsupported primitive type kind).</summary>
         EdmLibraryExtensions_PrimitiveTypeReference,
 
-        /// <summary>Unreachable codepath in EdmLibraryExtensions.IsAssignableFrom.</summary>
-        EdmLibraryExtensions_IsAssignableFrom,
+        /// <summary>Unreachable codepath in EdmLibraryExtensions.IsAssignableFrom(IEdmPrimitiveType, IEdmPrimitiveType).</summary>
+        EdmLibraryExtensions_IsAssignableFrom_Primitive,
+
+        /// <summary>Unreachable codepath in EdmLibraryExtensions.IsAssignableFrom(IEdmType, IEdmType).</summary>
+        EdmLibraryExtensions_IsAssignableFrom_Type,
 
         /// <summary>Unreachable codepath in EdmLibraryExtensions.BaseType.</summary>
         EdmLibraryExtensions_BaseType,

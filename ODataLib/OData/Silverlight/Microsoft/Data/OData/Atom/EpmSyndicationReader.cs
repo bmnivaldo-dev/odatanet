@@ -25,7 +25,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -148,7 +148,7 @@ namespace Microsoft.Data.OData.Atom
                     this.ReadTextConstructEpm(targetSegment, entryMetadata.Title);
                     break;
                 default:
-                    throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadEntryEpm_ContentTarget));
+                    throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadEntryEpm_ContentTarget));
             }
         }
 
@@ -170,7 +170,7 @@ namespace Microsoft.Data.OData.Atom
                     if (authorMetadata != null)
                     {
                         this.ReadPersonEpm(
-                            ReaderUtils.GetPropertiesList(this.EntryState.Entry.Properties),
+                            this.EntryState.Entry.Properties.ToReadOnlyEnumerable("Properties"),
                             this.EntryState.EntityType.ToTypeReference(),
                             targetSegment,
                             authorMetadata);
@@ -184,7 +184,7 @@ namespace Microsoft.Data.OData.Atom
                     if (contributorMetadata != null)
                     {
                         this.ReadPersonEpm(
-                            ReaderUtils.GetPropertiesList(this.EntryState.Entry.Properties),
+                            this.EntryState.Entry.Properties.ToReadOnlyEnumerable("Properties"),
                             this.EntryState.EntityType.ToTypeReference(),
                             targetSegment,
                             contributorMetadata);
@@ -192,7 +192,7 @@ namespace Microsoft.Data.OData.Atom
 
                     break;
                 default:
-                    throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadParentSegment_TargetSegmentName));
+                    throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadParentSegment_TargetSegmentName));
             }
         }
 
@@ -204,7 +204,7 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="targetTypeReference">The type of the value on which to set the property (can be entity, complex or primitive).</param>
         /// <param name="targetSegment">The target segment which points to either author or contributor element.</param>
         /// <param name="personMetadata">The person ATOM metadata to read from.</param>
-        private void ReadPersonEpm(IList targetList, IEdmTypeReference targetTypeReference, EpmTargetPathSegment targetSegment, AtomPersonMetadata personMetadata)
+        private void ReadPersonEpm(ReadOnlyEnumerable<ODataProperty> targetList, IEdmTypeReference targetTypeReference, EpmTargetPathSegment targetSegment, AtomPersonMetadata personMetadata)
         {
             Debug.Assert(targetList != null, "targetList != null");
             Debug.Assert(targetTypeReference != null, "targetTypeReference != null");
@@ -255,7 +255,7 @@ namespace Microsoft.Data.OData.Atom
 
                     default:
                         // Unhandled EpmTargetPathSegment.SegmentName.
-                        throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadPersonEpm));
+                        throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationReader_ReadPersonEpm));
                 }
             }
         }

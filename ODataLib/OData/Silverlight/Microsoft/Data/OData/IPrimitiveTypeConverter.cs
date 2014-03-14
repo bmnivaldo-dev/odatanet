@@ -39,12 +39,20 @@ namespace Microsoft.Data.OData
         void WriteAtom(object instance, XmlWriter writer);
 
         /// <summary>
-        /// Write the Json representation of an instance of a primitive type to a json writer.
+        /// Write the Verbose Json representation of an instance of a primitive type to a json writer.
         /// </summary>
         /// <param name="instance">The instance to write.</param>
         /// <param name="jsonWriter">Instance of JsonWriter.</param>
         /// <param name="typeName">Type name of the instance to write. If the type name is null, the type name will not be written in the payload.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        void WriteJson(object instance, JsonWriter jsonWriter, string typeName, ODataVersion odataVersion);
+        void WriteVerboseJson(object instance, IJsonWriter jsonWriter, string typeName, ODataVersion odataVersion);
+
+        /// <summary>
+        /// Write the Json Lite representation of an instance of a primitive type to a json writer.
+        /// </summary>
+        /// <param name="instance">The instance to write.</param>
+        /// <param name="jsonWriter">Instance of JsonWriter.</param>
+        /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
+        void WriteJsonLight(object instance, IJsonWriter jsonWriter, ODataVersion odataVersion);
     }
 }

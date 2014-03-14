@@ -83,7 +83,7 @@ namespace Microsoft.Data.OData.Atom
                         // Only check for property or collection if these payload kinds are even included in the possible payload kinds
                         IEnumerable<ODataPayloadKind> possiblePayloadKinds = detectionInfo.PossiblePayloadKinds;
                         IEnumerable<ODataPayloadKind> payloadKinds =
-                            possiblePayloadKinds.Contains(ODataPayloadKind.Property) || possiblePayloadKinds.Contains(ODataPayloadKind.Collection)
+                            possiblePayloadKinds.Any(k => k == ODataPayloadKind.Property || k == ODataPayloadKind.Collection)
                             ? this.DetectPropertyOrCollectionPayloadKind()
                             : Enumerable.Empty<ODataPayloadKind>();
 

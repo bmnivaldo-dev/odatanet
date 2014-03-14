@@ -24,7 +24,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Globalization;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -94,7 +94,7 @@ namespace Microsoft.Data.OData.Atom
                     kind = AtomTextConstructKind.Xhtml;
                     break;
                 default:
-                    throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_CreateAtomTextConstruct));
+                    throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_CreateAtomTextConstruct));
             }
 
             return new AtomTextConstruct
@@ -144,7 +144,7 @@ namespace Microsoft.Data.OData.Atom
                     DateTime result;
                     if (!DateTime.TryParse(stringValue, out result))
                     {
-                        throw new ODataException(o.Strings.EpmSyndicationWriter_DateTimePropertyCanNotBeConverted(targetProperty.ToString()));
+                        throw new ODataException(ODataErrorStrings.EpmSyndicationWriter_DateTimePropertyCanNotBeConverted(targetProperty.ToString()));
                     }
 
                     return new DateTimeOffset(result);
@@ -164,7 +164,7 @@ namespace Microsoft.Data.OData.Atom
                     throw;
                 }
 
-                throw new ODataException(o.Strings.EpmSyndicationWriter_DateTimePropertyCanNotBeConverted(targetProperty.ToString()));
+                throw new ODataException(ODataErrorStrings.EpmSyndicationWriter_DateTimePropertyCanNotBeConverted(targetProperty.ToString()));
             }
         }
 
@@ -270,7 +270,7 @@ namespace Microsoft.Data.OData.Atom
                             this.entryMetadata.Title = EpmSyndicationWriter.CreateAtomTextConstruct(textPropertyValue, epmInfo.Attribute.TargetTextContentKind);
                             break;
                         default:
-                            throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WriteEntryEpm_ContentTarget));
+                            throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WriteEntryEpm_ContentTarget));
                     }
                 }
                 else
@@ -327,7 +327,7 @@ namespace Microsoft.Data.OData.Atom
             else
             {
                 // Unhandled EpmTargetPathSegment.SegmentName.
-                throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WriteParentSegment_TargetSegmentName));
+                throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WriteParentSegment_TargetSegmentName));
             }
         }
 
@@ -404,7 +404,7 @@ namespace Microsoft.Data.OData.Atom
 
                         break;
                     default:
-                        throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WritePersonEpm));
+                        throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmSyndicationWriter_WritePersonEpm));
                 }
             }
 

@@ -36,9 +36,8 @@ namespace Microsoft.Data.OData.Atom
         /// might be doing. Instead we use internal property to set from EPM.</remarks>
         private string uriFromEpm;
 
-        /// <summary>
-        /// The name of the person (required).
-        /// </summary>
+        /// <summary>Gets or sets the name of the person (required).</summary>
+        /// <returns>The name of the person (required).</returns>
         public string Name
         {
             get
@@ -53,18 +52,16 @@ namespace Microsoft.Data.OData.Atom
             }
         }
 
-        /// <summary>
-        /// An IRI associated with the person.
-        /// </summary>
+        /// <summary>Gets or sets an IRI associated with the person.</summary>
+        /// <returns>An IRI associated with the person.</returns>
         public Uri Uri
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// An email address associated with the person.
-        /// </summary>
+        /// <summary>Gets or sets an email address associated with the person.</summary>
+        /// <returns>An email address associated with the person.</returns>
         public string Email
         {
             get
@@ -102,11 +99,9 @@ namespace Microsoft.Data.OData.Atom
             }
         }
 
-        /// <summary>
-        /// Converts a string to an <see cref="AtomPersonMetadata"/> instance.
-        /// </summary>
+        /// <summary> Converts a string to an <see cref="T:Microsoft.Data.OData.Atom.AtomPersonMetadata" /> instance. </summary>
+        /// <returns>The <see cref="T:Microsoft.Data.OData.Atom.AtomPersonMetadata" /> instance created for name.</returns>
         /// <param name="name">The name used in the person metadata.</param>
-        /// <returns>The <see cref="AtomPersonMetadata"/> instance created for <paramref name="name"/>.</returns>
         public static AtomPersonMetadata ToAtomPersonMetadata(string name)
         {
             return new AtomPersonMetadata

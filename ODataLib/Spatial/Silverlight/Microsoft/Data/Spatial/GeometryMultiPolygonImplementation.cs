@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geometry Multi-Polygon
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeometryMultiPolygonImplementation : GeometryMultiPolygon
     {
         /// <summary>
@@ -67,7 +72,7 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<Geometry> Geometries
         {
-            get { return this.polygons.AsReadOnly<Geometry>(); }
+            get { return new ReadOnlyCollection<Geometry>(this.polygons); }
         }
 
         /// <summary>
@@ -75,9 +80,21 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<GeometryPolygon> Polygons
         {
-            get { return this.polygons.AsReadOnly(); }
+            get { return new ReadOnlyCollection<GeometryPolygon>(this.polygons); }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal GeometryPolygon array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeometryPolygon[] PolygonsArray
+        {
+            get { return this.polygons; }
+
+            set { this.polygons = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given pipeline
         /// </summary>

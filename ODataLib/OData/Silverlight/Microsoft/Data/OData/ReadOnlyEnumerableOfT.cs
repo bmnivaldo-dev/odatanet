@@ -16,6 +16,7 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System.Collections.Generic;
+    using System.Collections.ObjectModel;
     using System.Diagnostics;
     #endregion Namespaces
 
@@ -29,9 +30,14 @@ namespace Microsoft.Data.OData
     internal sealed class ReadOnlyEnumerable<T> : ReadOnlyEnumerable, IEnumerable<T>
     {
         /// <summary>
-        /// The list of values to expose through IEnumerable.
+        /// The IEnumerable to wrap.
         /// </summary>
-        private readonly List<T> sourceList;
+        private readonly IList<T> sourceList;
+
+        /// <summary>
+        /// The empty instance of ReadOnlyEnumerableOfT.
+        /// </summary>
+        private static readonly SimpleLazy<ReadOnlyEnumerable<T>> EmptyInstance = new SimpleLazy<ReadOnlyEnumerable<T>>(() => new ReadOnlyEnumerable<T>(new ReadOnlyCollection<T>(new List<T>(0))), true /*isThreadSafe*/);
 
         /// <summary>
         /// Constructor which initializes the enumerable with an empty list storage.
@@ -46,24 +52,13 @@ namespace Microsoft.Data.OData
         /// Constructor.
         /// </summary>
         /// <param name="sourceList">The list of values to wrap.</param>
-        internal ReadOnlyEnumerable(List<T> sourceList) : base(sourceList)
+        internal ReadOnlyEnumerable(IList<T> sourceList)
+            : base(sourceList)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(sourceList != null, "sourceList != null");
 
             this.sourceList = sourceList;
-        }
-
-        /// <summary>
-        /// The source list which holds the values in the enumeration.
-        /// </summary>
-        internal List<T> SourceList
-        {
-            get 
-            {
-                DebugUtils.CheckNoExternalCallers();
-                return this.sourceList; 
-            }
         }
 
         /// <summary>
@@ -73,6 +68,28 @@ namespace Microsoft.Data.OData
         IEnumerator<T> IEnumerable<T>.GetEnumerator()
         {
             return this.sourceList.GetEnumerator();
+        }
+
+        /// <summary>
+        /// Gets the empty instance of ReadOnlyEnumerableOfT.
+        /// </summary>
+        /// <returns>Returns the empty instance of ReadOnlyEnumerableOfT.</returns>
+        internal static ReadOnlyEnumerable<T> Empty()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return EmptyInstance.Value;
+        }
+        
+        /// <summary>
+        /// This internal method adds <paramref name="itemToAdd"/> to the wrapped source list. From the public's perspective, this enumerable is still readonly.
+        /// </summary>
+        /// <param name="itemToAdd">Item to add to the source list.</param>
+        internal void AddToSourceList(T itemToAdd)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(this.sourceList != null, "this.sourceList != null");
+
+            this.sourceList.Add(itemToAdd);
         }
     }
 }

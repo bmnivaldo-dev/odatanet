@@ -18,9 +18,7 @@ namespace Microsoft.Data.OData
 
     #endregion Namespaces
 
-    /// <summary>
-    /// Quotas to use for limiting resource consumption when reading or writing OData messages.
-    /// </summary>
+    /// <summary>Quotas to use for limiting resource consumption when reading or writing OData messages.</summary>
     public sealed class ODataMessageQuotas
     {
         /// <summary>The maximum number of top level query operations and changesets allowed in a single batch.</summary>
@@ -38,9 +36,7 @@ namespace Microsoft.Data.OData
         /// <summary>The maximum number of entity mapping attributes to be found for an entity type (on the type itself and all its base types).</summary>
         private int maxEntityPropertyMappingsPerType;
 
-        /// <summary>
-        /// Constructor to create default message quotas for OData readers and writers.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataMessageQuotas" /> class.</summary>
         public ODataMessageQuotas()
         {
             this.maxPartsPerBatch = ODataConstants.DefaultMaxPartsPerBatch;
@@ -50,9 +46,7 @@ namespace Microsoft.Data.OData
             this.maxEntityPropertyMappingsPerType = ODataConstants.DefaultMaxEntityPropertyMappingsPerType;
         }
 
-        /// <summary>
-        /// Copy constructor.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataMessageQuotas" /> class.</summary>
         /// <param name="other">The instance to copy.</param>
         public ODataMessageQuotas(ODataMessageQuotas other)
         {
@@ -65,9 +59,8 @@ namespace Microsoft.Data.OData
             this.maxEntityPropertyMappingsPerType = other.maxEntityPropertyMappingsPerType;
         }
 
-        /// <summary>
-        /// The maximum number of top level query operations and changesets allowed in a single batch.
-        /// </summary>
+        /// <summary>Gets or sets the maximum number of top level query operations and changesets allowed in a single batch.</summary>
+        /// <returns>The maximum number of top level query operations and changesets allowed in a single batch.</returns>
         public int MaxPartsPerBatch
         {
             get
@@ -82,9 +75,8 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// The maximum number of operations allowed in a single changeset.
-        /// </summary>
+        /// <summary>Gets or sets the maximum number of operations allowed in a single changeset.</summary>
+        /// <returns>The maximum number of operations allowed in a single changeset.</returns>
         public int MaxOperationsPerChangeset
         {
             get
@@ -99,9 +91,8 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// The maximum depth of nesting allowed when reading or writing recursive payloads.
-        /// </summary>
+        /// <summary>Gets or sets the maximum depth of nesting allowed when reading or writing recursive payloads.</summary>
+        /// <returns>The maximum depth of nesting allowed when reading or writing recursive payloads.</returns>
         public int MaxNestingDepth
         {
             get
@@ -116,9 +107,8 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// The maximum number of bytes that should be read from the message.
-        /// </summary>
+        /// <summary>Gets or sets the maximum number of bytes that should be read from the message.</summary>
+        /// <returns>The maximum number of bytes that should be read from the message.</returns>
         public long MaxReceivedMessageSize
         {
             get
@@ -133,9 +123,8 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// The maximum number of entity mapping attributes to be found for an entity type (on the type itself and all its base types).
-        /// </summary>
+        /// <summary>Gets or sets the maximum number of entity mapping attributes to be found for an entity type (on the type itself and all its base types).</summary>
+        /// <returns>The maximum number of entity mapping attributes to be found for an entity type.</returns>
         public int MaxEntityPropertyMappingsPerType
         {
             get

@@ -26,35 +26,31 @@ namespace Microsoft.Data.OData
     /// </summary>
     public abstract class ODataCollectionReader
     {
-        /// <summary>
-        /// The current state of the reader.
-        /// </summary>
+        /// <summary>Gets the current state of the reader.</summary>
+        /// <returns>The current state of the reader.</returns>
         public abstract ODataCollectionReaderState State
         {
             get;
         }
 
-        /// <summary>
-        /// The most recent item that has been read.
+        /// <summary>Gets the most recent item that has been read.</summary>
+        /// <returns>The most recent item that has been read.</returns>
+        /// <remarks>
         /// This property returns an <see cref="ODataCollectionStart"/> when in state ODataCollectionReaderState.CollectionStart
         /// or ODataCollectionReaderState.CollectionEnd. It returns either a primitive value, an <see cref="ODataComplexValue"/> or 'null' when
         /// in state ODataCollectionReaderState.Value and 'null' in all other states.
-        /// </summary>
+        /// </remarks>
         public abstract object Item
         {
             get;
         }
 
-        /// <summary>
-        /// Reads the next item from the message payload.
-        /// </summary>
-        /// <returns>true if more items were read; otherwise false.</returns>
+        /// <summary>Reads the next item from the message payload. </summary>
+        /// <returns>True if more items were read; otherwise false.</returns>
         public abstract bool Read();
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads the next item from the message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads the next item from the message payload.</summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
         public abstract Task<bool> ReadAsync();

@@ -22,7 +22,7 @@ namespace Microsoft.Data.OData.Atom
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -70,9 +70,10 @@ namespace Microsoft.Data.OData.Atom
         /// This method creates and reads the property from the input and 
         /// returns an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="expectedProperty">The <see cref="IEdmProperty"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type of the property to read.</param>
         /// <returns>An <see cref="ODataProperty"/> representing the read property.</returns>
-        internal ODataProperty ReadTopLevelProperty(IEdmTypeReference expectedPropertyTypeReference)
+        internal ODataProperty ReadTopLevelProperty(IEdmStructuralProperty expectedProperty, IEdmTypeReference expectedPropertyTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(
@@ -86,12 +87,14 @@ namespace Microsoft.Data.OData.Atom
             // For compatibility with WCF DS Server we need to be able to read the property element in any namespace, not just the OData namespace.
             if (!this.UseServerFormatBehavior && !this.XmlReader.NamespaceEquals(this.XmlReader.ODataNamespace))
             {
-                throw new ODataException(o.Strings.ODataAtomPropertyAndValueDeserializer_TopLevelPropertyElementWrongNamespace(this.XmlReader.NamespaceURI, this.XmlReader.ODataNamespace));
+                throw new ODataException(ODataErrorStrings.ODataAtomPropertyAndValueDeserializer_TopLevelPropertyElementWrongNamespace(this.XmlReader.NamespaceURI, this.XmlReader.ODataNamespace));
             }
 
             // this is a top level property so EPM does not apply hence it is safe to say that EPM is not present
             this.AssertRecursionDepthIsZero();
+            string expectedPropertyName = ReaderUtils.GetExpectedPropertyName(expectedProperty);
             ODataProperty property = this.ReadProperty(
+                expectedPropertyName,
                 expectedPropertyTypeReference,
                 /*nullValueReadBehaviorKind*/ ODataNullValueBehaviorKind.Default,
                 /* epmPresent */false);
@@ -110,7 +113,7 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="expectedValueTypeReference">The expected type reference of the value.</param>
         /// <param name="duplicatePropertyNamesChecker">The duplicate property names checker to use (cached), or null if new one should be created.</param>
         /// <param name="collectionValidator">The collection validator instance if no expected item type has been specified; otherwise null.</param>
-        /// <param name="validateNullValue">true to validate a null value; otherwise false.</param>
+        /// <param name="validateNullValue">true to validate a null value (i.e., throw if a null value is being written for a non-nullable property); otherwise false.</param>
         /// <param name="epmPresent">Whether any EPM mappings exist.</param>
         /// <returns>The value read (null, primitive CLR value, ODataComplexValue or ODataCollectionValue).</returns>
         /// <remarks>
@@ -133,7 +136,8 @@ namespace Microsoft.Data.OData.Atom
                 duplicatePropertyNamesChecker,
                 collectionValidator,
                 validateNullValue,
-                epmPresent);
+                epmPresent,
+                /*propertyName*/ null);
             this.AssertRecursionDepthIsZero();
 
             return nonEntityValue;
@@ -280,7 +284,7 @@ namespace Microsoft.Data.OData.Atom
         /// Post-Condition: XmlNodeType.Element    - The element to read properties from if it is an empty element.
         ///                 XmlNodeType.EndElement - The end element of the element to read properties from.
         /// </remarks>
-        protected void ReadProperties(IEdmStructuredType structuredType, List<ODataProperty> properties, DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, bool epmPresent)
+        protected void ReadProperties(IEdmStructuredType structuredType, ReadOnlyEnumerable<ODataProperty> properties, DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, bool epmPresent)
         {
             this.AssertRecursionDepthIsZero();
             this.ReadPropertiesImplementation(
@@ -297,20 +301,16 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="expectedTypeReference">The expected type reference of the value.</param>
         /// <param name="duplicatePropertyNamesChecker">The duplicate property names checker to use (cached), or null if new one should be created.</param>
         /// <param name="collectionValidator">The collection validator instance if no expected item type has been specified; otherwise null.</param>
-        /// <param name="validateNullValue">true to validate a null value; otherwise false.</param>
+        /// <param name="validateNullValue">true to validate a null value (i.e., throw if a null value is being written for a non-nullable property); otherwise false.</param>
         /// <param name="epmPresent">Whether any EPM mappings exist.</param>
+        /// <param name="propertyName">The name of the property whose value is being read, if applicable (used for error reporting).</param>
         /// <returns>The value read (null, primitive CLR value, ODataComplexValue or ODataCollectionValue).</returns>
         /// <remarks>
         /// Pre-Condition:   XmlNodeType.Element    - The XML element containing the value to read (also the attributes will be read from it)
         /// Post-Condition:  XmlNodeType.EndElement - The end tag of the element.
         ///                  XmlNodeType.Element    - The empty element node.
         /// </remarks>
-        private object ReadNonEntityValueImplementation(
-            IEdmTypeReference expectedTypeReference, 
-            DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, 
-            CollectionWithoutExpectedTypeValidator collectionValidator,
-            bool validateNullValue,
-            bool epmPresent)
+        private object ReadNonEntityValueImplementation(IEdmTypeReference expectedTypeReference, DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, CollectionWithoutExpectedTypeValidator collectionValidator, bool validateNullValue, bool epmPresent, string propertyName)
         {
             this.AssertXmlCondition(XmlNodeType.Element);
             Debug.Assert(
@@ -329,7 +329,7 @@ namespace Microsoft.Data.OData.Atom
             object result;
             if (isNull)
             {
-                result = this.ReadNullValue(expectedTypeReference, validateNullValue);
+                result = this.ReadNullValue(expectedTypeReference, validateNullValue, propertyName);
             }
             else
             {
@@ -400,7 +400,7 @@ namespace Microsoft.Data.OData.Atom
                         break;
 
                     default:
-                        throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.ODataAtomPropertyAndValueDeserializer_ReadNonEntityValue));
+                        throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.ODataAtomPropertyAndValueDeserializer_ReadNonEntityValue));
                 }
             }
 
@@ -414,15 +414,16 @@ namespace Microsoft.Data.OData.Atom
         /// </summary>
         /// <param name="expectedTypeReference">The expected type reference (for validation purposes).</param>
         /// <param name="validateNullValue">true to validate the value against the <paramref name="expectedTypeReference"/>.</param>
+        /// <param name="propertyName">The name of the property whose value is being read, if applicable (used for error reporting).</param>
         /// <returns>The null value.</returns>
-        private object ReadNullValue(IEdmTypeReference expectedTypeReference, bool validateNullValue)
+        private object ReadNullValue(IEdmTypeReference expectedTypeReference, bool validateNullValue, string propertyName)
         {
             // The m:null attribute has a precedence over the content of the element, thus if we find m:null='true' we ignore the content of the element.
             this.XmlReader.SkipElementContent();
 
             // NOTE: when reading a null value we will never ask the type resolver (if present) to resolve the
             //       type; we always fall back to the expected type.
-            ReaderValidationUtils.ValidateNullValue(this.Model, expectedTypeReference, this.MessageReaderSettings, validateNullValue, this.Version);
+            ReaderValidationUtils.ValidateNullValue(this.Model, expectedTypeReference, this.MessageReaderSettings, validateNullValue, this.Version, propertyName);
 
             return null;
         }
@@ -439,7 +440,7 @@ namespace Microsoft.Data.OData.Atom
         /// Post-Condition: XmlNodeType.Element    - The element to read properties from if it is an empty element.
         ///                 XmlNodeType.EndElement - The end element of the element to read properties from.
         /// </remarks>
-        private void ReadPropertiesImplementation(IEdmStructuredType structuredType, List<ODataProperty> properties, DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, bool epmPresent)
+        private void ReadPropertiesImplementation(IEdmStructuredType structuredType, ReadOnlyEnumerable<ODataProperty> properties, DuplicatePropertyNamesChecker duplicatePropertyNamesChecker, bool epmPresent)
         {
             Debug.Assert(properties != null, "properties != null");
             Debug.Assert(duplicatePropertyNamesChecker != null, "duplicatePropertyNamesChecker != null");
@@ -469,7 +470,7 @@ namespace Microsoft.Data.OData.Atom
                                     edmProperty = ReaderValidationUtils.ValidateValuePropertyDefined(this.XmlReader.LocalName, structuredType, this.MessageReaderSettings, out ignoreProperty);
                                     if (edmProperty != null && edmProperty.PropertyKind == EdmPropertyKind.Navigation)
                                     {
-                                        throw new ODataException(o.Strings.ODataAtomPropertyAndValueDeserializer_NavigationPropertyInProperties(edmProperty.Name, structuredType));
+                                        throw new ODataException(ODataErrorStrings.ODataAtomPropertyAndValueDeserializer_NavigationPropertyInProperties(edmProperty.Name, structuredType));
                                     }
 
                                     // If the property was not declared, it must be open.
@@ -485,7 +486,11 @@ namespace Microsoft.Data.OData.Atom
                                     ODataNullValueBehaviorKind nullValueReadBehaviorKind = this.ReadingResponse || edmProperty == null 
                                         ? ODataNullValueBehaviorKind.Default 
                                         : this.Model.NullValueReadBehaviorKind(edmProperty);
-                                    ODataProperty property = this.ReadProperty(edmProperty == null ? null : edmProperty.Type, nullValueReadBehaviorKind, epmPresent);
+                                    ODataProperty property = this.ReadProperty(
+                                        edmProperty == null ? null : edmProperty.Name,
+                                        edmProperty == null ? null : edmProperty.Type, 
+                                        nullValueReadBehaviorKind, 
+                                        epmPresent);
                                     Debug.Assert(
                                         property != null || nullValueReadBehaviorKind == ODataNullValueBehaviorKind.IgnoreValue,
                                         "If we don't ignore null values the property must not be null.");
@@ -498,7 +503,7 @@ namespace Microsoft.Data.OData.Atom
                                         }
 
                                         duplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(property);
-                                        properties.Add(property);
+                                        properties.AddToSourceList(property);
                                     }
                                 }
                             }
@@ -526,6 +531,7 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Reads a property.
         /// </summary>
+        /// <param name="expectedPropertyName">The expected property name to be read from the payload (or null if no expected property name was specified).</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property value.</param>
         /// <param name="nullValueReadBehaviorKind">Behavior to use when reading null value for the property.</param>
         /// <param name="epmPresent">Whether any EPM mappings exist.</param>
@@ -535,11 +541,15 @@ namespace Microsoft.Data.OData.Atom
         ///                                        Note that the method does NOT check for the property name neither it resolves the property against metadata.
         /// Post-Condition:  Any                 - The node after the property.
         /// </remarks>
-        private ODataProperty ReadProperty(IEdmTypeReference expectedPropertyTypeReference, ODataNullValueBehaviorKind nullValueReadBehaviorKind, bool epmPresent)
+        private ODataProperty ReadProperty(
+            string expectedPropertyName, 
+            IEdmTypeReference expectedPropertyTypeReference, 
+            ODataNullValueBehaviorKind nullValueReadBehaviorKind, 
+            bool epmPresent)
         {
             Debug.Assert(
                 expectedPropertyTypeReference == null || expectedPropertyTypeReference.IsODataPrimitiveTypeKind() ||
-                expectedPropertyTypeReference.IsODataComplexTypeKind() || expectedPropertyTypeReference.IsNonEntityODataCollectionTypeKind(),
+                expectedPropertyTypeReference.IsODataComplexTypeKind() || expectedPropertyTypeReference.IsNonEntityCollectionType(),
                 "Only primitive, complex and collection types can be read by this method.");
             this.AssertXmlCondition(XmlNodeType.Element);
             Debug.Assert(this.UseServerFormatBehavior || this.XmlReader.NamespaceEquals(this.XmlReader.ODataNamespace), "Property elements must be in the OData namespace (unless we are running in WCF DS server format mode).");
@@ -548,6 +558,7 @@ namespace Microsoft.Data.OData.Atom
             ODataProperty property = new ODataProperty();
             string propertyName = this.XmlReader.LocalName;
             ValidationUtils.ValidatePropertyName(propertyName);
+            ReaderValidationUtils.ValidateExpectedPropertyName(expectedPropertyName, propertyName);
             property.Name = propertyName;
 
             object propertyValue = this.ReadNonEntityValueImplementation(
@@ -555,7 +566,8 @@ namespace Microsoft.Data.OData.Atom
                 /*duplicatePropertyNamesChecker*/ null, 
                 /*collectionValidator*/ null,
                 nullValueReadBehaviorKind == ODataNullValueBehaviorKind.Default, 
-                epmPresent);
+                epmPresent,
+                propertyName);
 
             if (nullValueReadBehaviorKind == ODataNullValueBehaviorKind.IgnoreValue && propertyValue == null)
             {
@@ -650,9 +662,9 @@ namespace Microsoft.Data.OData.Atom
                 duplicatePropertyNamesChecker.Clear();
             }
 
-            List<ODataProperty> properties = new List<ODataProperty>();
+            ReadOnlyEnumerable<ODataProperty> properties = new ReadOnlyEnumerable<ODataProperty>();
             this.ReadPropertiesImplementation(complexType, properties, duplicatePropertyNamesChecker, epmPresent);
-            complexValue.Properties = new ReadOnlyEnumerable<ODataProperty>(properties);
+            complexValue.Properties = properties;
 
             this.AssertXmlCondition(true, XmlNodeType.EndElement);
             Debug.Assert(complexValue != null, "The method should never return null since it doesn't handle null values.");
@@ -684,7 +696,7 @@ namespace Microsoft.Data.OData.Atom
         {
             this.AssertXmlCondition(XmlNodeType.Element, XmlNodeType.Attribute);
             Debug.Assert(
-                collectionTypeReference == null || collectionTypeReference.IsNonEntityODataCollectionTypeKind(),
+                collectionTypeReference == null || collectionTypeReference.IsNonEntityCollectionType(),
                 "If the metadata is specified it must denote a collection for this method to work.");
 
             this.IncreaseRecursionDepth();
@@ -730,7 +742,7 @@ namespace Microsoft.Data.OData.Atom
                             {
                                 if (!this.XmlReader.LocalNameEquals(this.ODataCollectionItemElementName))
                                 {
-                                    throw new ODataException(o.Strings.ODataAtomPropertyAndValueDeserializer_InvalidCollectionElement(this.XmlReader.LocalName, this.XmlReader.ODataNamespace));
+                                    throw new ODataException(ODataErrorStrings.ODataAtomPropertyAndValueDeserializer_InvalidCollectionElement(this.XmlReader.LocalName, this.XmlReader.ODataNamespace));
                                 }
 
                                 // We don't support EPM for collections so it is fine to say that EPM is not present
@@ -739,7 +751,8 @@ namespace Microsoft.Data.OData.Atom
                                     duplicatePropertyNamesChecker, 
                                     collectionValidator,
                                     /*validateNullValue*/ true,
-                                    /*epmPresent*/ false);
+                                    /*epmPresent*/ false,
+                                    /*propertyName*/ null);
 
                                 // read over the end tag of the element or the start tag if the element was empty.
                                 this.XmlReader.Read();

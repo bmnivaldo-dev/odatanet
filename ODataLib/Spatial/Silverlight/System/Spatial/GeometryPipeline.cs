@@ -14,48 +14,32 @@
 
 namespace System.Spatial
 {
-    /// <summary>
-    /// This is definition of the GeometryPipeline api
-    /// </summary>
+    /// <summary>Represents the pipeline of geometry.</summary>
     public abstract class GeometryPipeline
     {
-        /// <summary>
-        /// Begin drawing a spatial object
-        /// </summary>
-        /// <param name="type">The spatial type of the object</param>
+        /// <summary>Begins drawing a spatial object.</summary>
+        /// <param name="type">The spatial type of the object.</param>
         public abstract void BeginGeometry(SpatialType type);
 
-        /// <summary>
-        /// Begin drawing a figure
-        /// </summary>
-        /// <param name="position">Next position</param>
+        /// <summary>Begins drawing a figure.</summary>
+        /// <param name="position">The position of the figure.</param>
         public abstract void BeginFigure(GeometryPosition position);
 
-        /// <summary>
-        /// Draw a point in the specified coordinate
-        /// </summary>
-        /// <param name="position">Next position</param>
+        /// <summary>Draws a point in the specified coordinate.</summary>
+        /// <param name="position">The position of the line.</param>
         public abstract void LineTo(GeometryPosition position);
 
-        /// <summary>
-        /// Ends the current figure
-        /// </summary>
+        /// <summary>Ends the current figure.</summary>
         public abstract void EndFigure();
 
-        /// <summary>
-        /// Ends the current spatial object
-        /// </summary>
+        /// <summary>Ends the current spatial object.</summary>
         public abstract void EndGeometry();
 
-        /// <summary>
-        /// Set the coordinate system
-        /// </summary>
-        /// <param name="coordinateSystem">The CoordinateSystem</param>
+        /// <summary>Sets the coordinate system.</summary>
+        /// <param name="coordinateSystem">The coordinate system to set.</param>
         public abstract void SetCoordinateSystem(CoordinateSystem coordinateSystem);
 
-        /// <summary>
-        /// Setup the pipeline for reuse
-        /// </summary>
+        /// <summary>Resets the pipeline.</summary>
         public abstract void Reset();
     }
 }

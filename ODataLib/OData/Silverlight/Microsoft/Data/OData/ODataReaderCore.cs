@@ -24,6 +24,8 @@ namespace Microsoft.Data.OData
     using System.Threading.Tasks;
 #endif
     using Microsoft.Data.Edm;
+    using Microsoft.Data.OData.Evaluation;
+    using Microsoft.Data.OData.JsonLight;
     using Microsoft.Data.OData.Metadata;
     #endregion Namespaces
 
@@ -57,15 +59,14 @@ namespace Microsoft.Data.OData
         /// Constructor.
         /// </summary>
         /// <param name="inputContext">The input to read the payload from.</param>
-        /// <param name="expectedEntityType">The expected entity type for the entry to be read (in case of entry reader) or entries in the feed to be read (in case of feed reader).</param>
         /// <param name="readingFeed">true if the reader is created for reading a feed; false when it is created for reading an entry.</param>
         /// <param name="listener">If not null, the reader will notify the implementer of the interface of relevant state changes in the reader.</param>
-        protected ODataReaderCore(ODataInputContext inputContext, IEdmEntityType expectedEntityType, bool readingFeed, IODataReaderWriterListener listener)
+        protected ODataReaderCore(
+            ODataInputContext inputContext, 
+            bool readingFeed, 
+            IODataReaderWriterListener listener)
         {
             Debug.Assert(inputContext != null, "inputContext != null");
-            Debug.Assert(
-                expectedEntityType == null || inputContext.Model.IsUserModel(),
-                "If the expected type is specified we need model as well. We should have verified that by now.");
 
             this.inputContext = inputContext;
             this.readingFeed = readingFeed;
@@ -77,8 +78,6 @@ namespace Microsoft.Data.OData
             {
                 this.feedValidator = new FeedWithoutExpectedTypeValidator();
             }
-
-            this.EnterScope(new Scope(ODataReaderState.Start, null, expectedEntityType));
         }
 
         /// <summary>
@@ -175,6 +174,20 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Returns the entity set for the current scope.
+        /// </summary>
+        protected IEdmEntitySet CurrentEntitySet
+        {
+            get
+            {
+                Debug.Assert(this.scopes != null && this.scopes.Count > 0, "A scope must always exist.");
+                IEdmEntitySet entitySet = this.scopes.Peek().EntitySet;
+                Debug.Assert(entitySet == null || this.inputContext.Model.IsUserModel(), "We can only have entity set if we also have metadata.");
+                return entitySet;
+            }
+        }
+
+        /// <summary>
         /// Returns the current scope.
         /// </summary>
         protected Scope CurrentScope
@@ -215,15 +228,31 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// If the current scope is a content of an expanded link, this returns the parent navigation link scope, otherwise null.
+        /// </summary>
+        protected Scope ExpandedLinkContentParentScope
+        {
+            get
+            {
+                Debug.Assert(this.scopes != null && this.scopes.Count > 1, "this.scopes.Count > 1");
+                Scope parentScope = this.scopes.Skip(1).First();
+                if (parentScope.State == ODataReaderState.NavigationLinkStart)
+                {
+                    return parentScope;
+                }
+
+                return null;
+            }
+        }
+
+        /// <summary>
         /// True if we are reading an entry or feed that is the direct content of an expanded link. Otherwise false.
         /// </summary>
         protected bool IsExpandedLinkContent
         {
             get
             {
-                Debug.Assert(this.scopes != null && this.scopes.Count > 1, "this.scopes.Count > 1");
-                Scope parentScope = this.scopes.Skip(1).First();
-                return parentScope.State == ODataReaderState.NavigationLinkStart;
+                return this.ExpandedLinkContentParentScope != null;
             }
         }
 
@@ -285,7 +314,7 @@ namespace Microsoft.Data.OData
         public override sealed Task<bool> ReadAsync()
         {
             this.VerifyCanRead(false);
-            return this.ReadAsynchronously().FollowOnFaultWith(t => this.EnterScope(new Scope(ODataReaderState.Exception, null, null)));
+            return this.ReadAsynchronously().FollowOnFaultWith(t => this.EnterScope(new Scope(ODataReaderState.Exception, null, null, null)));
         }
 #endif
 
@@ -368,6 +397,7 @@ namespace Microsoft.Data.OData
         {
             Debug.Assert(this.scopes.Count > 0, "Stack must always be non-empty.");
             Debug.Assert(scope != null, "scope != null");
+            Debug.Assert(scope.State != ODataReaderState.EntryEnd, "Call EndEntry instead.");
 
             // TODO: implement some basic validation that the transitions are ok
             this.scopes.Pop();
@@ -386,6 +416,20 @@ namespace Microsoft.Data.OData
 
             Scope scope = this.scopes.Pop();
             Debug.Assert(scope.State == state, "scope.State == state");
+        }
+
+        /// <summary>
+        /// Called to transition into the EntryEnd state.
+        /// </summary>
+        /// <param name="scope">The scope for the EntryEnd state.</param>
+        protected void EndEntry(Scope scope)
+        {
+            Debug.Assert(this.scopes.Count > 0, "Stack must always be non-empty.");
+            Debug.Assert(scope != null, "scope != null");
+            Debug.Assert(scope.State == ODataReaderState.EntryEnd, "scope.State == ODataReaderState.EntryEnd");
+
+            this.scopes.Pop();
+            this.EnterScope(scope);
         }
 
         /// <summary>
@@ -441,7 +485,7 @@ namespace Microsoft.Data.OData
         /// Reads the next <see cref="ODataItem"/> from the message payload.
         /// </summary>
         /// <returns>true if more items were read; otherwise false.</returns>
-        private bool ReadSynchronously()
+        protected bool ReadSynchronously()
         {
             return this.ReadImplementation();
         }
@@ -452,7 +496,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
-        private Task<bool> ReadAsynchronously()
+        protected virtual Task<bool> ReadAsynchronously()
         {
             // We are reading from the fully buffered read stream here; thus it is ok
             // to use synchronous reads and then return a completed task
@@ -460,6 +504,29 @@ namespace Microsoft.Data.OData
             return TaskUtils.GetTaskForSynchronousOperation<bool>(this.ReadImplementation);
         }
 #endif
+
+        /// <summary>
+        /// Increments the nested entry count by one and fails if the new value exceeds the maxiumum nested entry depth limit.
+        /// </summary>
+        protected void IncreaseEntryDepth()
+        {
+            this.currentEntryDepth++;
+
+            if (this.currentEntryDepth > this.inputContext.MessageReaderSettings.MessageQuotas.MaxNestingDepth)
+            {
+                throw new ODataException(Strings.ValidationUtils_MaxDepthOfNestedEntriesExceeded(this.inputContext.MessageReaderSettings.MessageQuotas.MaxNestingDepth));
+            }
+        }
+
+        /// <summary>
+        /// Decrements the nested entry count by one.
+        /// </summary>
+        protected void DecreaseEntryDepth()
+        {
+            Debug.Assert(this.currentEntryDepth > 0, "Entry depth should never become negative.");
+
+            this.currentEntryDepth--;
+        }
 
         /// <summary>
         /// Reads the next <see cref="ODataItem"/> from the message payload.
@@ -538,7 +605,7 @@ namespace Microsoft.Data.OData
             {
                 if (ExceptionUtils.IsCatchableExceptionType(e))
                 {
-                    this.EnterScope(new Scope(ODataReaderState.Exception, null, null));
+                    this.EnterScope(new Scope(ODataReaderState.Exception, null, null, null));
                 }
 
                 throw;
@@ -587,32 +654,9 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Increments the nested entry count by one and fails if the new value exceeds the maxiumum nested entry depth limit.
-        /// </summary>
-        private void IncreaseEntryDepth()
-        {
-            this.currentEntryDepth++;
-
-            if (this.currentEntryDepth > this.inputContext.MessageReaderSettings.MessageQuotas.MaxNestingDepth)
-            {
-                throw new ODataException(Strings.ValidationUtils_MaxDepthOfNestedEntriesExceeded(this.inputContext.MessageReaderSettings.MessageQuotas.MaxNestingDepth));
-            }
-        }
-
-        /// <summary>
-        /// Decrements the nested entry count by one.
-        /// </summary>
-        private void DecreaseEntryDepth()
-        {
-            Debug.Assert(this.currentEntryDepth > 0, "Entry depth should never become negative.");
-
-            this.currentEntryDepth--;
-        }
-
-        /// <summary>
         /// A reader scope; keeping track of the current reader state and an item associated with this state.
         /// </summary>
-        protected class Scope
+        protected internal class Scope
         {
             /// <summary>The reader state of this scope.</summary>
             private readonly ODataReaderState state;
@@ -625,6 +669,7 @@ namespace Microsoft.Data.OData
             /// </summary>
             /// <param name="state">The reader state of this scope.</param>
             /// <param name="item">The item attached to this scope.</param>
+            /// <param name="entitySet">The entity set we are going to read entities for.</param>
             /// <param name="expectedEntityType">The expected entity type for the scope.</param>
             /// <remarks>The <paramref name="expectedEntityType"/> has the following meanings for given state:
             /// Start -               it's the expected base type of the top-level entry or entries in the top-level feed.
@@ -638,7 +683,7 @@ namespace Microsoft.Data.OData
             /// EntityReferenceLink - it's null, no need for types on entity reference links.
             /// In all cases the specified type must be an entity type.</remarks>
             [SuppressMessage("Microsoft.Performance", "CA1800:DoNotCastUnnecessarily", Justification = "Debug.Assert check only.")]
-            internal Scope(ODataReaderState state, ODataItem item, IEdmEntityType expectedEntityType)
+            internal Scope(ODataReaderState state, ODataItem item, IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
             {
                 Debug.Assert(
                     state == ODataReaderState.Exception && item == null ||
@@ -656,6 +701,7 @@ namespace Microsoft.Data.OData
                 this.state = state;
                 this.item = item;
                 this.EntityType = expectedEntityType;
+                this.EntitySet = entitySet;
             }
 
             /// <summary>
@@ -679,6 +725,11 @@ namespace Microsoft.Data.OData
                     return this.item;
                 }
             }
+
+            /// <summary>
+            /// The entity set we are reading entries from (possibly null).
+            /// </summary>
+            internal IEdmEntitySet EntitySet { get; set; }
 
             /// <summary>
             /// The entity type for this scope. Can be either the expected one if the real one

@@ -18,6 +18,7 @@ namespace Microsoft.Data.OData
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Diagnostics.CodeAnalysis;
     using System.Globalization;
     using System.Linq;
     using System.IO;
@@ -44,7 +45,7 @@ namespace Microsoft.Data.OData
         private Stack<ParameterWriterState> scopes = new Stack<ParameterWriterState>();
 
         /// <summary>Parameter names that have already been written, used to detect duplicate writes on a parameter.</summary>
-        private HashSet<string> parameterNamesWritten = new HashSet<string>(EqualityComparer<string>.Default);
+        private HashSet<string> parameterNamesWritten = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>Checker to detect duplicate property names on complex parameter values.</summary>
         private DuplicatePropertyNamesChecker duplicatePropertyNamesChecker;
@@ -409,7 +410,7 @@ namespace Microsoft.Data.OData
         {
             Debug.Assert(!string.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
             IEdmTypeReference parameterTypeReference = this.VerifyCanWriteParameterAndGetTypeReference(synchronousCall, parameterName);
-            if (parameterTypeReference != null && !parameterTypeReference.IsNonEntityODataCollectionTypeKind())
+            if (parameterTypeReference != null && !parameterTypeReference.IsNonEntityCollectionType())
             {
                 throw new ODataException(Strings.ODataParameterWriterCore_CannotCreateCollectionWriterOnNonCollectionTypeKind(parameterName, parameterTypeReference.TypeKind()));
             }
@@ -432,7 +433,7 @@ namespace Microsoft.Data.OData
                     throw new ODataException(Strings.ODataParameterWriterCore_ParameterNameNotFoundInFunctionImport(parameterName, this.functionImport.Name));
                 }
 
-                return parameter.Type;
+                return this.outputContext.EdmTypeResolver.GetParameterType(parameter);
             }
 
             return null;
@@ -503,7 +504,7 @@ namespace Microsoft.Data.OData
                     parameters = this.functionImport.Parameters;
                 }
 
-                IEnumerable<string> missingParameters = parameters.Where(p => !this.parameterNamesWritten.Contains(p.Name) && !p.Type.IsNullable).Select(p => p.Name);
+                IEnumerable<string> missingParameters = parameters.Where(p => !this.parameterNamesWritten.Contains(p.Name) && !this.outputContext.EdmTypeResolver.GetParameterType(p).IsNullable).Select(p => p.Name);
                 if (missingParameters.Any())
                 {
                     missingParameters = missingParameters.Select(name => String.Format(CultureInfo.InvariantCulture, "'{0}'", name));

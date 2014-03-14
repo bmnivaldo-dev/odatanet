@@ -157,6 +157,7 @@ EdmModel_Validator_Semantic_NoEntitySetsFoundForType=The association set '{0}' c
 EdmModel_Validator_Semantic_CannotInferEntitySetWithMultipleSetsPerType=The association set '{0}' must specify an entity set for the role '{2}' because there are multiple entity sets for the role type '{1}'.
 EdmModel_Validator_Semantic_EntitySetRecursiveNavigationPropertyMappingsMustPointBackToSourceEntitySet=Because the navigation property '{0}' is recursive, the mapping from the entity set '{1}' must point back to itself.
 EdmModel_Validator_Semantic_NavigationPropertyEntityMustNotIndirectlyContainItself=The navigation property '{0}' is invalid because it indirectly contains itself.
+EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext=The path cannot be resolved in the given context. The segment '{0}' failed to resolve.
 EdmModel_Validator_Semantic_EntitySetNavigationPropertyMappingMustPointToValidTargetForProperty=The entity set '{1}' is not a valid destination for the navigation property '{0}' because it cannot hold an element of the target entity type.
 
 ;Error message for Syntactic validation rules
@@ -229,6 +230,9 @@ EdmxParser_EdmxVersionMismatch=The EDMX version specified in the 'Version' attri
 EdmxParser_EdmxDataServiceVersionInvalid=The specified value of data service version is invalid.
 EdmxParser_EdmxMaxDataServiceVersionInvalid=The specified value of max data service version is invalid.
 EdmxParser_BodyElement=Unexpected {0} element while parsing Edmx. Edmx is expected to have at most one of 'Runtime' or 'DataServices' elements.
+
+;EdxmParseException
+EdmParseException_ErrorsEncounteredInEdmx=Encountered the following errors when parsing the EDMX document: \r\n{0}
 
 ; Error message for the value parser
 ValueParser_InvalidBoolean=The value '{0}' is not a valid boolean. The value must be 'true' or 'false'.

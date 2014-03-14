@@ -18,40 +18,30 @@ namespace Microsoft.Data.OData.Json
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.IO;
+    using Microsoft.Data.OData.VerboseJson;
     #endregion Namespaces
 
     /// <summary>
     /// Reader for the JSON format (http://www.json.org) that supports look-ahead.
     /// </summary>
-    internal sealed class BufferingJsonReader : JsonReader
+    internal class BufferingJsonReader : JsonReader
     {
+        /// <summary>The (possibly empty) list of buffered nodes.</summary>
+        /// <remarks>This is a circular linked list where this field points to the first item of the list.</remarks>
+        protected BufferedNode bufferedNodesHead;
+
         /// <summary>
-        /// true if the reader should not report duplicate properties inside object records.
-        /// false (the default) to report all properties as they are seen.
+        /// A pointer into the bufferedNodes list to track the most recent position of the current buffered node.
         /// </summary>
-        /// <remarks>
-        /// If this is turned on the reader will buffer the entire object record whenever it finds the start of the object record.
-        /// It then goes through all its properties and removes duplicates.
-        /// It then reports the object record as if there were no duplicates in it.
-        /// If there was a duplicate property it will be reported at the position the first occurence of the property was found
-        /// but with the value of the last occurence.
-        /// This is to implement WCF DS Server compatibility behavior.
-        /// </remarks>
-        private readonly bool removeDuplicateProperties;
+        protected BufferedNode currentBufferedNode;
 
         /// <summary>
         /// The maximumum number of recursive internalexception objects to allow when reading in-stream errors.
         /// </summary>
         private readonly int maxInnerErrorDepth;
 
-        /// <summary>The (possibly empty) list of buffered nodes.</summary>
-        /// <remarks>This is a circular linked list where this field points to the first item of the list.</remarks>
-        private BufferedNode bufferedNodesHead;
-
-        /// <summary>
-        /// A pointer into the bufferedNodes list to track the most recent position of the current buffered node.
-        /// </summary>
-        private BufferedNode currentBufferedNode;
+        /// <summary>The name of the property that denotes an in-stream error.</summary>
+        private readonly string inStreamErrorPropertyName;
 
         /// <summary>A flag indicating whether the reader is in buffering mode or not.</summary>
         private bool isBuffering;
@@ -77,15 +67,16 @@ namespace Microsoft.Data.OData.Json
         /// Constructor.
         /// </summary>
         /// <param name="reader">The text reader to read input characters from.</param>
-        /// <param name="removeDuplicateProperties">true if the reader should remove duplicate properties and simulate the WCF DS Server behavior.</param>
-        /// <param name="maxInnerErrorDepth">The maximumum number of recursive internalexception objects to allow when reading in-stream errors.</param>
-        internal BufferingJsonReader(TextReader reader, bool removeDuplicateProperties, int maxInnerErrorDepth)
-            : base(reader)
+        /// <param name="inStreamErrorPropertyName">The name of the property that denotes an in-stream error.</param>
+        /// <param name="maxInnerErrorDepth">The maximum number of recursive internalexception objects to allow when reading in-stream errors.</param>
+        /// <param name="jsonFormat">The specific JSON-based format expected by the reader.</param>
+        internal BufferingJsonReader(TextReader reader, string inStreamErrorPropertyName, int maxInnerErrorDepth, ODataFormat jsonFormat)
+            : base(reader, jsonFormat)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(reader != null, "reader != null");
 
-            this.removeDuplicateProperties = removeDuplicateProperties;
+            this.inStreamErrorPropertyName = inStreamErrorPropertyName;
             this.maxInnerErrorDepth = maxInnerErrorDepth;
             this.bufferedNodesHead = null;
             this.currentBufferedNode = null;
@@ -219,7 +210,7 @@ namespace Microsoft.Data.OData.Json
 
             // Set the currentBufferedNode to the first node in the list; this means every time we start buffering we reset the 
             // position of the current buffered node since in general we don't know how far ahead we have read before and thus don't 
-            // want to blindly continuing to read. The model is that with ever call to StartBuffering you reset the position of the
+            // want to blindly continuing to read. The model is that with every call to StartBuffering you reset the position of the
             // current node in the list and start reading through the buffer again.
             if (this.currentBufferedNode == null)
             {
@@ -253,23 +244,8 @@ namespace Microsoft.Data.OData.Json
 
             BufferedNode bookmarkNode = bookmark as BufferedNode;
             Debug.Assert(bookmarkNode != null, "Invalid bookmark.");
-
 #if DEBUG
-            BufferedNode node = this.bufferedNodesHead;
-            bool foundBookmark = false;
-            do
-            {
-                if (node == bookmarkNode)
-                {
-                    foundBookmark = true;
-                    break;
-                }
-
-                node = node.Next;
-            }
-            while (node != this.bufferedNodesHead);
-
-            Debug.Assert(foundBookmark, "Tried to move to a bookmark which is already out of scope, bookmarks are only valid inside a single buffering session.");
+            Debug.Assert(this.NodeExistsInCurrentBuffer(bookmarkNode), "Tried to move to a bookmark which is already out of scope, bookmarks are only valid inside a single buffering session.");
 #endif
 
             this.currentBufferedNode = bookmarkNode;
@@ -292,7 +268,7 @@ namespace Microsoft.Data.OData.Json
 
             // We set the currentBufferedNode to null here to indicate that we want to reset the position of the current 
             // buffered node when we turn on buffering the next time. So far this (i.e., resetting the position of the buffered
-            // node is the only mode the BufferingJsonReader supports. We can make resetting the current node position more explicit
+            // node) is the only mode the BufferingJsonReader supports. We can make resetting the current node position more explicit
             // if needed.
             this.currentBufferedNode = null;
         }
@@ -302,7 +278,7 @@ namespace Microsoft.Data.OData.Json
         /// </summary>
         /// <param name="error">The <see cref="ODataError"/> read from the payload.</param>
         /// <returns>true if the current value is an in-stream error value; otherwise false.</returns>
-        internal bool TryReadInStreamErrorPropertyValue(out ODataError error)
+        internal bool StartBufferingAndTryToReadInStreamErrorPropertyValue(out ODataError error)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertNotBuffering();
@@ -314,7 +290,7 @@ namespace Microsoft.Data.OData.Json
 
             try
             {
-                return this.TryReadErrorPropertyValue(out error);
+                return this.TryReadInStreamErrorPropertyValue(out error);
             }
             finally
             { 
@@ -333,24 +309,13 @@ namespace Microsoft.Data.OData.Json
         /// represents an in-stream error. If so, it throws an <see cref="ODataErrorException"/>. If false, this check will not happen.
         /// This parsingInStremError field is set to true when trying to parse an in-stream error; in normal operation it is false.
         /// </remarks>
-        private bool ReadInternal()
+        protected bool ReadInternal()
         {
             if (this.removeOnNextRead)
             {
                 Debug.Assert(this.bufferedNodesHead != null, "If removeOnNextRead is true we must have at least one node in the buffer.");
 
-                // Remove the first node in the list.
-                if (this.bufferedNodesHead.Next == this.bufferedNodesHead)
-                {
-                    Debug.Assert(this.bufferedNodesHead.Previous == this.bufferedNodesHead, "The linked list is corrupted.");
-                    this.bufferedNodesHead = null;
-                }
-                else
-                {
-                    this.bufferedNodesHead.Previous.Next = this.bufferedNodesHead.Next;
-                    this.bufferedNodesHead.Next.Previous = this.bufferedNodesHead.Previous;
-                    this.bufferedNodesHead = this.bufferedNodesHead.Next;
-                }
+                this.RemoveFirstNodeInBuffer();
 
                 this.removeOnNextRead = false;
             }
@@ -411,6 +376,63 @@ namespace Microsoft.Data.OData.Json
         }
 
         /// <summary>
+        /// Called whenever we find a new object value in the payload.
+        /// The base class implementation reads ahead and tries to parse it as an in-stream error payload. If it finds one it will throw it.
+        /// </summary>
+        /// <remarks>
+        /// This method is called when the reader is in the buffering mode and can read ahead (buffering) as much as it needs to
+        /// once it returns the reader will be returned to the position before the method was called.
+        /// The reader is always positioned on a start object when this method is called.
+        /// </remarks>
+        protected virtual void ProcessObjectValue()
+        {
+            Debug.Assert(this.currentBufferedNode.NodeType == JsonNodeType.StartObject, "this.currentBufferedNode.NodeType == JsonNodeType.StartObject");
+            Debug.Assert(this.parsingInStreamError, "this.parsingInStreamError");
+            this.AssertBuffering();
+
+            ODataError error = null;
+
+            // only check for in-stream errors if the buffering reader is told to do so
+            if (!this.DisableInStreamErrorDetection)
+            {
+                // move to the first property of the potential error object (or the end-object node if no properties exist)
+                this.ReadInternal();
+
+                // we only consider this to be an in-stream error if the object has a single 'error' property
+                bool errorPropertyFound = false;
+                while (this.currentBufferedNode.NodeType == JsonNodeType.Property)
+                {
+                    // NOTE: the JSON reader already ensures that the value of a property node (which is the name of the property) is a string
+                    string propertyName = (string)this.currentBufferedNode.Value;
+
+                    // if we found any other property than the expected in-stream error property, we don't treat it as an in-stream error
+                    if (string.CompareOrdinal(this.inStreamErrorPropertyName, propertyName) != 0 || errorPropertyFound)
+                    {
+                        return;
+                    }
+
+                    errorPropertyFound = true;
+
+                    // position the reader over the property value
+                    this.ReadInternal();
+
+                    if (!this.TryReadInStreamErrorPropertyValue(out error))
+                    {
+                        // This means we thought we saw an in-stream error, but then
+                        // we didn't see an intelligible error object, so we give up an reading the in-stream error
+                        // and return. We will fail later in some other way. This payload is totally messed up.
+                        return;
+                    }
+                }
+
+                if (errorPropertyFound)
+                {
+                    throw new ODataErrorException(error);
+                }
+            }
+        }
+
+        /// <summary>
         /// Reads the next node from the JSON reader and if a start-object node is detected starts reading ahead and
         /// tries to parse an in-stream error.
         /// </summary>
@@ -442,17 +464,7 @@ namespace Microsoft.Data.OData.Json
                         this.StartBuffering();
                     }
 
-                    // If the duplicate properties should be removed, do it here.
-                    if (this.removeDuplicateProperties)
-                    {
-                        // The method will look for in-stream errors and throw on them as it performs the deduplication.
-                        this.RemoveDuplicateProperties();
-                    }
-                    else
-                    {
-                        // read ahead and check for in-stream error
-                        this.TryReadErrorAndThrow();
-                    }
+                    this.ProcessObjectValue();
 
                     // Reset the reader state to non-buffering or to the previously
                     // backed up position in the buffer.
@@ -475,176 +487,11 @@ namespace Microsoft.Data.OData.Json
         }
 
         /// <summary>
-        /// Reads ahead and tries to parse an in-stream error payload. If it finds one it will throw it.
-        /// </summary>
-        private void TryReadErrorAndThrow()
-        {
-            Debug.Assert(this.currentBufferedNode.NodeType == JsonNodeType.StartObject, "this.currentBufferedNode.NodeType == JsonNodeType.StartObject");
-            Debug.Assert(this.parsingInStreamError, "this.parsingInStreamError");
-            this.AssertBuffering();
-
-            ODataError error = null;
-
-            // only check for in-stream errors if the buffering reader is told to do so
-            if (!this.DisableInStreamErrorDetection)
-            {
-                // move to the first property of the potential error object (or the end-object node if no properties exist)
-                this.ReadInternal();
-
-                // we only consider this to be an in-stream error if the object has a single 'error' property
-                bool errorPropertyFound = false;
-                while (this.currentBufferedNode.NodeType == JsonNodeType.Property)
-                {
-                    // NOTE: the JSON reader already ensures that the value of a property node (which is the name of the property) is a string
-                    string propertyName = (string)this.currentBufferedNode.Value;
-
-                    // if we found any other property than the 'error' property, we don't treat it as an in-stream error
-                    if (string.CompareOrdinal(JsonConstants.ODataErrorName, propertyName) != 0 || errorPropertyFound)
-                    {
-                        return;
-                    }
-
-                    errorPropertyFound = true;
-
-                    // position the reader over the property value
-                    this.ReadInternal();
-
-                    if (!this.TryReadErrorPropertyValue(out error))
-                    {
-                        return;
-                    }
-                }
-
-                if (errorPropertyFound)
-                {
-                    throw new ODataErrorException(error);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Removes duplicate properties in the current object record.
-        /// </summary>
-        /// <remarks>
-        /// This method assumes that we are buffering and that the current buffered node is a StartObject.
-        /// It then goes, buffers the entire object record (and all its children) and removes duplicate properties (using the WCF DS Server algorithm).
-        /// It will remove duplicate properties on any objects in the subtree of the top-level object as well (behaves recursively).
-        /// The method also checks for in-stream errors and throws if it finds one.
-        /// </remarks>
-        private void RemoveDuplicateProperties()
-        {
-            Debug.Assert(this.removeDuplicateProperties, "The RemoveDuplicateProperties method should only be called if the removal of duplicate properties is turned on.");
-            Debug.Assert(this.currentBufferedNode.NodeType == JsonNodeType.StartObject, "this.currentBufferedNode.NodeType == JsonNodeType.StartObject");
-            Debug.Assert(this.parsingInStreamError, "this.parsingInStreamError");
-            this.AssertBuffering();
-
-            // Read ahead the entire object and create a map of properties.
-            // This will buffer the object record we are on and all its children (the entire subtree).
-            // We store a stack, which holds an item for each object record we find.
-            // Each item on this stack is a dictionary
-            //   - key is the name of the property of a property in the object record
-            //   - value is a List<PropertyDeduplicationRecord>, in this list we store a new record
-            //     every time we find a property of a given name for the objet record.
-            //     This stores pointer to the property node and pointer to the node after the property value.
-            Stack<ObjectRecordPropertyDeduplicationRecord> objectRecordStack = new Stack<ObjectRecordPropertyDeduplicationRecord>();
-            do
-            {
-                if (this.currentBufferedNode.NodeType == JsonNodeType.StartObject)
-                {
-                    // New object record - add the node to our stack
-                    objectRecordStack.Push(new ObjectRecordPropertyDeduplicationRecord());
-
-                    // See if it's an in-stream error
-                    BufferedNode startObjectPosition = this.currentBufferedNode;
-                    this.TryReadErrorAndThrow();
-                    this.currentBufferedNode = startObjectPosition;
-                }
-                else if (this.currentBufferedNode.NodeType == JsonNodeType.EndObject)
-                {
-                    // End of object record
-                    // Pop the node from our stack
-                    ObjectRecordPropertyDeduplicationRecord currentObjectRecord = objectRecordStack.Pop();
-
-                    // If there is a current property, mark its last value node.
-                    if (currentObjectRecord.CurrentPropertyRecord != null)
-                    {
-                        currentObjectRecord.CurrentPropertyRecord.LastPropertyValueNode = this.currentBufferedNode.Previous;
-                    }
-
-                    // Now walk the list of properties for the object record and deduplicate them
-                    foreach (List<PropertyDeduplicationRecord> propertyDeduplicationRecords in currentObjectRecord.Values)
-                    {
-                        // If there's just one property of this name - there's nothing to do.
-                        if (propertyDeduplicationRecords.Count <= 1)
-                        {
-                            continue;
-                        }
-
-                        // Walk all the properties and each time remove the property we find from its current place and move it
-                        // inplace of the first property. Note that since the property names are the same we can replace the property node itself
-                        // without losing any information.
-                        // Once we walk the entire list the outcome will be that we will have just one property of a given name,
-                        // it will be in the position of the first property, but it will be the last property value.
-                        // We could completely remove the property occurences which are not first or last, but it's easier to move them
-                        // to the first one by one as it keeps the algorithm simple (and the performence difference is small enough).
-                        PropertyDeduplicationRecord firstProperty = propertyDeduplicationRecords[0];
-                        for (int propertyIndex = 1; propertyIndex < propertyDeduplicationRecords.Count; propertyIndex++)
-                        {
-                            PropertyDeduplicationRecord currentProperty = propertyDeduplicationRecords[propertyIndex];
-                            Debug.Assert((string)firstProperty.PropertyNode.Value == (string)currentProperty.PropertyNode.Value, "The property names must be the same.");
-
-                            // Note that property nodes must be preceded at least by the start object node and followed by the end object node
-                            // so we don't have to check for end of list here.
-                            // Remove the current property from the list
-                            currentProperty.PropertyNode.Previous.Next = currentProperty.LastPropertyValueNode.Next;
-                            currentProperty.LastPropertyValueNode.Next.Previous = currentProperty.PropertyNode.Previous;
-
-                            // Now replace the first property with the current property
-                            firstProperty.PropertyNode.Previous.Next = currentProperty.PropertyNode;
-                            currentProperty.PropertyNode.Previous = firstProperty.PropertyNode.Previous;
-                            firstProperty.LastPropertyValueNode.Next.Previous = currentProperty.LastPropertyValueNode;
-                            currentProperty.LastPropertyValueNode.Next = firstProperty.LastPropertyValueNode.Next;
-                            firstProperty = currentProperty;
-                        }
-                    }
-
-                    if (objectRecordStack.Count == 0)
-                    {
-                        break;
-                    }
-                }
-                else if (this.currentBufferedNode.NodeType == JsonNodeType.Property)
-                {
-                    ObjectRecordPropertyDeduplicationRecord currentObjectRecord = objectRecordStack.Peek();
-
-                    // If there is a previous property record, mark its last value node.
-                    if (currentObjectRecord.CurrentPropertyRecord != null)
-                    {
-                        currentObjectRecord.CurrentPropertyRecord.LastPropertyValueNode = this.currentBufferedNode.Previous;
-                    }
-
-                    // Create a new property record for this property node and add it to the object record.
-                    currentObjectRecord.CurrentPropertyRecord = new PropertyDeduplicationRecord(this.currentBufferedNode);
-                    string propertyName = (string)this.currentBufferedNode.Value;
-                    List<PropertyDeduplicationRecord> propertyDeduplicationRecords;
-                    if (!currentObjectRecord.TryGetValue(propertyName, out propertyDeduplicationRecords))
-                    {
-                        propertyDeduplicationRecords = new List<PropertyDeduplicationRecord>();
-                        currentObjectRecord.Add(propertyName, propertyDeduplicationRecords);
-                    }
-
-                    propertyDeduplicationRecords.Add(currentObjectRecord.CurrentPropertyRecord);
-                }
-            }
-            while (this.ReadInternal());
-        }
-
-        /// <summary>
         /// Try to read an error structure from the stream. Return null if no error structure can be read.
         /// </summary>
         /// <param name="error">An <see cref="ODataError"/> instance that was read from the reader or null if none could be read.</param>
         /// <returns>true if an <see cref="ODataError"/> instance that was read; otherwise false.</returns>
-        private bool TryReadErrorPropertyValue(out ODataError error)
+        private bool TryReadInStreamErrorPropertyValue(out ODataError error)
         {
             Debug.Assert(this.parsingInStreamError, "this.parsingInStreamError");
             this.AssertBuffering();
@@ -663,7 +510,7 @@ namespace Microsoft.Data.OData.Json
             error = new ODataError();
 
             // we expect one of the supported properties for the value (or end-object)
-            ODataJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataJsonReaderUtils.ErrorPropertyBitMask.None;
+            ODataVerboseJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.None;
             while (this.currentBufferedNode.NodeType == JsonNodeType.Property)
             {
                 // NOTE the Json reader already ensures that the value of a property node is a string
@@ -671,7 +518,7 @@ namespace Microsoft.Data.OData.Json
                 switch (propertyName)
                 {
                     case JsonConstants.ODataErrorCodeName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.Code))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.Code))
                         {
                             return false;
                         }
@@ -689,7 +536,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorMessageName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.Message))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.Message))
                         {
                             return false;
                         }
@@ -702,7 +549,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorInnerErrorName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.InnerError))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.InnerError))
                         {
                             return false;
                         }
@@ -729,7 +576,7 @@ namespace Microsoft.Data.OData.Json
             this.ReadInternal();
 
             // if we don't find any properties it is not a valid error object
-            return propertiesFoundBitmask != ODataJsonReaderUtils.ErrorPropertyBitMask.None;
+            return propertiesFoundBitmask != ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.None;
         }
 
         /// <summary>
@@ -757,7 +604,7 @@ namespace Microsoft.Data.OData.Json
             this.ReadInternal();
 
             // we expect one of the supported properties for the value (or end-object)
-            ODataJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataJsonReaderUtils.ErrorPropertyBitMask.None;
+            ODataVerboseJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.None;
             while (this.currentBufferedNode.NodeType == JsonNodeType.Property)
             {
                 // NOTE the Json reader already ensures that the value of a property node is a string
@@ -766,7 +613,7 @@ namespace Microsoft.Data.OData.Json
                 switch (propertyName)
                 {
                     case JsonConstants.ODataErrorMessageLanguageName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.MessageLanguage))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.MessageLanguage))
                         {
                             return false;
                         }
@@ -784,7 +631,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorMessageValueName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.MessageValue))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.MessageValue))
                         {
                             return false;
                         }
@@ -844,7 +691,7 @@ namespace Microsoft.Data.OData.Json
             innerError = new ODataInnerError();
 
             // we expect one of the supported properties for the value (or end-object)
-            ODataJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataJsonReaderUtils.ErrorPropertyBitMask.None;
+            ODataVerboseJsonReaderUtils.ErrorPropertyBitMask propertiesFoundBitmask = ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.None;
             while (this.currentBufferedNode.NodeType == JsonNodeType.Property)
             {
                 // NOTE the Json reader already ensures that the value of a property node is a string
@@ -853,7 +700,7 @@ namespace Microsoft.Data.OData.Json
                 switch (propertyName)
                 {
                     case JsonConstants.ODataErrorInnerErrorMessageName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.MessageValue))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.MessageValue))
                         {
                             return false;
                         }
@@ -871,7 +718,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorInnerErrorTypeNameName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.TypeName))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.TypeName))
                         {
                             return false;
                         }
@@ -889,7 +736,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorInnerErrorStackTraceName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.StackTrace))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.StackTrace))
                         {
                             return false;
                         }
@@ -907,7 +754,7 @@ namespace Microsoft.Data.OData.Json
                         break;
 
                     case JsonConstants.ODataErrorInnerErrorInnerErrorName:
-                        if (!ODataJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataJsonReaderUtils.ErrorPropertyBitMask.InnerError))
+                        if (!ODataVerboseJsonReaderUtils.ErrorPropertyNotFound(ref propertiesFoundBitmask, ODataVerboseJsonReaderUtils.ErrorPropertyBitMask.InnerError))
                         {
                             return false;
                         }
@@ -996,9 +843,51 @@ namespace Microsoft.Data.OData.Json
         }
 
         /// <summary>
+        /// Removes the head node from the buffer.
+        /// </summary>
+        private void RemoveFirstNodeInBuffer()
+        {
+            if (this.bufferedNodesHead.Next == this.bufferedNodesHead)
+            {
+                Debug.Assert(this.bufferedNodesHead.Previous == this.bufferedNodesHead, "The linked list is corrupted.");
+                this.bufferedNodesHead = null;
+            }
+            else
+            {
+                this.bufferedNodesHead.Previous.Next = this.bufferedNodesHead.Next;
+                this.bufferedNodesHead.Next.Previous = this.bufferedNodesHead.Previous;
+                this.bufferedNodesHead = this.bufferedNodesHead.Next;
+            }
+        }
+
+#if DEBUG
+        /// <summary>
+        /// Determines whether the given node exists in the current buffer.
+        /// </summary>
+        /// <param name="nodeToCheck">The node to test.</param>
+        /// <returns>true if the given node was found in the buffer; false otherwise.</returns>
+        private bool NodeExistsInCurrentBuffer(BufferedNode nodeToCheck)
+        {
+            BufferedNode currentNode = this.bufferedNodesHead;
+
+            do
+            {
+                if (currentNode == nodeToCheck)
+                {
+                    return true;
+                }
+
+                currentNode = currentNode.Next;
+            }
+            while (currentNode != this.bufferedNodesHead);
+
+            return false;
+        }
+#endif
+        /// <summary>
         /// Private class used to buffer nodes when reading in buffering mode.
         /// </summary>
-        private sealed class BufferedNode
+        protected internal sealed class BufferedNode
         {
             /// <summary>The type of the node read.</summary>
             private readonly JsonNodeType nodeType;
@@ -1050,86 +939,6 @@ namespace Microsoft.Data.OData.Json
             /// The next node in the list of nodes.
             /// </summary>
             internal BufferedNode Next { get; set; }
-        }
-
-        /// <summary>
-        /// Private class used to store information necessary to deduplicate properties of a single JSON object record.
-        /// </summary>
-        /// <remarks>
-        /// This class is a dictionary
-        /// Key is the name of a property in the object record.
-        /// Value is a list of property deduplication records in the order we find the properties in the payload.
-        /// </remarks>
-        private sealed class ObjectRecordPropertyDeduplicationRecord : Dictionary<string, List<PropertyDeduplicationRecord>>
-        {
-            /// <summary>
-            /// Points to the property record which is currently being constructed.
-            /// </summary>
-            internal PropertyDeduplicationRecord CurrentPropertyRecord { get; set; }
-        }
-
-        /// <summary>
-        /// Private class used to store information necessary to deduplicate a single JSON property.
-        /// </summary>
-        private sealed class PropertyDeduplicationRecord
-        {
-            /// <summary>
-            /// The node in the buffered nodes list which points to the property node
-            /// which this deduplication record describes.
-            /// </summary>
-            private readonly BufferedNode propertyNode;
-
-            /// <summary>
-            /// The node in the buffered nodes list which points to the last node of the value of the property node
-            /// this deduplication record describes.
-            /// </summary>
-            private BufferedNode lastPropertyValueNode;
-
-            /// <summary>
-            /// Constructor.
-            /// </summary>
-            /// <param name="propertyNode">The property node to create the record for.</param>
-            internal PropertyDeduplicationRecord(BufferedNode propertyNode)
-            {
-                Debug.Assert(propertyNode != null, "propertyNode != null");
-                Debug.Assert(propertyNode.NodeType == JsonNodeType.Property, "Only property node can be stored as the property node of the deduplication record.");
-
-                this.propertyNode = propertyNode;
-            }
-
-            /// <summary>
-            /// The node in the buffered nodes list which points to the property node
-            /// which this deduplication record describes.
-            /// </summary>
-            internal BufferedNode PropertyNode
-            {
-                get
-                {
-                    return this.propertyNode;
-                }
-            }
-
-            /// <summary>
-            /// The node in the buffered nodes list which points to the last node of the value of the property node
-            /// this deduplication record describes.
-            /// </summary>
-            /// <remarks>
-            /// Observation: Even if the value itself is an object for which we will do the property deduplication and thus we will shuffle its nodes around,
-            /// in that case the last value node will point to the end object node which will not change during the deduplication process.
-            /// </remarks>
-            internal BufferedNode LastPropertyValueNode
-            {
-                get
-                {
-                    return this.lastPropertyValueNode;
-                }
-
-                set
-                {
-                    Debug.Assert(this.lastPropertyValueNode == null, "The LastPropertyValueNode can be set only once.");
-                    this.lastPropertyValueNode = value;
-                }
-            }
         }
     }
 }

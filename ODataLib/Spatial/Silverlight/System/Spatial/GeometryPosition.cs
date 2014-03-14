@@ -33,13 +33,11 @@ namespace System.Spatial
         /// <summary>altitude portion of position</summary>
         private readonly double? z;
 
-        /// <summary>
-        /// Creates a GeometryPosition from components
-        /// </summary>
-        /// <param name="x">x portion of position</param>
-        /// <param name="y">y portion of position</param>
-        /// <param name="z">altitude portion of position</param>
-        /// <param name="m">arbitrary measure associated with a position</param>
+        /// <summary>Creates a new instance of the <see cref="T:System.Spatial.GeometryPosition" /> from components.</summary>
+        /// <param name="x">The X portion of position.</param>
+        /// <param name="y">The Y portion of position.</param>
+        /// <param name="z">The altitude portion of position.</param>
+        /// <param name="m">The arbitrary measure associated with a position.</param>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y, z, m make sense in context")]
         public GeometryPosition(double x, double y, double? z, double? m)
         {
@@ -49,59 +47,51 @@ namespace System.Spatial
             this.m = m;
         }
 
-        /// <summary>
-        /// Creates a GeometryPosition from components
-        /// </summary>
-        /// <param name="x">x portion of position</param>
-        /// <param name="y">y portion of position</param>
+        /// <summary>Creates a new instance of the <see cref="T:System.Spatial.GeometryPosition" /> from components.</summary>
+        /// <param name="x">The X portion of position.</param>
+        /// <param name="y">The Y portion of position.</param>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y make sense in context")]
         public GeometryPosition(double x, double y)
             : this(x, y, null, null)
         {
         }
 
-        /// <summary>
-        /// arbitrary measure associated with a position
-        /// </summary>
+        /// <summary>Gets the arbitrary measure associated with a position.</summary>
+        /// <returns>The arbitrary measure associated with a position.</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y, z, m make sense in context")]
         public double? M
         {
             get { return m; }
         }
 
-        /// <summary>
-        /// x portion of position
-        /// </summary>
+        /// <summary>Gets the X portion of position.</summary>
+        /// <returns>The X portion of position.</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y, z, m make sense in context")]
         public double X
         {
             get { return x; }
         }
 
-        /// <summary>
-        /// y portion of position
-        /// </summary>
+        /// <summary>Gets the Y portion of position.</summary>
+        /// <returns>The Y portion of position.</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y, z, m make sense in context")]
         public double Y
         {
             get { return y; }
         }
 
-        /// <summary>
-        /// altitude portion of position
-        /// </summary>
+        /// <summary>Gets the altitude portion of position.</summary>
+        /// <returns>The altitude portion of position.</returns>
         [SuppressMessage("Microsoft.Naming", "CA1704", Justification = "x, y, z, m make sense in context")]
         public double? Z
         {
             get { return z; }
         }
 
-        /// <summary>
-        /// Equality comparison
-        /// </summary>
-        /// <param name="left">first position</param>
-        /// <param name="right">second position</param>
-        /// <returns>true if each pair of coordinates is equal</returns>
+        /// <summary>Performs the equality comparison.</summary>
+        /// <returns>true if each pair of coordinates is equal; otherwise, false.</returns>
+        /// <param name="left">The first position.</param>
+        /// <param name="right">The second position.</param>
         public static bool operator ==(GeometryPosition left, GeometryPosition right)
         {
             if (ReferenceEquals(left, null))
@@ -116,22 +106,18 @@ namespace System.Spatial
             return left.Equals(right);
         }
 
-        /// <summary>
-        /// Inequality comparison
-        /// </summary>
-        /// <param name="left">first position</param>
-        /// <param name="right">other position</param>
-        /// <returns>true if left is not equal to right</returns>
+        /// <summary>Performs the inequality comparison.</summary>
+        /// <returns>true if left is not equal to right; otherwise, false.</returns>
+        /// <param name="left">The first position.</param>
+        /// <param name="right">The other position.</param>
         public static bool operator !=(GeometryPosition left, GeometryPosition right)
         {
             return !(left == right);
         }
 
-        /// <summary>
-        /// Equality comparison
-        /// </summary>
-        /// <param name="obj">other position</param>
-        /// <returns>true if each pair of coordinates is equal</returns>
+        /// <summary>Performs the equality comparison on an object.</summary>
+        /// <returns>true if each pair of coordinates is equal; otherwise, false.</returns>
+        /// <param name="obj">The object for comparison.</param>
         public override bool Equals(object obj)
         {
             if (ReferenceEquals(null, obj))
@@ -147,20 +133,16 @@ namespace System.Spatial
             return Equals((GeometryPosition)obj);
         }
 
-        /// <summary>
-        /// Equality comparison
-        /// </summary>
-        /// <param name="other">other position</param>
-        /// <returns>true if each pair of coordinates is equal</returns>
+        /// <summary>Performs the equality comparison on a spatial geometry position.</summary>
+        /// <returns>true if each pair of coordinates is equal; otherwise, false.</returns>
+        /// <param name="other">The other position.</param>
         public bool Equals(GeometryPosition other)
         {
             return other != null && other.x.Equals(x) && other.y.Equals(y) && other.z.Equals(z) && other.m.Equals(m);
         }
 
-        /// <summary>
-        /// Computes a hash code
-        /// </summary>
-        /// <returns>a hash code</returns>
+        /// <summary>Computes a hash code.</summary>
+        /// <returns>A hash code.</returns>
         public override int GetHashCode()
         {
             unchecked
@@ -173,10 +155,8 @@ namespace System.Spatial
             }
         }
         
-        /// <summary>
-        /// Formats this instance to a readable string
-        /// </summary>
-        /// <returns>The string representation of this instance</returns>
+        /// <summary>Formats this instance to a readable string.</summary>
+        /// <returns>The string representation of this instance.</returns>
         public override string ToString()
         {
             return String.Format(System.Globalization.CultureInfo.InvariantCulture, "GeometryPosition({0}, {1}, {2}, {3})", this.x, this.y, this.z.HasValue ? this.z.ToString() : "null", this.m.HasValue ? this.m.ToString() : "null");

@@ -57,7 +57,7 @@ namespace Microsoft.Data.OData
         /// <param name="model">The model to use.</param>
         /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
         /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
-        private ODataRawInputContext(
+        internal ODataRawInputContext(
             ODataFormat format,
             Stream messageStream,
             Encoding encoding,
@@ -70,6 +70,7 @@ namespace Microsoft.Data.OData
             ODataPayloadKind readerPayloadKind)
             : base(format, messageReaderSettings, version, readingResponse, synchronous, model, urlResolver)
         {
+            DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageStream != null, "stream != null");
             Debug.Assert(readerPayloadKind != ODataPayloadKind.Unsupported, "readerPayloadKind != ODataPayloadKind.Unsupported");
 
@@ -105,99 +106,6 @@ namespace Microsoft.Data.OData
                 return this.stream;
             }
         }
-
-        /// <summary>
-        /// Create RAW input context.
-        /// </summary>
-        /// <param name="format">The format for the input context.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
-        /// <returns>The newly created input context.</returns>
-        internal static ODataInputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver,
-            ODataPayloadKind readerPayloadKind)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.RawValue || format == ODataFormat.Batch, "This method only supports the RAW value or batch format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
-            Debug.Assert(readerPayloadKind != ODataPayloadKind.Unsupported, "readerPayloadKind != ODataPayloadKind.Unsupported");
-
-            Stream messageStream = message.GetStream();
-            return new ODataRawInputContext(
-                format,
-                messageStream,
-                encoding,
-                messageReaderSettings,
-                version,
-                readingResponse,
-                true,
-                model,
-                urlResolver,
-                readerPayloadKind);
-        }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously create RAW input context.
-        /// </summary>
-        /// <param name="format">The format for the input context.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
-        /// <returns>Task which when completed returns the newly create input context.</returns>
-        internal static Task<ODataInputContext> CreateAsync(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver,
-            ODataPayloadKind readerPayloadKind)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.RawValue || format == ODataFormat.Batch, "This method only supports the RAW value or batch format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
-            Debug.Assert(readerPayloadKind != ODataPayloadKind.Unsupported, "readerPayloadKind != ODataPayloadKind.Unsupported");
-
-            // TODO: Note that this will buffer the entire input. We need this for batch and for raw values since they
-            // both use TextReader - verify that this is really what we want to do.
-            return message.GetStreamAsync()
-                .FollowOnSuccessWith(
-                    (streamTask) => (ODataInputContext)new ODataRawInputContext(
-                        format,
-                        streamTask.Result,
-                        encoding,
-                        messageReaderSettings,
-                        version,
-                        readingResponse,
-                        false,
-                        model,
-                        urlResolver,
-                        readerPayloadKind));
-        }
-#endif
 
         /// <summary>
         /// Create a <see cref="ODataBatchReader"/>.

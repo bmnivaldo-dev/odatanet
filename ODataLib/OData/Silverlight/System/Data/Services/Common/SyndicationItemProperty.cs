@@ -14,15 +14,13 @@
 
 namespace System.Data.Services.Common
 {
-    /// <summary>
-    /// List of syndication properties settable through <see cref="EntityPropertyMappingAttribute"/>.
-    /// </summary>
-    /// <remarks>
-    /// Potentially the following atom specific elements could also be considered:
-    /// * Content?
-    /// * Id
-    /// * Source?
-    /// </remarks>
+    /// <summary>Enumeration type that is used to identify the syndication item element or attribute in the Open Data Protocol (OData) feed to which an entity property is mapped.</summary>
+        /// <remarks>
+        /// Potentially the following atom specific elements could also be considered:
+        /// * Content?
+        /// * Id
+        /// * Source?
+        /// </remarks>
     public enum SyndicationItemProperty
     {
         /// <summary>

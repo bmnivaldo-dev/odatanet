@@ -18,6 +18,7 @@ using System.Linq;
 using Microsoft.Data.Edm.Csdl.Internal.Parsing.Ast;
 using Microsoft.Data.Edm.Expressions;
 using Microsoft.Data.Edm.Internal;
+using Microsoft.Data.Edm.Library;
 using Microsoft.Data.Edm.Validation;
 
 namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
@@ -85,18 +86,29 @@ namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
             {
                 IEdmFunction referenced;
                 IEnumerable<IEdmFunction> candidateFunctions = this.schema.FindFunctions(this.expression.Function);
-                if (candidateFunctions.Count() == 0)
+                int candidateCount = candidateFunctions.Count();
+                if (candidateCount == 0)
                 {
                     referenced = new UnresolvedFunction(this.expression.Function, Edm.Strings.Bad_UnresolvedFunction(this.expression.Function), this.Location);
                 }
                 else
                 {
                     candidateFunctions = candidateFunctions.Where(this.IsMatchingFunction);
-                    if (candidateFunctions.Count() > 1)
+                    candidateCount = candidateFunctions.Count();
+                    if (candidateCount > 1)
                     {
-                        referenced = new UnresolvedFunction(this.expression.Function, Edm.Strings.Bad_AmbiguousFunction(this.expression.Function), this.Location);
+                        candidateFunctions = candidateFunctions.Where(this.IsExactMatch);
+                        candidateCount = candidateFunctions.Count();
+                        if (candidateCount != 1)
+                        {
+                            referenced = new UnresolvedFunction(this.expression.Function, Edm.Strings.Bad_AmbiguousFunction(this.expression.Function), this.Location);
+                        }
+                        else
+                        {
+                            referenced = candidateFunctions.Single();
+                        }
                     }
-                    else if (candidateFunctions.Count() == 0)
+                    else if (candidateCount == 0)
                     {
                         referenced = new UnresolvedFunction(this.expression.Function, Edm.Strings.Bad_FunctionParametersDontMatch(this.expression.Function), this.Location);
                     }
@@ -141,7 +153,23 @@ namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
             {
                 parameterExpressionEnumerator.MoveNext();
                 IEnumerable<EdmError> recursiveErrors;
-                if (!parameterExpressionEnumerator.Current.TryAssertType(parameter.Type, out recursiveErrors))
+                if (!parameterExpressionEnumerator.Current.TryAssertType(parameter.Type, this.bindingContext, false, out recursiveErrors))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool IsExactMatch(IEdmFunction function)
+        {
+            IEnumerator<IEdmExpression> parameterExpressionEnumerator = this.Arguments.GetEnumerator();
+            foreach (IEdmFunctionParameter parameter in function.Parameters)
+            {
+                parameterExpressionEnumerator.MoveNext();
+                IEnumerable<EdmError> recursiveErrors;
+                if (!parameterExpressionEnumerator.Current.TryAssertType(parameter.Type, this.bindingContext, true, out recursiveErrors))
                 {
                     return false;
                 }

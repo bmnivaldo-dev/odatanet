@@ -23,11 +23,9 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public static class ExtensionMethods
     {
-        /// <summary>
-        /// Extension method to get the <see cref="AtomEntryMetadata" /> annotation for an annotatable entry.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:Microsoft.Data.OData.Atom.AtomEntryMetadata" /> for an annotatable entry.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomEntryMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="entry">The entry instance to get the annotation from.</param>
-        /// <returns>An <see cref="AtomEntryMetadata" /> instance or null if no annotation of that type exists.</returns>
         [SuppressMessage("Microsoft.Design", "CA1011:ConsiderPassingBaseTypesAsParameters", 
             Justification = "ODataEntry subtype is intentional here since we want to return an AtomEntryMetadata.")]
         public static AtomEntryMetadata Atom(this ODataEntry entry)
@@ -44,11 +42,9 @@ namespace Microsoft.Data.OData.Atom
             return entryMetadata;
         }
 
-        /// <summary>
-        /// Extension method to get the <see cref="AtomFeedMetadata" /> for an annotatable feed.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:Microsoft.Data.OData.Atom.AtomFeedMetadata" /> for an annotatable feed.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomFeedMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="feed">The feed instance to get the annotation from.</param>
-        /// <returns>An <see cref="AtomFeedMetadata" /> instance or null if no annotation of that type exists.</returns>
         [SuppressMessage("Microsoft.Design", "CA1011:ConsiderPassingBaseTypesAsParameters",
             Justification = "ODataFeed subtype is intentional here since we want to return an AtomFeedMetadata.")]
         public static AtomFeedMetadata Atom(this ODataFeed feed)
@@ -65,11 +61,9 @@ namespace Microsoft.Data.OData.Atom
             return feedMetadata;
         }
 
-        /// <summary>
-        /// Extension method to get the <see cref="AtomLinkMetadata" /> for an annotatable navigation link.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:Microsoft.Data.OData.Atom.AtomLinkMetadata" /> for an annotatable navigation link.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomLinkMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="navigationLink">The navigation link instance to get the annotation from.</param>
-        /// <returns>An <see cref="AtomLinkMetadata" /> instance or null if no annotation of that type exists.</returns>
         [SuppressMessage("Microsoft.Design", "CA1011:ConsiderPassingBaseTypesAsParameters",
             Justification = "ODataNavigationLink subtype is intentional here since we want to return an AtomLinkMetadata.")]
         public static AtomLinkMetadata Atom(this ODataNavigationLink navigationLink)
@@ -86,11 +80,9 @@ namespace Microsoft.Data.OData.Atom
             return linkMetadata;
         }
 
-        /// <summary>
-        /// Extension method to get the <see cref="AtomWorkspaceMetadata"/> for an annotatable workspace.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:System.Data.OData.Atom.AtomWorkspaceMetadata" /> for an annotatable workspace.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomWorkspaceMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="workspace">The workspace to get the annotation from.</param>
-        /// <returns>An <see cref="AtomWorkspaceMetadata" /> instance or null if no annotation of that type exists.</returns>
         public static AtomWorkspaceMetadata Atom(this ODataWorkspace workspace)
         {
             ExceptionUtils.CheckArgumentNotNull(workspace, "workspace");
@@ -105,11 +97,9 @@ namespace Microsoft.Data.OData.Atom
             return workspaceMetadata;
         }
 
-        /// <summary>
-        /// Extension method to get the <see cref="AtomResourceCollectionMetadata"/> for an annotatable (resource) collection.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:Microsoft.Data.OData.Atom.AtomResourceCollectionMetadata" /> for an annotatable (resource) collection.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomResourceCollectionMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="collection">The (resource) collection to get the annotation from.</param>
-        /// <returns>An <see cref="AtomResourceCollectionMetadata" /> instance or null if no annotation of that type exists.</returns>
         public static AtomResourceCollectionMetadata Atom(this ODataResourceCollectionInfo collection)
         {
             ExceptionUtils.CheckArgumentNotNull(collection, "collection");
@@ -124,11 +114,9 @@ namespace Microsoft.Data.OData.Atom
             return collectionMetadata;
         }
 
-        /// <summary>
-        /// Extension method to get the <see cref="AtomLinkMetadata"/> for an association link.
-        /// </summary>
+        /// <summary>Determines an extension method to get the <see cref="T:Microsoft.Data.OData.Atom.AtomLinkMetadata" /> for an annotatable association link.</summary>
+        /// <returns>An <see cref="T:Microsoft.Data.OData.Atom.AtomLinkMetadata" /> instance or null if no annotation of that type exists.</returns>
         /// <param name="associationLink">The association link to get the annotation from.</param>
-        /// <returns>An <see cref="AtomLinkMetadata" /> instance or null if no annotation of that type exists.</returns>
         public static AtomLinkMetadata Atom(this ODataAssociationLink associationLink)
         {
             ExceptionUtils.CheckArgumentNotNull(associationLink, "associationLink");

@@ -143,5 +143,16 @@ namespace Microsoft.Data.OData
             return this.GetStreamAsync(asyncRequestMessage.GetStreamAsync, /*isRequest*/ true);
         }
 #endif
+
+        /// <summary>
+        /// Queries the message for the specified interface type.
+        /// </summary>
+        /// <typeparam name="TInterface">The type of the interface to query for.</typeparam>
+        /// <returns>The instance of the interface asked for or null if it was not implemented by the message.</returns>
+        internal override TInterface QueryInterface<TInterface>()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return this.requestMessage as TInterface;
+        }
     }
 }

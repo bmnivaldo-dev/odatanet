@@ -14,7 +14,9 @@
 
 namespace System.Spatial
 {
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
 
     /// <summary>
     /// Reader to be used by spatial formats

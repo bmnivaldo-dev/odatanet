@@ -33,20 +33,30 @@ namespace Microsoft.Data.OData
         /// <summary>The output context to write to.</summary>
         private readonly ODataOutputContext outputContext;
 
-        /// <summary>The expected type of the items in the collection or null if no expected item type exists.</summary>
-        private readonly IEdmTypeReference expectedItemType;
-
         /// <summary>If not null, the writer will notify the implementer of the interface of relevant state changes in the writer.</summary>
         private readonly IODataReaderWriterListener listener;
 
-        /// <summary>The collection validator instance if no expected item type has been specified; otherwise null.</summary>
-        private readonly CollectionWithoutExpectedTypeValidator collectionValidator;
-
         /// <summary>Stack of writer scopes to keep track of the current context of the writer.</summary>
-        private Stack<Scope> scopes = new Stack<Scope>();
+        private readonly Stack<Scope> scopes = new Stack<Scope>();
+
+        /// <summary>The expected type of the items in the collection or null if no expected item type exists.</summary>
+        private readonly IEdmTypeReference expectedItemType;
 
         /// <summary>Checker to detect duplicate property names on complex collection items.</summary>
         private DuplicatePropertyNamesChecker duplicatePropertyNamesChecker;
+
+        /// <summary>The collection validator instance if no expected item type has been specified; otherwise null.</summary>
+        private CollectionWithoutExpectedTypeValidator collectionValidator;
+
+        /// <summary>
+        /// Constructor.
+        /// </summary>
+        /// <param name="outputContext">The output context to write to.</param>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
+        protected ODataCollectionWriterCore(ODataOutputContext outputContext, IEdmTypeReference itemTypeReference)
+            : this(outputContext, itemTypeReference, null)
+        {
+        }
 
         /// <summary>
         /// Constructor.
@@ -63,11 +73,6 @@ namespace Microsoft.Data.OData
             this.expectedItemType = expectedItemType;
             this.listener = listener;
             this.scopes.Push(new Scope(CollectionWriterState.Start, null));
-
-            if (this.expectedItemType == null)
-            {
-                this.collectionValidator = new CollectionWithoutExpectedTypeValidator(/*expectedItemTypeName*/ null);
-            }
         }
 
         /// <summary>
@@ -129,6 +134,17 @@ namespace Microsoft.Data.OData
             get
             {
                 return this.collectionValidator;
+            }
+        }
+
+        /// <summary>
+        /// The item type of the collection being written or null if no metadata is available.
+        /// </summary>
+        protected IEdmTypeReference ItemTypeReference
+        {
+            get
+            {
+                return this.expectedItemType;
             }
         }
 
@@ -360,7 +376,15 @@ namespace Microsoft.Data.OData
         {
             this.StartPayloadInStartState();
             this.EnterScope(CollectionWriterState.Collection, collectionStart);
-            this.InterceptException(() => this.StartCollection(collectionStart));
+            this.InterceptException(() => 
+                {
+                    if (this.expectedItemType == null)
+                    {
+                        this.collectionValidator = new CollectionWithoutExpectedTypeValidator(/*expectedItemTypeName*/ null);
+                    }
+
+                    this.StartCollection(collectionStart);
+                });
         }
 
         /// <summary>

@@ -19,9 +19,8 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomWorkspaceMetadata
     {
-        /// <summary>
-        /// The title of the workspace.
-        /// </summary>
+        /// <summary>Gets or sets the title of the workspace.</summary>
+        /// <returns>The title of the workspace.</returns>
         public AtomTextConstruct Title
         {
             get;

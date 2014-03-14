@@ -97,27 +97,36 @@ namespace Microsoft.Data.OData.Atom
         }
 
         /// <summary>
-        /// Reads an atom:title element and adds the new information to <paramref name="collectionMetadata"/>.
+        /// Reads an atom:title element and adds the new information to <paramref name="collectionInfo"/> and (if ATOM metadata reading is on) <paramref name="collectionMetadata"/>.
         /// </summary>
-        /// <param name="collectionMetadata">The non-null collection metadata object to augment.</param>
+        /// <param name="collectionMetadata">The collection metadata object to augment, or null if metadata reading is not on.</param>
+        /// <param name="collectionInfo">The non-null collection info object being populated.</param>
         /// <remarks>
         /// Pre-Condition:  XmlNodeType.Element - The start of the title element.
         /// Post-Condition: Any                 - The next node after the title element. 
         /// </remarks>
-        internal void ReadTitleElementInCollection(AtomResourceCollectionMetadata collectionMetadata)
+        internal void ReadTitleElementInCollection(AtomResourceCollectionMetadata collectionMetadata, ODataResourceCollectionInfo collectionInfo)
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(collectionMetadata != null, "collectionMetadata != null");
+            Debug.Assert(!this.ReadAtomMetadata || collectionMetadata != null, "collectionMetadata parameter should be non-null when ATOM metadata reading is enabled.");
+            Debug.Assert(collectionInfo != null, "collectionInfo != null");
             this.AssertXmlCondition(XmlNodeType.Element);
             Debug.Assert(this.XmlReader.LocalName == AtomConstants.AtomTitleElementName, "Expected element named 'title'.");
             Debug.Assert(this.XmlReader.NamespaceURI == AtomConstants.AtomNamespace, "Element 'title' should be in the atom namespace.");
 
-            if (collectionMetadata.Title != null)
+            if (collectionInfo.Name != null)
             {
                 throw new ODataException(Strings.ODataAtomServiceDocumentMetadataDeserializer_MultipleTitleElementsFound(AtomConstants.AtomPublishingCollectionElementName));
             }
 
-            collectionMetadata.Title = this.ReadTitleElement();
+            AtomTextConstruct titleTextConstruct = this.ReadTitleElement();
+
+            collectionInfo.Name = titleTextConstruct.Text;
+
+            if (this.ReadAtomMetadata)
+            {
+                collectionMetadata.Title = titleTextConstruct;
+            }
         }
 
         /// <summary>

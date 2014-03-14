@@ -43,6 +43,7 @@ namespace Microsoft.Data.Edm.Internal
 
             this.function = function;
             this.resultCache = new Dictionary<TArg, Result>(argComparer);
+
             this.slimLock = new ReaderWriterLockSlim();
         }
 
@@ -60,6 +61,7 @@ namespace Microsoft.Data.Edm.Internal
 
             // check to see if a result has already been computed
             this.slimLock.EnterReadLock();
+
             try
             {
                 hasResult = this.resultCache.TryGetValue(arg, out result);
@@ -73,6 +75,7 @@ namespace Microsoft.Data.Edm.Internal
             {
                 // compute the new value
                 this.slimLock.EnterWriteLock();
+
                 try
                 {
                     // see if the value has been computed in the interim
@@ -136,6 +139,39 @@ namespace Microsoft.Data.Edm.Internal
                 }
             }
         }
+
+#if PORTABLELIB
+        /// <summary>Read-writer lock, implemented over a Monitor.</summary>
+        private sealed class ReaderWriterLockSlim
+        {
+            /// <summary>Single object on which to lock.</summary>
+            private object readerWriterLock = new object();
+
+            /// <summary>Enters a reader lock. Writers will also be blocked.</summary>
+            internal void EnterReadLock()
+            {
+                Monitor.Enter(this.readerWriterLock);
+            }
+
+            /// <summary>Enters a writer lock. Readers will also be blocked.</summary>
+            internal void EnterWriteLock()
+            {
+                Monitor.Enter(this.readerWriterLock);
+            }
+
+            /// <summary>Exits a reader lock.</summary>
+            internal void ExitReadLock()
+            {
+                Monitor.Exit(this.readerWriterLock);
+            }
+
+            /// <summary>Exits a writer lock.</summary>
+            internal void ExitWriteLock()
+            {
+                Monitor.Exit(this.readerWriterLock);
+            }
+        }
+#endif
     }
 }
 #endif

@@ -24,10 +24,21 @@ namespace Microsoft.Data.OData
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1711:IdentifiersShouldNotHaveIncorrectSuffix", Justification = "Temporary name only.")]
     public sealed class ODataResourceCollectionInfo : ODataAnnotatable
     {
-        /// <summary>
-        /// The URL of the collection; 
-        /// </summary>
+        /// <summary>Gets or sets the URI representing the Unified Resource Locator (URL) to the collection.</summary>
+        /// <returns>The URI representing the Unified Resource Locator (URL) to the collection.</returns>
         public Uri Url
+        {
+            get;
+            set;
+        }
+
+        /// <summary>Gets or sets the name of the collection; this is the entity set name in JSON and the HREF in Atom.</summary>
+        /// <returns>The name of the collection.</returns>
+        /// <remarks>
+        /// This property is required when reading and writing the JSON light format, but has no meaning in the Verbose JSON format.
+        /// If present in ATOM, it will be used to populate the title element.
+        /// </remarks>
+        public string Name
         {
             get;
             set;

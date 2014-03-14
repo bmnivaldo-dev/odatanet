@@ -20,7 +20,8 @@ namespace Microsoft.Data.OData.Json
     using System.Collections.Generic;
     using System.Collections;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
+    using ODataPlatformHelper = Microsoft.Data.OData.PlatformHelper;
     #endregion Namespaces
 
     /// <summary>
@@ -33,9 +34,9 @@ namespace Microsoft.Data.OData.Json
         /// </summary>
         /// <param name="jsonWriter">The <see cref="JsonWriter"/> to write to.</param>
         /// <param name="jsonObjectValue">Writes the given json object value to the underlying json writer.</param>
-        /// <param name="typeName">Type name of the json object to write. If type name is null, no type name is written.</param>
+        /// <param name="injectPropertyAction">Called when the top-level object is started to possibly inject first property into the object.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        internal static void WriteJsonObjectValue(this JsonWriter jsonWriter, IDictionary<string, object> jsonObjectValue, string typeName, ODataVersion odataVersion)
+        internal static void WriteJsonObjectValue(this IJsonWriter jsonWriter, IDictionary<string, object> jsonObjectValue, Action<IJsonWriter> injectPropertyAction, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(jsonWriter != null, "jsonWriter != null");
@@ -43,14 +44,9 @@ namespace Microsoft.Data.OData.Json
 
             jsonWriter.StartObjectScope();
 
-            if (typeName != null)
+            if (injectPropertyAction != null)
             {
-                Debug.Assert(!jsonObjectValue.ContainsKey(JsonConstants.ODataMetadataName), "__metadata should not be present in jsonObjectValue");
-                jsonWriter.WriteName(JsonConstants.ODataMetadataName);
-                jsonWriter.StartObjectScope();
-                jsonWriter.WriteName(JsonConstants.ODataMetadataTypeName);
-                jsonWriter.WriteValue(typeName);
-                jsonWriter.EndObjectScope();
+                injectPropertyAction(jsonWriter);
             }
 
             foreach (KeyValuePair<string, object> property in jsonObjectValue)
@@ -68,11 +64,11 @@ namespace Microsoft.Data.OData.Json
         /// <param name="jsonWriter">The <see cref="JsonWriter"/> to write to.</param>
         /// <param name="value">The value to write.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        internal static void WritePrimitiveValue(this JsonWriter jsonWriter, object value, ODataVersion odataVersion)
+        internal static void WritePrimitiveValue(this IJsonWriter jsonWriter, object value, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
 
-            TypeCode typeCode = o.PlatformHelper.GetTypeCode(value.GetType());
+            TypeCode typeCode = ODataPlatformHelper.GetTypeCode(value.GetType());
             switch (typeCode)
             {
                 case TypeCode.Boolean:
@@ -147,7 +143,7 @@ namespace Microsoft.Data.OData.Json
                         }
                     }
 
-                    throw new ODataException(o.Strings.ODataJsonWriter_UnsupportedValueType(value.GetType().FullName));
+                    throw new ODataException(ODataErrorStrings.ODataJsonWriter_UnsupportedValueType(value.GetType().FullName));
             }
         }
 
@@ -157,7 +153,7 @@ namespace Microsoft.Data.OData.Json
         /// <param name="jsonWriter">The <see cref="JsonWriter"/> to write to.</param>
         /// <param name="arrayValue">Writes the json array value to the underlying json writer.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        private static void WriteJsonArrayValue(this JsonWriter jsonWriter, IEnumerable arrayValue, ODataVersion odataVersion)
+        private static void WriteJsonArrayValue(this IJsonWriter jsonWriter, IEnumerable arrayValue, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(arrayValue != null, "arrayValue != null");
@@ -178,7 +174,7 @@ namespace Microsoft.Data.OData.Json
         /// <param name="jsonWriter">The <see cref="JsonWriter"/> to write to.</param>
         /// <param name="propertyValue">value to write.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        private static void WriteJsonValue(this JsonWriter jsonWriter, object propertyValue, ODataVersion odataVersion)
+        private static void WriteJsonValue(this IJsonWriter jsonWriter, object propertyValue, ODataVersion odataVersion)
         {
             if (propertyValue == null)
             {

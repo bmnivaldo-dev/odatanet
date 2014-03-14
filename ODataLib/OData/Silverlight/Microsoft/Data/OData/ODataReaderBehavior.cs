@@ -16,7 +16,6 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System;
-    using System.Xml;
     using Microsoft.Data.Edm;
     #endregion Namespaces
 
@@ -66,6 +65,9 @@ namespace Microsoft.Data.OData
 
         /// <summary>The format behavior kind of this behavior.</summary>
         private ODataBehaviorKind formatBehaviorKind;
+
+        /// <summary>Determines whether operations bound to the given type must be container qualified.</summary>
+        private Func<IEdmEntityType, bool> operationsBoundToEntityTypeMustBeContainerQualified;
 
         /// <summary>
         /// Constructor.
@@ -205,6 +207,22 @@ namespace Microsoft.Data.OData
             }
         }
 
+        /// <summary>Determines whether operations bound to the given entity type must be container qualified.</summary>
+        internal Func<IEdmEntityType, bool> OperationsBoundToEntityTypeMustBeContainerQualified
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.operationsBoundToEntityTypeMustBeContainerQualified;
+            }
+
+            set
+            {
+                DebugUtils.CheckNoExternalCallers();
+                this.operationsBoundToEntityTypeMustBeContainerQualified = value;
+            }
+        }
+
         /// <summary>
         /// Create the reader behavior for the WCF Data Services client.
         /// </summary>
@@ -224,9 +242,9 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
             return new ODataReaderBehavior(
                 ODataBehaviorKind.WcfDataServicesClient,
-                ODataBehaviorKind.WcfDataServicesClient, 
-                /*allowDuplicatePropertyNames*/ true, 
-                /*usesV1Provider*/ false, 
+                ODataBehaviorKind.WcfDataServicesClient,
+                /*allowDuplicatePropertyNames*/ true,
+                /*usesV1Provider*/ false,
                 typeResolver,
                 odataNamespace,
                 typeScheme);
@@ -263,6 +281,7 @@ namespace Microsoft.Data.OData
             this.usesV1Provider = false;
             this.odataNamespace = Atom.AtomConstants.ODataNamespace;
             this.typeScheme = Atom.AtomConstants.ODataSchemeNamespace;
+            this.operationsBoundToEntityTypeMustBeContainerQualified = null;
         }
     }
 }

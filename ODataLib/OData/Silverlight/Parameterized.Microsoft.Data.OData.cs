@@ -21,6 +21,15 @@ namespace Microsoft.Data.OData {
     /// </summary>
     internal static class Strings {
         /// <summary>
+        /// A string like "Value cannot be empty."
+        /// </summary>
+        internal static string ExceptionUtils_ArgumentStringEmpty {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExceptionUtils_ArgumentStringEmpty);
+            }
+        }
+
+        /// <summary>
         /// A string like "An asynchronous operation was requested on an IODataRequestMessage instance. For asynchronous operations to succeed, the request message instance must implement IODataRequestMessageAsync."
         /// </summary>
         internal static string ODataRequestMessage_AsyncNotAvailable {
@@ -91,6 +100,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The format '{0}' does not support writing custom instance annotations."
+        /// </summary>
+        internal static string ODataOutputContext_CustomInstanceAnnotationsNotSupportedForFormat(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataOutputContext_CustomInstanceAnnotationsNotSupportedForFormat,p0);
+        }
+
+        /// <summary>
         /// A string like "The format '{0}' does not support reading a payload of kind '{1}'."
         /// </summary>
         internal static string ODataInputContext_UnsupportedPayloadKindForFormat(object p0, object p1) {
@@ -98,19 +114,17 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "A relative URI value '{0}' was specified in the data to write, but the metadata document URI or the metadata for the item to be written was not specified for the writer. The metadata document URI and the metadata for the item to be written must be provided to the writer when using relative URI values."
+        /// </summary>
+        internal static string ODataJsonLightSerializer_RelativeUriUsedWithoutMetadataDocumentUriOrMetadata(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightSerializer_RelativeUriUsedWithoutMetadataDocumentUriOrMetadata,p0);
+        }
+
+        /// <summary>
         /// A string like "A relative URI value '{0}' was specified in the data to write, but a base URI was not specified for the writer. A base URI must be set when using relative URI values."
         /// </summary>
         internal static string ODataWriter_RelativeUriUsedWithoutBaseUriSpecified(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataWriter_RelativeUriUsedWithoutBaseUriSpecified,p0);
-        }
-
-        /// <summary>
-        /// A string like "The 'Url' property on an ODataNavigationLink must be set to a non-null value that represents the entity or entities the navigation link references."
-        /// </summary>
-        internal static string ODataWriter_NavigationLinkMustSpecifyUrl {
-            get {
-                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataWriter_NavigationLinkMustSpecifyUrl);
-            }
         }
 
         /// <summary>
@@ -265,20 +279,20 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "The ODataNavigationLink.IsCollection property must be specified when writing a link into a request."
-        /// </summary>
-        internal static string ODataWriterCore_LinkMustSpecifyIsCollection {
-            get {
-                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataWriterCore_LinkMustSpecifyIsCollection);
-            }
-        }
-
-        /// <summary>
         /// A string like "More than one item was written into the content of a navigation link. In OData, a navigation link can only contain more than one item in its content when it is a navigation link, ODataNavigationLink.IsCollection set to true, and the writer is writing a request."
         /// </summary>
         internal static string ODataWriterCore_MultipleItemsInNavigationLinkContent {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataWriterCore_MultipleItemsInNavigationLinkContent);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The ODataFeed.DeltaLink property must be null for expanded feeds. Delta link is not supported on expanded feeds."
+        /// </summary>
+        internal static string ODataWriterCore_DeltaLinkNotSupportedOnExpandedFeed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataWriterCore_DeltaLinkNotSupportedOnExpandedFeed);
             }
         }
 
@@ -294,6 +308,34 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string DuplicatePropertyNamesChecker_MultipleLinksForSingleton(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DuplicatePropertyNamesChecker_MultipleLinksForSingleton,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotations with the name '{0}' were detected. In OData, duplicate annotations are not allowed."
+        /// </summary>
+        internal static string DuplicatePropertyNamesChecker_DuplicateAnnotationNotAllowed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DuplicatePropertyNamesChecker_DuplicateAnnotationNotAllowed,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotations with the name '{0}' were detected for the property with name '{1}'. In OData, duplicate annotations are not allowed."
+        /// </summary>
+        internal static string DuplicatePropertyNamesChecker_DuplicateAnnotationForPropertyNotAllowed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DuplicatePropertyNamesChecker_DuplicateAnnotationForPropertyNotAllowed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotations with the name '{0}' were detected for the instance annotation with name '{1}'. In OData, duplicate annotations are not allowed."
+        /// </summary>
+        internal static string DuplicatePropertyNamesChecker_DuplicateAnnotationForInstanceAnnotationNotAllowed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DuplicatePropertyNamesChecker_DuplicateAnnotationForInstanceAnnotationNotAllowed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An annotation with name '{0}' for property '{1}' was detected after the property, or after an annotation for another property. In OData, annotations for a property must be in a single group and must appear before the property they annotate."
+        /// </summary>
+        internal static string DuplicatePropertyNamesChecker_PropertyAnnotationAfterTheProperty(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DuplicatePropertyNamesChecker_PropertyAnnotationAfterTheProperty,p0,p1);
         }
 
         /// <summary>
@@ -325,6 +367,15 @@ namespace Microsoft.Data.OData {
         internal static string ODataErrorException_GeneralError {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataErrorException_GeneralError);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An error occurred while parsing part of the URI."
+        /// </summary>
+        internal static string ODataUriParserException_GeneralError {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataUriParserException_GeneralError);
             }
         }
 
@@ -368,6 +419,13 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string ODataVersionChecker_NextLinkNotSupported(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataVersionChecker_NextLinkNotSupported,p0);
+        }
+
+        /// <summary>
+        /// A string like "The delta link feature is only supported in version 3.0 of the OData protocol and higher versions. It is not supported in version {0}."
+        /// </summary>
+        internal static string ODataVersionChecker_DeltaLinkNotSupported(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataVersionChecker_DeltaLinkNotSupported,p0);
         }
 
         /// <summary>
@@ -641,6 +699,20 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The ODataMessageWriter.WriteProperty method was called with an owning type '{0}' of kind '{1}'. The owning type of a property can only be of kind Complex or Entity."
+        /// </summary>
+        internal static string ODataMessageWriter_InvalidPropertyOwningType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_InvalidPropertyOwningType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The ODataMessageWriter.WriteProperty method was called with a producing function import with return type '{0}'. The producing function import for property payloads must return type which is either a primitive, complex, primitive collection of complex collection type."
+        /// </summary>
+        internal static string ODataMessageWriter_InvalidPropertyProducingFunctionImport(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_InvalidPropertyProducingFunctionImport,p0);
+        }
+
+        /// <summary>
         /// A string like "The WriteError method or the WriteErrorAsync method on the ODataMessageWriter has already been called to write an error payload. Only a single error payload can be written with each ODataMessageWriter instance."
         /// </summary>
         internal static string ODataMessageWriter_WriteErrorAlreadyCalled {
@@ -674,6 +746,27 @@ namespace Microsoft.Data.OData {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_CannotSpecifyFunctionImportWithoutModel);
             }
+        }
+
+        /// <summary>
+        /// A string like "The navigation property named '{0}' given to ODataMessageWriter.WriteEntityReferenceLinks represents a singleton property. When writing multiple entity reference links, the navigation property must be a collection."
+        /// </summary>
+        internal static string ODataMessageWriter_EntityReferenceLinksWithSingletonNavPropNotAllowed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_EntityReferenceLinksWithSingletonNavPropNotAllowed,p0);
+        }
+
+        /// <summary>
+        /// A string like "A JsonPaddingFunctionName was specified, but the content-type '{0}' is not supported with Json Padding."
+        /// </summary>
+        internal static string ODataMessageWriter_JsonPaddingOnInvalidContentType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_JsonPaddingOnInvalidContentType,p0);
+        }
+
+        /// <summary>
+        /// A string like "The type '{0}' specified as the collection's item type is not primitive or complex. An ODataCollectionWriter can only write collections of primitive or complex values."
+        /// </summary>
+        internal static string ODataMessageWriter_NonCollectionType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageWriter_NonCollectionType,p0);
         }
 
         /// <summary>
@@ -745,6 +838,20 @@ namespace Microsoft.Data.OData {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataCollectionWriterCore_CollectionsMustNotHaveEmptyName);
             }
+        }
+
+        /// <summary>
+        /// A string like "A collection with name '{0}' is being written with producing function import name '{1}'. If the producing function import is specified the collection name must be either null or match the name of the function import."
+        /// </summary>
+        internal static string ODataCollectionWriterCore_CollectionNameDoesntMatchFunctionImportName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataCollectionWriterCore_CollectionNameDoesntMatchFunctionImportName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The producing function import '{0}' specified for the collection writer returns type '{1}' which is not a collection of primitive or complex values. An ODataCollectionWriter can only write collections of primitive or complex values."
+        /// </summary>
+        internal static string ODataCollectionWriterCore_NonCollectionType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataCollectionWriterCore_NonCollectionType,p0,p1);
         }
 
         /// <summary>
@@ -1210,7 +1317,7 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "The message header '{0}' is invalid. The header value must be of the format '<header name>: <header value>'."
+        /// A string like "The message header '{0}' is invalid. The header value must be of the format '&lt;header name&gt;: &lt;header value&gt;'."
         /// </summary>
         internal static string ODataBatchReaderStream_InvalidHeaderSpecified(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataBatchReaderStream_InvalidHeaderSpecified,p0);
@@ -1298,6 +1405,15 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "Encountered an unexpected end of input while reading the batch payload."
+        /// </summary>
+        internal static string ODataBatchReaderStream_UnexpectedEndOfInput {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataBatchReaderStream_UnexpectedEndOfInput);
+            }
+        }
+
+        /// <summary>
         /// A string like "Too many white spaces after a boundary delimiter and before the terminating line feed. For security reasons, the total number of characters for a boundary including white spaces must not exceed {0}."
         /// </summary>
         internal static string ODataBatchReaderStreamBuffer_BoundaryLineSecurityLimitReached(object p0) {
@@ -1342,24 +1458,31 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "A value for MIME type parameter '{0}' is incorrect because it contains escape characters but was not quoted."
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because the escape character '{3}' is not inside a quoted-string."
         /// </summary>
-        internal static string HttpUtils_EscapeCharWithoutQuotes(object p0) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_EscapeCharWithoutQuotes,p0);
+        internal static string HttpUtils_EscapeCharWithoutQuotes(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_EscapeCharWithoutQuotes,p0,p1,p2,p3);
         }
 
         /// <summary>
-        /// A string like "A value for the MIME type parameter '{0}' is incorrect because it terminates with an escape character. In a parameter value, escape characters must always be followed by a character."
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because it terminates with the escape character '{3}'. In a quoted-string, the escape characters must always be followed by a character."
         /// </summary>
-        internal static string HttpUtils_EscapeCharAtEnd(object p0) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_EscapeCharAtEnd,p0);
+        internal static string HttpUtils_EscapeCharAtEnd(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_EscapeCharAtEnd,p0,p1,p2,p3);
         }
 
         /// <summary>
-        /// A string like "A value for the MIME type parameter '{0}' is incorrect; although the parameter started with a quote character, a closing quote character was not found."
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because the closing quote character was not found for the quoted-string."
         /// </summary>
-        internal static string HttpUtils_ClosingQuoteNotFound(object p0) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_ClosingQuoteNotFound,p0);
+        internal static string HttpUtils_ClosingQuoteNotFound(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_ClosingQuoteNotFound,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because the character '{3}' is not allowed in a quoted-string. For more information, see RFC 2616, Sections 3.6 and 2.2."
+        /// </summary>
+        internal static string HttpUtils_InvalidCharacterInQuotedParameterValue(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_InvalidCharacterInQuotedParameterValue,p0,p1,p2,p3);
         }
 
         /// <summary>
@@ -1442,17 +1565,45 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "The header '{0}' is invalid. The character '{1}' at position {2} is not allowed in a quoted parameter value. For more information, see RFC 2616, Sections 3.6 and 2.2."
-        /// </summary>
-        internal static string HttpUtils_InvalidCharacterInQuotedParameterValue(object p0, object p1, object p2) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_InvalidCharacterInQuotedParameterValue,p0,p1,p2);
-        }
-
-        /// <summary>
         /// A string like "The specified content type '{0}' contains either no media type or more than one media type, which is not allowed. You must specify exactly one media type as the content type."
         /// </summary>
         internal static string HttpUtils_NoOrMoreThanOneContentTypeSpecified(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpUtils_NoOrMoreThanOneContentTypeSpecified,p0);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because '{3}' is not a recognized separator. The supported separators are ',', ';', and '='."
+        /// </summary>
+        internal static string HttpHeaderValueLexer_UnrecognizedSeparator(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpHeaderValueLexer_UnrecognizedSeparator,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because a token is expected but a quoted-string is found instead."
+        /// </summary>
+        internal static string HttpHeaderValueLexer_TokenExpectedButFoundQuotedString(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpHeaderValueLexer_TokenExpectedButFoundQuotedString,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because a token or a quoted-string is expected at this position but were not found."
+        /// </summary>
+        internal static string HttpHeaderValueLexer_FailedToReadTokenOrQuotedString(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpHeaderValueLexer_FailedToReadTokenOrQuotedString,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because '{3}' is not a valid separator after a quoted-string."
+        /// </summary>
+        internal static string HttpHeaderValueLexer_InvalidSeparatorAfterQuotedString(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpHeaderValueLexer_InvalidSeparatorAfterQuotedString,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "An error occurred when parsing the HTTP header '{0}'. The header value '{1}' is incorrect at position '{2}' because the header value should not end with the separator '{3}'."
+        /// </summary>
+        internal static string HttpHeaderValueLexer_EndOfFileAfterSeparator(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.HttpHeaderValueLexer_EndOfFileAfterSeparator,p0,p1,p2,p3);
         }
 
         /// <summary>
@@ -1680,6 +1831,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The format '{0}' is not supported when converting to a URI literal. The supported formats are ODataFormat.JsonLight and ODataFormat.VerboseJson."
+        /// </summary>
+        internal static string ODataUriUtils_ConvertToUriLiteralUnsupportedFormat(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataUriUtils_ConvertToUriLiteralUnsupportedFormat,p0);
+        }
+
+        /// <summary>
         /// A string like "An IEdmTypeReference must be provided with a matching IEdmModel. No model was provided."
         /// </summary>
         internal static string ODataUriUtils_ConvertFromUriLiteralTypeRefWithoutModel {
@@ -1799,6 +1957,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "A null value was found for the property named '{0}', which has the expected type '{1}[Nullable=False]'. The expected type '{1}[Nullable=False]' does not allow null values."
+        /// </summary>
+        internal static string ReaderValidationUtils_NullNamedValueForNonNullableType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_NullNamedValueForNonNullableType,p0,p1);
+        }
+
+        /// <summary>
         /// A string like "No URI value was found for an entity reference link. A single URI value was expected."
         /// </summary>
         internal static string ReaderValidationUtils_EntityReferenceLinkMissingUri {
@@ -1863,6 +2028,118 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The metadata URI '{0}' references the entity set with name '{1}'; however, the name of the expected entity set is '{2}' and does not match the entity set referenced in the metadata URI."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntitySet(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntitySet,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the entity type with name '{1}'; however, the name of the expected entity type is '{2}' which is not compatible with the entity type with name '{1}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntityType(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntityType,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property with name '{1}' on type '{2}'; however, the name of the expected property is '{3}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyNames(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyNames,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property with name '{1}' on type '{2}'; however, the declaring type of the expected property is '{3}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingDeclaringTypes(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingDeclaringTypes,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the function import with name '{1}'; however, the name of the expected producing function import is '{2}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingCollectionNames(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingCollectionNames,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the function import with name '{1}' which returns a collection with item type '{2}'; however, the item type of the collection returned by the expected producing function import is '{3}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingCollectionItemTypes(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingCollectionItemTypes,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references a property with name '{1}' on type '{2}'; however, a producing function import with name '{3}' was specified."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationPropertyWithExpectedFunctionImport(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationPropertyWithExpectedFunctionImport,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references a function import with name '{1}'; however, an expected structural property with name '{2}' on type '{3}' was specified."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationFunctionImportWithExpectedProperty(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationFunctionImportWithExpectedProperty,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The collection name '{0}' was read from the payload; however, the name of the expected producing function import is '{1}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_NonMatchingCollectionNames(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_NonMatchingCollectionNames,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The property or function import name '{0}' was read from the payload; however, the name of the expected property or function import is '{1}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_NonMatchingPropertyNames(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_NonMatchingPropertyNames,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property with name '{1}' on type '{2}'; however, the expected property with the same name is declared on type '{3}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyDeclaringTypes(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyDeclaringTypes,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property with name '{1}' and type '{2}' on declaring type '{3}'; however, the expected property type is '{4}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyTypes(object p0, object p1, object p2, object p3, object p4) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyTypes,p0,p1,p2,p3,p4);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the function import with name '{1}'; however, the name of the expected function import is '{2}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingFunctionImportNames(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingFunctionImportNames,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the function import with name '{1}' and return type '{2}'; however, the expected return type is '{3}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriValidationNonMatchingFunctionImportReturnTypes(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriValidationNonMatchingFunctionImportReturnTypes,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the type '{1}'; however the expected type is '{2}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_TypeInMetadataUriDoesNotMatchExpectedType(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_TypeInMetadataUriDoesNotMatchExpectedType,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' refers to the item type '{1}' which is not assignable to the expected item type '{2}'."
+        /// </summary>
+        internal static string ReaderValidationUtils_MetadataUriDoesNotReferTypeAssignableToExpectedType(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ReaderValidationUtils_MetadataUriDoesNotReferTypeAssignableToExpectedType,p0,p1,p2);
+        }
+
+        /// <summary>
         /// A string like "The ODataMessageReader has already been used to read a message payload. An ODataMessageReader can only be used once to read a payload for a given message."
         /// </summary>
         internal static string ODataMessageReader_ReaderAlreadyUsed {
@@ -1906,6 +2183,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The parameter '{0}' is specified with a non-null value, but no metadata is available for the reader. The entity set can only be specified if metadata is made available to the reader."
+        /// </summary>
+        internal static string ODataMessageReader_EntitySetSpecifiedWithoutMetadata(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_EntitySetSpecifiedWithoutMetadata,p0);
+        }
+
+        /// <summary>
         /// A string like "The parameter '{0}' is specified with a non-null value, but no metadata is available for the reader. The function import can only be specified if metadata is made available to the reader."
         /// </summary>
         internal static string ODataMessageReader_FunctionImportSpecifiedWithoutMetadata(object p0) {
@@ -1913,10 +2197,26 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The producing function import '{0}' for a collection reader has the return type '{1}'. Only function imports returning collections of primitive or complex values can be specified as the producing function import for a collection reader."
+        /// </summary>
+        internal static string ODataMessageReader_ProducingFunctionImportNonCollectionType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_ProducingFunctionImportNonCollectionType,p0,p1);
+        }
+
+        /// <summary>
         /// A string like "The expected type for a collection reader is of kind '{0}'. Only types of Primitive or ComplexType kind can be specified as the expected type for a collection reader."
         /// </summary>
         internal static string ODataMessageReader_ExpectedCollectionTypeWrongKind(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_ExpectedCollectionTypeWrongKind,p0);
+        }
+
+        /// <summary>
+        /// A string like "The expected type for property reading is of entity collection kind. Top-level properties can only be of primitive, complex, primitive collection or complex collection kind."
+        /// </summary>
+        internal static string ODataMessageReader_ExpectedPropertyTypeEntityCollectionKind {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_ExpectedPropertyTypeEntityCollectionKind);
+            }
         }
 
         /// <summary>
@@ -2012,6 +2312,13 @@ namespace Microsoft.Data.OData {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_ParameterPayloadInResponse);
             }
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' with singleton cardinality on type '{1}' was specified for reading a collection of entity reference links. A navigation property with collection cardinality has to be provided."
+        /// </summary>
+        internal static string ODataMessageReader_SingletonNavigationPropertyForEntityReferenceLinks(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMessageReader_SingletonNavigationPropertyForEntityReferenceLinks,p0,p1);
         }
 
         /// <summary>
@@ -2155,13 +2462,6 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string ODataJsonReaderUtils_MultipleErrorPropertiesWithSameName(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonReaderUtils_MultipleErrorPropertiesWithSameName,p0);
-        }
-
-        /// <summary>
-        /// A string like "The '{0}' property of an operation '{1}' in '{2}' cannot have a null value."
-        /// </summary>
-        internal static string ODataJsonReaderUtils_OperationPropertyCannotBeNull(object p0, object p1, object p2) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonReaderUtils_OperationPropertyCannotBeNull,p0,p1,p2);
         }
 
         /// <summary>
@@ -2370,31 +2670,10 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "Found a node of type '{1}' when reading an item in the array value of the '{0}' property; however, a node of type 'StartObject' was expected. The items in the array value for the '{0}' property in the '__metadata' value of an entry must be object values."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_OperationMetadataArrayExpectedAnObject(object p0, object p1) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_OperationMetadataArrayExpectedAnObject,p0,p1);
-        }
-
-        /// <summary>
         /// A string like "Found a node of type '{1}' when starting to read the property value, however a node of type 'StartObject' was expected. The '{0}' property of an entry metadata must have an object value. "
         /// </summary>
         internal static string ODataJsonEntryAndFeedDeserializer_PropertyInEntryMustHaveObjectValue(object p0, object p1) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_PropertyInEntryMustHaveObjectValue,p0,p1);
-        }
-
-        /// <summary>
-        /// A string like "Found a node of type '{1}' when starting to read the value of the '{0}' property; however, a node of type 'StartArray' was expected. The value of the '{0}' property in the __metadata object of an entry must be an array value."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_MetadataMustHaveArrayValue(object p0, object p1) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_MetadataMustHaveArrayValue,p0,p1);
-        }
-
-        /// <summary>
-        /// A string like "The '{0}' property of an entry metadata can only have one property for each distinct metadata; however, a duplicate of metadata '{1}' was found."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_RepeatMetadataValue(object p0, object p1) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_RepeatMetadataValue,p0,p1);
         }
 
         /// <summary>
@@ -2412,33 +2691,72 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "Multiple '{0}' properties were found for an operation '{1}' in '{2}' object. In OData, an operation can have at most one '{0}' property."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_MultipleOptionalPropertiesInOperation(object p0, object p1, object p2) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_MultipleOptionalPropertiesInOperation,p0,p1,p2);
-        }
-
-        /// <summary>
-        /// A string like "Multiple 'target' properties were found for an operation '{0}' in '{1}' object. In OData, an operation must have exactly one 'target' property."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_MultipleTargetPropertiesInOperation(object p0, object p1) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_MultipleTargetPropertiesInOperation,p0,p1);
-        }
-
-        /// <summary>
-        /// A string like "The 'target' property was not found in an operation '{0}' in '{1}' object. In OData, an operation must have exactly one 'target' property."
-        /// </summary>
-        internal static string ODataJsonEntryAndFeedDeserializer_OperationMissingTargetProperty(object p0, object p1) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_OperationMissingTargetProperty,p0,p1);
-        }
-
-        /// <summary>
         /// A string like "A stream property was found in a JSON request payload. Stream properties are only supported in responses."
         /// </summary>
         internal static string ODataJsonEntryAndFeedDeserializer_StreamPropertyInRequest {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonEntryAndFeedDeserializer_StreamPropertyInRequest);
             }
+        }
+
+        /// <summary>
+        /// A string like "An annotation group with a null or empty name was found for an entry. In OData, annotation groups must have a non-null, non-empty name that is unique across the entire payload."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_AnnotationGroupWithoutName {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_AnnotationGroupWithoutName);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An annotation group member with an empty name was found for the annotation group with name '{0}'. In OData, annotation group members must have a non-null, non-empty names."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberWithoutName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberWithoutName,p0);
+        }
+
+        /// <summary>
+        /// A string like "An annotation group member with name '{0}' in annotation group '{1}' has an invalid value. In OData, annotation group member values must be strings; values of type '{2}' are not supported."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberWithInvalidValue(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberWithInvalidValue,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "A JSON Light annotation group was detected when writing a request payload. In OData, JSON Light annotation groups are only supported in responses."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_AnnotationGroupInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_AnnotationGroupInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An annotation group member with name '{0}' in annotation group '{1}' is not an annotation. In OData, JSON Light annotation groups can only contain instance and property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberMustBeAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_AnnotationGroupMemberMustBeAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotation groups with name '{0}' were found in the payload. In OData, annotation group names must be unique for the entire payload and the same annotation group instance has to be used for its declaration and when referencing it."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_DuplicateAnnotationGroup(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_DuplicateAnnotationGroup,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple operations have the same 'Metadata' property value of '{0}'. The 'Target' property value of these operations must be set to a non-null value."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_ActionsAndFunctionsGroupMustSpecifyTarget(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_ActionsAndFunctionsGroupMustSpecifyTarget,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple operations have the same 'Metadata' property value of '{0}' and the same 'Target' property value of '{1}'. When multiple operations have the same 'Metadata' property value, their 'Target' property values must be unique."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedSerializer_ActionsAndFunctionsGroupMustNotHaveDuplicateTarget(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedSerializer_ActionsAndFunctionsGroupMustNotHaveDuplicateTarget,p0,p1);
         }
 
         /// <summary>
@@ -2458,8 +2776,8 @@ namespace Microsoft.Data.OData {
         /// <summary>
         /// A string like "A property with name '{0}' was found in the error value of a top-level error. In OData, a top-level error value can only have properties with name 'code', 'message', or 'innererror'."
         /// </summary>
-        internal static string ODataJsonErrorDeserializer_TopLevelErrorValueWithInvalidProperty(object p0) {
-            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonErrorDeserializer_TopLevelErrorValueWithInvalidProperty,p0);
+        internal static string ODataVerboseJsonErrorDeserializer_TopLevelErrorValueWithInvalidProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataVerboseJsonErrorDeserializer_TopLevelErrorValueWithInvalidProperty,p0);
         }
 
         /// <summary>
@@ -2520,15 +2838,6 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "The value specified for the spatial property was not valid. You must specify a valid spatial value."
-        /// </summary>
-        internal static string ODataJsonPropertyAndValueDeserializer_CannotReadSpatialPropertyValue {
-            get {
-                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonPropertyAndValueDeserializer_CannotReadSpatialPropertyValue);
-            }
-        }
-
-        /// <summary>
         /// A string like "The 'type' property value '{0}' is not valid. The type name can only be specified when the primitive property is a spatial property. Please make sure that the type name is either a spatial type name or a non-primitive type name."
         /// </summary>
         internal static string ODataJsonPropertyAndValueDeserializer_InvalidPrimitiveTypeName(object p0) {
@@ -2583,6 +2892,13 @@ namespace Microsoft.Data.OData {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataCollectionReaderCore_AsyncCallOnSyncReader);
             }
+        }
+
+        /// <summary>
+        /// A string like "The current state of the collection reader is '{0}'; however, the expected item type of a collection reader can only be set in state '{1}'."
+        /// </summary>
+        internal static string ODataCollectionReaderCore_ExpectedItemTypeSetInInvalidState(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataCollectionReaderCore_ExpectedItemTypeSetInInvalidState,p0,p1);
         }
 
         /// <summary>
@@ -2674,7 +2990,7 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "When trying to read the start of a collection parameter value, a node of type '{0}' with the value '{1}' was read from the JSON reader; however, a 'StartArray' node or 'null' was expected."
+        /// A string like "When trying to read a null collection parameter value in verbose JSON, a node of type '{0}' with the value '{1}' was read from the JSON reader; however, a 'null' value was expected."
         /// </summary>
         internal static string ODataJsonParameterReader_NullCollectionExpected(object p0, object p1) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonParameterReader_NullCollectionExpected,p0,p1);
@@ -2814,7 +3130,7 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "Type name '{0}' is an invalid collection type name; a collection type name must be in the format 'Collection(<itemTypeName>)'."
+        /// A string like "Type name '{0}' is an invalid collection type name; a collection type name must be in the format 'Collection(&lt;itemTypeName&gt;)'."
         /// </summary>
         internal static string ValidationUtils_InvalidCollectionTypeName(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ValidationUtils_InvalidCollectionTypeName,p0);
@@ -3004,6 +3320,22 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "Encountered a property '{0}' that was expected to be a reference to a location in the $metadata document but does not contain a '#' character or is otherwise not a valid metadata reference property. A metadata reference property must contain a '#' and be a valid absolute URI or begin with a '#' and be a valid URI fragment."
+        /// </summary>
+        internal static string ValidationUtils_InvalidMetadataReferenceProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ValidationUtils_InvalidMetadataReferenceProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "An ODataFeed without an ID was detected; in OData, a Feed must have a non-null, non-empty ID value."
+        /// </summary>
+        internal static string ODataAtomWriter_FeedsMustHaveNonEmptyId {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomWriter_FeedsMustHaveNonEmptyId);
+            }
+        }
+
+        /// <summary>
         /// A string like "The 'ODataEntry.Properties' enumerable contains a null item. This enumerable cannot contain null items."
         /// </summary>
         internal static string WriterValidationUtils_PropertyMustNotBeNull {
@@ -3022,20 +3354,18 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
-        /// A string like "No TypeName was found for an ODataComplexValue of an open property or an ODataEntry, even though metadata was specified. If a model is passed to the writer, each complex value on an open property and entry must have a type name."
+        /// A string like "A top level property with name '{0}' and a producing function import with name '{1}' is being written. If the producing function import is specified the property name must be either null or must match the function import name."
+        /// </summary>
+        internal static string WriterValidationUtils_PropertyNameDoesntMatchFunctionImportName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_PropertyNameDoesntMatchFunctionImportName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "No TypeName was found for an ODataComplexValue of an open property, ODataEntry or custom instance annotation, even though metadata was specified. If a model is passed to the writer, each complex value on an open property, entry or custom instance annotation must have a type name."
         /// </summary>
         internal static string WriterValidationUtils_MissingTypeNameWithMetadata {
             get {
                 return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_MissingTypeNameWithMetadata);
-            }
-        }
-
-        /// <summary>
-        /// A string like "An ODataFeed without an ID was detected; in OData, a Feed must have a non-null, non-empty ID value."
-        /// </summary>
-        internal static string WriterValidationUtils_FeedsMustHaveNonEmptyId {
-            get {
-                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_FeedsMustHaveNonEmptyId);
             }
         }
 
@@ -3223,6 +3553,36 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string WriterValidationUtils_StreamPropertyInRequest(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_StreamPropertyInRequest,p0);
+        }
+
+        /// <summary>
+        /// A string like "The metadata document URI '{0}' specified in ODataMessageWriterSettings.MetadataDocumentUri is invalid; it must be either null or an absolute URI."
+        /// </summary>
+        internal static string WriterValidationUtils_MessageWriterSettingsMetadataDocumentUriMustBeNullOrAbsolute(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_MessageWriterSettingsMetadataDocumentUriMustBeNullOrAbsolute,p0);
+        }
+
+        /// <summary>
+        /// A string like "The ODataNavigationLink.Url property on an navigation link '{0}' is null. The ODataNavigationLink.Url property must be set to a non-null value that represents the entity or entities the navigation link references."
+        /// </summary>
+        internal static string WriterValidationUtils_NavigationLinkMustSpecifyUrl(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_NavigationLinkMustSpecifyUrl,p0);
+        }
+
+        /// <summary>
+        /// A string like "The ODataNavigationLink.IsCollection property on a navigation link '{0}' is null. The ODataNavigationLink.IsCollection property must be specified when writing a link into a request."
+        /// </summary>
+        internal static string WriterValidationUtils_NavigationLinkMustSpecifyIsCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_NavigationLinkMustSpecifyIsCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "A JSON Padding function was specified on ODataMessageWriterSettings when trying to write a request message. JSON Padding is only for writing responses."
+        /// </summary>
+        internal static string WriterValidationUtils_MessageWriterSettingsJsonPaddingOnRequestMessage {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.WriterValidationUtils_MessageWriterSettingsJsonPaddingOnRequestMessage);
+            }
         }
 
         /// <summary>
@@ -3457,6 +3817,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "Writing null value for the instance annotation '{0}' is not allowed. The instance annotation '{0}' has the expected type '{1}[Nullable=False]'."
+        /// </summary>
+        internal static string ODataAtomPropertyAndValueSerializer_NullValueNotAllowedForInstanceAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomPropertyAndValueSerializer_NullValueNotAllowedForInstanceAnnotation,p0,p1);
+        }
+
+        /// <summary>
         /// A string like "Only collection properties that contain primitive types or complex types are supported."
         /// </summary>
         internal static string EdmLibraryExtensions_CollectionItemCanBeOnlyPrimitiveOrComplex {
@@ -3612,6 +3979,31 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "Encountered an 'annotation' element inside a nested feed. Annotations are not currently supported for nested feeds."
+        /// </summary>
+        internal static string ODataAtomEntryAndFeedDeserializer_EncounteredAnnotationInNestedFeed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomEntryAndFeedDeserializer_EncounteredAnnotationInNestedFeed);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered a 'Delta Link' element inside a nested feed. Delta Links are not supported for nested feeds."
+        /// </summary>
+        internal static string ODataAtomEntryAndFeedDeserializer_EncounteredDeltaLinkInNestedFeed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomEntryAndFeedDeserializer_EncounteredDeltaLinkInNestedFeed);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered an 'annotation' element with a 'target' attribute value of '{0}' and a term name of '{1}'. When an 'annotation' element occurs as a direct child of an 'entry' or 'feed' element, it must have either no 'target' attribute or a 'target' attribute with a value of '.'."
+        /// </summary>
+        internal static string ODataAtomEntryAndFeedDeserializer_AnnotationWithNonDotTarget(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomEntryAndFeedDeserializer_AnnotationWithNonDotTarget,p0,p1);
+        }
+
+        /// <summary>
         /// A string like "A root element with name '{0}' was found in namespace '{1}'. The root element of a service document must be named 'service' and it must belong to the 'http://www.w3.org/2007/app' namespace."
         /// </summary>
         internal static string ODataAtomServiceDocumentDeserializer_ServiceDocumentRootElementWrongNameOrNamespace(object p0, object p1) {
@@ -3751,6 +4143,13 @@ namespace Microsoft.Data.OData {
         }
 
         /// <summary>
+        /// A string like "The specified resource collection name '{0}' does not match the specified title '{1}' as set in AtomResourceCollectionMetadata.Title."
+        /// </summary>
+        internal static string ODataAtomServiceDocumentMetadataSerializer_ResourceCollectionNameAndTitleMismatch(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAtomServiceDocumentMetadataSerializer_ResourceCollectionNameAndTitleMismatch,p0,p1);
+        }
+
+        /// <summary>
         /// A string like "An invalid item type kind '{0}' was found. Items in a collection can only be of type kind 'Primitive' or 'Complex', but not of type kind '{0}'."
         /// </summary>
         internal static string CollectionWithoutExpectedTypeValidator_InvalidItemTypeKind(object p0) {
@@ -3790,6 +4189,2907 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string MetadataUtils_ResolveTypeName(object p0) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataUtils_ResolveTypeName,p0);
+        }
+
+        /// <summary>
+        /// A string like "The type '{0}' was found for a primitive value. In OData, the type '{0}' is not a supported primitive type."
+        /// </summary>
+        internal static string EdmValueUtils_UnsupportedPrimitiveType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_UnsupportedPrimitiveType,p0);
+        }
+
+        /// <summary>
+        /// A string like "Incompatible primitive type kinds were found. The type '{0}' was found to be of kind '{2}' instead of the expected kind '{1}'."
+        /// </summary>
+        internal static string EdmValueUtils_IncorrectPrimitiveTypeKind(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_IncorrectPrimitiveTypeKind,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Incompatible primitive type kinds were found. Found type kind '{0}' instead of the expected kind '{1}'."
+        /// </summary>
+        internal static string EdmValueUtils_IncorrectPrimitiveTypeKindNoTypeName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_IncorrectPrimitiveTypeKindNoTypeName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A value with primitive kind '{0}' cannot be converted into a primitive object value."
+        /// </summary>
+        internal static string EdmValueUtils_CannotConvertTypeToClrValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_CannotConvertTypeToClrValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "The property '{0}' is not declared on the non-open type '{1}'."
+        /// </summary>
+        internal static string ODataEdmStructuredValue_UndeclaredProperty(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataEdmStructuredValue_UndeclaredProperty,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotations for term '{0}' were found on element '{1}'. Only a single annotation for the term '{0}' can be specified."
+        /// </summary>
+        internal static string ODataModelAnnotationEvaluator_AmbiguousAnnotationTerm(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataModelAnnotationEvaluator_AmbiguousAnnotationTerm,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple annotations for term '{0}' with qualifier '{1}' were found on element '{2}'. Only a single annotation for the term '{0}' with the qualifier '{1}' can be specified."
+        /// </summary>
+        internal static string ODataModelAnnotationEvaluator_AmbiguousAnnotationTermWithQualifier(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataModelAnnotationEvaluator_AmbiguousAnnotationTermWithQualifier,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "An annotation for term '{0}' with an invalid qualifier '{1}' was found on element '{2}'. Only a single annotation for the term '{0}' without any qualifier can be specified."
+        /// </summary>
+        internal static string ODataModelAnnotationEvaluator_AnnotationTermWithInvalidQualifier(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataModelAnnotationEvaluator_AnnotationTermWithInvalidQualifier,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "An annotation for term '{0}' with an invalid qualifier '{1}' was found on element '{2}'. A single annotation for the term '{0}' with the qualifier '{3}' is expected."
+        /// </summary>
+        internal static string ODataModelAnnotationEvaluator_AnnotationTermWithUnsupportedQualifier(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataModelAnnotationEvaluator_AnnotationTermWithUnsupportedQualifier,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The entity set '{0}' doesn't have the 'OData.EntitySetUri' annotation. This annotation is required."
+        /// </summary>
+        internal static string ODataMetadataBuilder_MissingEntitySetUri(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMetadataBuilder_MissingEntitySetUri,p0);
+        }
+
+        /// <summary>
+        /// A string like "The entity set '{0}' has a URI '{1}' which has no path segments. An entity set URI suffix cannot be appended to a URI without path segments."
+        /// </summary>
+        internal static string ODataMetadataBuilder_MissingSegmentForEntitySetUriSuffix(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMetadataBuilder_MissingSegmentForEntitySetUriSuffix,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Neither the 'OData.EntityInstanceUri' nor the 'OData.EntitySetUriSuffix' annotation was found for entity set '{0}'. One of these annotations is required."
+        /// </summary>
+        internal static string ODataMetadataBuilder_MissingEntityInstanceUri(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataMetadataBuilder_MissingEntityInstanceUri,p0);
+        }
+
+        /// <summary>
+        /// A string like "The entity type '{0}' is not compatible with the base type '{1}' of the provided entity set '{2}'. When an entity type is specified for an OData feed or entry reader, it has to be the same or a subtype of the base type of the specified entity set."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_EntityTypeMustBeCompatibleWithEntitySetBaseType(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_EntityTypeMustBeCompatibleWithEntitySetBaseType,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The ODataMessageReaderSettings used to read a JSON Light payload do not specify a metadata document URI. For reading JSON Light payloads a metadata document URI is required."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_MetadataDocumentUriMissing {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_MetadataDocumentUriMissing);
+            }
+        }
+
+        /// <summary>
+        /// A string like "ODataMessageReader.DetectPayloadKind was called for a request payload. Payload kind detection is only supported for responses in JSON Light."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_PayloadKindDetectionForRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_PayloadKindDetectionForRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The parameter '{0}' is specified with a null value. For JSON Light, the '{0}' argument to the 'CreateParameterReader' method cannot be null."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_FunctionImportCannotBeNullForCreateParameterReader(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_FunctionImportCannotBeNullForCreateParameterReader,p0);
+        }
+
+        /// <summary>
+        /// A string like "Parsing JSON Light feeds or entries in requests without entity set is not supported. Pass in the entity set as a parameter to ODataMessageReader.CreateODataEntryReader or ODataMessageReader.CreateODataFeedReader method."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_NoEntitySetForRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_NoEntitySetForRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An attempt to read a collection request payload without specifying a producing function import or collection item type was detected. When reading collection payloads in requests, a producing function import or expected item type has to be provided."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_FunctionImportOrItemTypeRequiredForCollectionReaderInRequests {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_FunctionImportOrItemTypeRequiredForCollectionReaderInRequests);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An attempt to read an entity reference link in a request without specifying a navigation property was detected. When reading entity reference link payloads in requests, a navigation property has to be provided."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_NavigationPropertyRequiredForReadEntityReferenceLinkInRequests {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_NavigationPropertyRequiredForReadEntityReferenceLinkInRequests);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Parsing JSON Light payloads without a model is only supported for error payloads."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_ModelRequiredForReading {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_ModelRequiredForReading);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The 'BaseUri' on the 'ODataMessageReaderSettings' must be set to a non-null absolute URI to read JSON Light format."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_BaseUriMustBeNonNullAndAbsolute {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_BaseUriMustBeNonNullAndAbsolute);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An attempt to read a collection request payload without specifying a collection item type was detected. When reading collection payloads in requests, an expected item type has to be provided."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_ItemTypeRequiredForCollectionReaderInRequests {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_ItemTypeRequiredForCollectionReaderInRequests);
+            }
+        }
+
+        /// <summary>
+        /// A string like "In JSON the item type must be specified when creating a collection writer."
+        /// </summary>
+        internal static string ODataJsonLightInputContext_NoItemTypeSpecified {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightInputContext_NoItemTypeSpecified);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The required instance annotation 'odata.metadata' was not found at the beginning of a response payload."
+        /// </summary>
+        internal static string ODataJsonLightDeserializer_MetadataLinkNotFoundAsFirstProperty {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightDeserializer_MetadataLinkNotFoundAsFirstProperty);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The required property '{0}' was not found at the expected position in the payload. Instead, found a property named '{1}'."
+        /// </summary>
+        internal static string ODataJsonLightDeserializer_RequiredPropertyNotFound(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightDeserializer_RequiredPropertyNotFound,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The annotation '{0}' was targeting the instance annotation '{1}'. Only the '{2}' annotation is allowed to target an instance annotation."
+        /// </summary>
+        internal static string ODataJsonLightDeserializer_OnlyODataTypeAnnotationCanTargetInstanceAnnotation(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightDeserializer_OnlyODataTypeAnnotationCanTargetInstanceAnnotation,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The annotation '{0}' is found targeting the instance annotation '{1}'. However the value for the instance annotation '{1}' is not found immediately after. In JSON Light, an annotation targeting an instance annotation must be immediately followed by the value of the targeted instance annotation."
+        /// </summary>
+        internal static string ODataJsonLightDeserializer_AnnotationTargetingInstanceAnnotationWithoutValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightDeserializer_AnnotationTargetingInstanceAnnotationWithoutValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An attempt to write an entity reference link inside a navigation link after a feed has been written inside the same navigation link in a request was detected. In JSON Light requests, all entity reference links inside a navigation link have to be written before all feeds inside the same navigation link."
+        /// </summary>
+        internal static string ODataJsonLightWriter_EntityReferenceLinkAfterFeedInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightWriter_EntityReferenceLinkAfterFeedInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The ODataFeed.InstanceAnnotations collection must be empty for expanded feeds. Custom instance annotations are not supported on expanded feeds."
+        /// </summary>
+        internal static string ODataJsonLightWriter_InstanceAnnotationNotSupportedOnExpandedFeed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightWriter_InstanceAnnotationNotSupportedOnExpandedFeed);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The ODataMessageWriterSettings used to write a JSON Light payload do not specify a metadata document URI. For writing JSON Light payloads a metadata document URI is required."
+        /// </summary>
+        internal static string ODataJsonLightOutputContext_MetadataDocumentUriMissing {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightOutputContext_MetadataDocumentUriMissing);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Neither an expected type nor a type name in the OData object model was provided for a complex value. When writing a request payload, either an expected type or a type name has to be specified."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueSerializer_NoExpectedTypeOrTypeNameSpecifiedForComplexValueRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueSerializer_NoExpectedTypeOrTypeNameSpecifiedForComplexValueRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Neither an expected type nor a type name in the OData object model was provided for a collection property. When writing a request payload, either an expected type or a type name has to be specified."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueSerializer_NoExpectedTypeOrTypeNameSpecifiedForCollectionValueInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueSerializer_NoExpectedTypeOrTypeNameSpecifiedForCollectionValueInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a resource collection without a name. When writing a service document in JSON Light, the Name property of a resource collection must not be null or empty."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentSerializer_ResourceCollectionMustSpecifyName {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentSerializer_ResourceCollectionMustSpecifyName);
+            }
+        }
+
+        /// <summary>
+        /// A string like "When writing a JSON response, a user model must be specified and the entity set and entity type must be passed to the ODataMessageWriter.CreateEntryWriter method or the ODataFeedAndEntrySerializationInfo must be set on the ODataEntry or ODataFeed that is being writen."
+        /// </summary>
+        internal static string ODataFeedAndEntryTypeContext_MetadataOrSerializationInfoMissing {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataFeedAndEntryTypeContext_MetadataOrSerializationInfoMissing);
+            }
+        }
+
+        /// <summary>
+        /// A string like "When writing a JSON response in full metadata mode with ODataMessageWriterSettings.AutoComputePayloadMetadataInJson set to true, a user model must be specified and the entity set and entity type must be passed to the ODataMessageWriter.CreateEntryWriter method or the ODataEntry.TypeName must be set."
+        /// </summary>
+        internal static string ODataFeedAndEntryTypeContext_ODataEntryTypeNameMissing {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataFeedAndEntryTypeContext_ODataEntryTypeNameMissing);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The base type '{0}' of the entity set specified for writing a JSON Light payload is not assignable from the specified entity type '{1}'. When an entity type is specified it has to be the same or derived from the base type of the entity set."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriBuilder_ValidateDerivedType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriBuilder_ValidateDerivedType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The collection type name for the top level collection is unknown. When writing a JSON response, the item type must be passed to the ODataMessageWriter.CreateCollectionWriter method or the ODataCollectionStartSerializationInfo must be set on the ODataCollectionStart."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriBuilder_TypeNameMissingForTopLevelCollectionWhenWritingResponsePayload {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriBuilder_TypeNameMissingForTopLevelCollectionWhenWritingResponsePayload);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The entity set name or navigation property name for the top level entity reference link is unknown. When writing a JSON response, the entity set and navigation property must be passed to the ODataMessageWriter.WriteEntityReferenceLink method or the ODataEntityReferenceLinkSerializationInfo must be set on the ODataEntityReferenceLink."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriBuilder_EntitySetOrNavigationPropertyMissingForTopLevelEntityReferenceLinkResponse {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriBuilder_EntitySetOrNavigationPropertyMissingForTopLevelEntityReferenceLinkResponse);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The entity set name or navigation property name for the top level entity reference link collection is unknown. When writing a JSON response, the entity set and navigation property must be passed to the ODataMessageWriter.WriteEntityReferenceLinks method or the ODataEntityReferenceLinksSerializationInfo must be set on the ODataEntityReferenceLinks."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriBuilder_EntitySetOrNavigationPropertyMissingForTopLevelEntityReferenceLinksResponse {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriBuilder_EntitySetOrNavigationPropertyMissingForTopLevelEntityReferenceLinksResponse);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The annotation '{0}' was found. This annotation is either not recognized or not expected at the current position."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedAnnotationProperties(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedAnnotationProperties,p0);
+        }
+
+        /// <summary>
+        /// A string like "The property '{0}' has a property annotation '{1}'. This annotation is either not recognized or not expected at the current position."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An OData property annotation '{0}' was found. This property annotation is either not recognized or not expected at the current position."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedODataPropertyAnnotation(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedODataPropertyAnnotation,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property with name '{0}' was found. This property is either not recognized or not expected at the current position."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "No top-level properties were found. A top-level property or collection in JSON Light must be represented as a JSON object with exactly one property which is not an annotation."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_InvalidTopLevelPropertyPayload {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_InvalidTopLevelPropertyPayload);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A top-level property with name '{0}' was found in the payload; however, property and collection payloads must always have a top-level property with name '{1}'."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_InvalidTopLevelPropertyName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_InvalidTopLevelPropertyName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The 'odata.type' instance annotation value '{0}' is not a valid type name. The value of the 'odata.type' instance annotation must be a non-empty string."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_InvalidTypeName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_InvalidTypeName,p0);
+        }
+
+        /// <summary>
+        /// A string like "The 'odata.type' instance annotation value '{0}' is not valid. The type name can only be specified when the primitive property is a spatial property. Please make sure that the type name is either a spatial type name or a non-primitive type name."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_InvalidPrimitiveTypeName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_InvalidPrimitiveTypeName,p0);
+        }
+
+        /// <summary>
+        /// A string like "One or more property annotations for property '{0}' were found in the top-level property or collection payload without the property to annotate. Top-level property and collection payloads must contain a single property, with optional annotations for this property."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_TopLevelPropertyAnnotationWithoutProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_TopLevelPropertyAnnotationWithoutProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "One or more property annotations for property '{0}' were found in the complex value without the property to annotate. Complex values must only contain property annotations for existing properties."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_ComplexValuePropertyAnnotationWithoutProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_ComplexValuePropertyAnnotationWithoutProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "A complex property with an '{0}' property annotation was found. Complex properties must not have the '{0}' property annotation, instead the '{0}' should be specified as an instance annotation in the complex value."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_ComplexValueWithPropertyTypeAnnotation(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_ComplexValueWithPropertyTypeAnnotation,p0);
+        }
+
+        /// <summary>
+        /// A string like "The 'odata.type' instance annotation in a complex object is not the first property of the object. In OData, the 'odata.type' instance annotation must be the first property of the complex object."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_ComplexTypeAnnotationNotFirst {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_ComplexTypeAnnotationNotFirst);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The property '{0}' has a property annotation '{1}'. Primitive, complex, collection or open properties can only have an 'odata.type' property annotation."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedDataPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedDataPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The property with name '{0}' was found after the data property with name '{1}'. If a type is specified for a data property, it must appear before the data property."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_TypePropertyAfterValueProperty(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_TypePropertyAfterValueProperty,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An '{0}' annotation was read inside a JSON object representing a primitive value; type annotations for primitive values have to be property annotations of the owning property."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_ODataTypeAnnotationInPrimitiveValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_ODataTypeAnnotationInPrimitiveValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A top-level property with an invalid primitive null value was found. In OData, top-level properties with null value have to be serialized as JSON object with an '{0}' annotation that has the value '{1}'."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_TopLevelPropertyWithPrimitiveNullValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_TopLevelPropertyWithPrimitiveNullValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered a metadata reference property '{0}' in a scope other than an entry. In OData, a property name with a '#' character indicates a reference into the metadata and is only supported for describing operations bound to an entry."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_UnexpectedMetadataReferenceProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_UnexpectedMetadataReferenceProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "The property with name '{0}' was found in a null payload. In OData, no properties or OData annotations can appear in a null payload."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_NoPropertyAndAnnotationAllowedInNullPayload(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_NoPropertyAndAnnotationAllowedInNullPayload,p0);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the null value; however the payload is not a null value payload."
+        /// </summary>
+        internal static string ODataJsonLightPropertyAndValueDeserializer_EdmNullInMetadataUriWithoutNullValueInPayload(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightPropertyAndValueDeserializer_EdmNullInMetadataUriWithoutNullValueInPayload,p0);
+        }
+
+        /// <summary>
+        /// A string like "The value specified for the spatial property was not valid. You must specify a valid spatial value."
+        /// </summary>
+        internal static string ODataJsonReaderCoreUtils_CannotReadSpatialPropertyValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonReaderCoreUtils_CannotReadSpatialPropertyValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' instance or property annotation has a null value. In OData, the '{0}' instance or property annotation must have a non-null string value."
+        /// </summary>
+        internal static string ODataJsonLightReaderUtils_AnnotationWithNullValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightReaderUtils_AnnotationWithNullValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "An '{0}' annotation was found with an invalid value. In OData, the only valid value for the '{0}' annotation is '{1}'."
+        /// </summary>
+        internal static string ODataJsonLightReaderUtils_InvalidValueForODataNullAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightReaderUtils_InvalidValueForODataNullAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The InstanceAnnotations collection has more than one instance annotations with the name '{0}'. All instance annotation names must be unique within the collection."
+        /// </summary>
+        internal static string JsonLightInstanceAnnotationWriter_DuplicateAnnotationNameInCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightInstanceAnnotationWriter_DuplicateAnnotationNameInCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' was found in a service document payload. Metadata URIs for service documents must not have a fragment."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_ServiceDocumentUriMustNotHaveFragment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_ServiceDocumentUriMustNotHaveFragment,p0);
+        }
+
+        /// <summary>
+        /// A string like "A null metadata URI was found in the payload. Metadata URIs must not be null."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_NullMetadataDocumentUri {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_NullMetadataDocumentUri);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' is not valid for the expected payload kind '{1}'."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_MetadataUriDoesNotMatchExpectedPayloadKind(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_MetadataUriDoesNotMatchExpectedPayloadKind,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the entity set or type '{1}'. However, no entity set or type with name '{1}' is declared in the metadata."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntitySetNameOrTypeName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntitySetNameOrTypeName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property '{1}' on type '{2}'. However, type '{2}' does not declare a property with name '{1}' and is not an open type. "
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidPropertyName(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidPropertyName,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' ends with the suffix '{1}'. However, a metadata URI containing an entity set and type cast must either have no suffix or end in '{2}'."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntityWithTypeCastUriSuffix(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntityWithTypeCastUriSuffix,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' includes a type cast to entity type '{1}'. However, no entity type '{1}' is declared in the metadata."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntityTypeInTypeCast(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntityTypeInTypeCast,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' includes a type cast to entity type '{1}'. However, the entity type '{1}' is not a subtype of the entity type '{2}' which is the base type of the entity set with name '{3}'."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_IncompatibleEntityTypeInTypeCast(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_IncompatibleEntityTypeInTypeCast,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' ends with the suffix '{1}'. However, a metadata URI for an entity reference link containing a collection navigation property must end in '{2}'."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntityReferenceLinkUriSuffix(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntityReferenceLinkUriSuffix,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the property with name '{1}'. However, a metadata URI for an entity reference link must reference a navigation property which '{1}' is not."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidPropertyForEntityReferenceLinkUri(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidPropertyForEntityReferenceLinkUri,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the singleton navigation property with name '{1}'. However, when a metadata URI for an entity reference link ends in '{2}' it must reference a collection navigation property."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidSingletonNavPropertyForEntityReferenceLinkUri(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidSingletonNavPropertyForEntityReferenceLinkUri,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' has a fragment with '{1}' parts. However, valid metadata URIs must have at most '{2}' parts."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_FragmentWithInvalidNumberOfParts(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_FragmentWithInvalidNumberOfParts,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the entity set or function import '{1}'. However, no entity set or function import with name '{1}' is declared in the metadata."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntitySetOrFunctionImportName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntitySetOrFunctionImportName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A '$select' query option was found for the payload kind '{0}'. In OData, a '$select' query option is only supported for payload kinds 'Entry' and 'Feed'."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidPayloadKindWithSelectQueryOption(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidPayloadKindWithSelectQueryOption,p0);
+        }
+
+        /// <summary>
+        /// A string like "No model was specified for the ODataMessageReader. A message reader requires a model for JSON Light payload to be specified in the ODataMessageReader constructor."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_NoModel {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_NoModel);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The IODataJsonLightModelResolver or IODataJsonLightModelResolverAsync returned a null or a core model. The model resolver must return a valid user model."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_ModelResolverReturnedNull {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_ModelResolverReturnedNull);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' has $links in an invalid position. The Metadata URI must specify the entity set, optional type segment, $links, a navigation property."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidAssociationLink(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidAssociationLink,p0);
+        }
+
+        /// <summary>
+        /// A string like "The metadata URI '{0}' references the entity set '{1}'. However, no entity set name '{1}' is declared in the metadata."
+        /// </summary>
+        internal static string ODataJsonLightMetadataUriParser_InvalidEntitySetName(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightMetadataUriParser_InvalidEntitySetName,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The 'odata.type' instance annotation in an entry object is preceded by an invalid property. In OData, the 'odata.type' instance annotation must be either the first property in the JSON object or the second if the 'odata.metadata' instance annotation is present."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_EntryTypeAnnotationNotFirst {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_EntryTypeAnnotationNotFirst);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' instance annotation in an entry object is preceded by a property or property annotation. In OData, the '{0}' instance annotation must be before any property or property annotation in an entry object."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_EntryInstanceAnnotationPrecededByProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_EntryInstanceAnnotationPrecededByProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the start of the content of a feed; however, a node of type 'StartArray' was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_CannotReadFeedContentStart(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_CannotReadFeedContentStart,p0);
+        }
+
+        /// <summary>
+        /// A string like "Did not find the required '{0}' property for the expected feed."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_ExpectedFeedPropertyNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_ExpectedFeedPropertyNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the entries of a feed; however, a node of type 'StartObject' or 'EndArray' was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_InvalidNodeTypeForItemsInFeed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_InvalidNodeTypeForItemsInFeed,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation for a property with name '{0}' was found when reading a top-level feed. No property annotations, only instance annotations are allowed when reading top-level feeds."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_InvalidPropertyAnnotationInTopLevelFeed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_InvalidPropertyAnnotationInTopLevelFeed,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property with name '{0}' was found when reading a top-level feed. No properties other than the feed property with name '{1}' are allowed."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_InvalidPropertyInTopLevelFeed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_InvalidPropertyInTopLevelFeed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation was found for a top-level feed; however, top-level feeds only support instance annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_FeedPropertyAnnotationForTopLevelFeed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_FeedPropertyAnnotationForTopLevelFeed);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A property '{0}' which only has property annotations in the payload but no property value is declared to be of type '{1}'. In OData, only navigation properties and named streams can be represented as properties without values."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_PropertyWithoutValueWithWrongType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_PropertyWithoutValueWithWrongType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A property '{0}' which only has property annotations in the payload but no property value is an open property. In OData, open property must be represented as a property with value."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_OpenPropertyWithoutValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_OpenPropertyWithoutValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A stream property was found in a JSON Light request payload. Stream properties are only supported in responses."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_StreamPropertyInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_StreamPropertyInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The stream property '{0}' has a property annotation '{1}'. Stream property can only have the 'odata.mediaEditLink', 'odata.mediaReadLink', 'odata.mediaETag' and 'odata.mediaContentType' property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedStreamPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedStreamPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A stream property '{0}' has a value in the payload. In OData, stream property must not have a value, it must only use property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_StreamPropertyWithValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_StreamPropertyWithValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' has a property annotation '{1}'. Deferred navigation links can only have the 'odata.navigationLinkUrl' and 'odata.associationLinkUrl' property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedDeferredLinkPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedDeferredLinkPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the contents of a resource reference navigation link; however, a 'StartObject' node or 'PrimitiveValue' node with null value was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_CannotReadSingletonNavigationPropertyValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_CannotReadSingletonNavigationPropertyValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the contents of an entity set reference navigation link; however, a 'StartArray' node was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_CannotReadCollectionNavigationPropertyValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_CannotReadCollectionNavigationPropertyValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A 'PrimitiveValue' node with non-null value was found when trying to read the value of a navigation property; however, a 'StartArray' node, a 'StartObject' node, or a 'PrimitiveValue' node with null value was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_CannotReadNavigationPropertyValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_CannotReadNavigationPropertyValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' has a property annotation '{1}'. Expanded entry navigation links can only have the 'odata.navigationLinkUrl' and 'odata.associationLinkUrl' property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedExpandedSingletonNavigationLinkPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedExpandedSingletonNavigationLinkPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' has a property annotation '{1}'. Expanded feed navigation links can only have the 'odata.navigationLinkUrl', 'odata.associationLinkUrl' and 'odata.nextLink' property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedExpandedCollectionNavigationLinkPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedExpandedCollectionNavigationLinkPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple property annotations '{0}' were found when reading the expanded navigation link '{1}'. Only a single property annotation '{0}' can be specified for an expanded navigation link."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_DuplicateExpandedFeedAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_DuplicateExpandedFeedAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation '{0}' was found after the property '{1}' it is annotating. Only the 'odata.nextLink' property annotation can be used after the property it is annotating."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedPropertyAnnotationAfterExpandedFeed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedPropertyAnnotationAfterExpandedFeed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An annotation group with a null or empty name was found for an entry. In OData, annotation groups must have a non-null, non-empty name that is unique across the whole payload."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupWithoutName {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupWithoutName);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An annotation group member with an empty name was found for the annotation group with name '{0}'. In OData, annotation group members must have a non-null, non-empty names."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupMemberWithoutName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupMemberWithoutName,p0);
+        }
+
+        /// <summary>
+        /// A string like "An annotation group member with name '{0}' in annotation group '{1}' has an invalid value. In OData, annotation group member values must be strings; values of type '{2}' are not supported."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupMemberWithInvalidValue(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupMemberWithInvalidValue,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "A JSON Light annotation group was detected when writing a request payload. In OData, JSON Light annotation groups are only supported in responses."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_AnnotationGroupInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' has a property annotation '{1}'. Navigation links in request payloads can only have the '{2}' property annotation."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_UnexpectedNavigationLinkInRequestPropertyAnnotation(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_UnexpectedNavigationLinkInRequestPropertyAnnotation,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "The resource reference navigation property '{0}' has a property annotation '{1}' with an array value. Resource reference navigation properties can only have a property annotation '{1}' with a string value."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_ArrayValueForSingletonBindPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_ArrayValueForSingletonBindPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The resource set reference navigation property '{0}' has a property annotation '{1}' with a string value. Resource set reference navigation properties can only have a property annotation '{1}' with an array value."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_StringValueForCollectionBindPropertyAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_StringValueForCollectionBindPropertyAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The value of '{0}' property annotation is an empty array. The '{0}' property annotation must have a non-empty array as its value."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_EmptyBindArray(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_EmptyBindArray,p0);
+        }
+
+        /// <summary>
+        /// A string like "The navigation property '{0}' has no expanded value and no '{1}' property annotation. Navigation property in request without expanded value must have the '{1}' property annotation."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_NavigationPropertyWithoutValueAndEntityReferenceLink(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_NavigationPropertyWithoutValueAndEntityReferenceLink,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The resource reference navigation property '{0}' has both the '{1}' property annotation as well as a value. Resource reference navigation properties can have either '{1}' property annotations or values, but not both."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_SingletonNavigationPropertyWithBindingAndValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_SingletonNavigationPropertyWithBindingAndValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An undeclared property '{0}' which only has property annotations in the payload but no property value was found in the payload. In OData, only declared navigation properties and declared named streams can be represented as properties without values."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_PropertyWithoutValueWithUnknownType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_PropertyWithoutValueWithUnknownType,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered the function import '{0}' which can not be resolved to an ODataAction or ODataFunction."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_FunctionImportIsNotActionOrFunction(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_FunctionImportIsNotActionOrFunction,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple '{0}' properties were found for an operation '{1}'. In OData, an operation can have at most one '{0}' property."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_MultipleOptionalPropertiesInOperation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_MultipleOptionalPropertiesInOperation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple 'target' properties were found for an operation '{0}'. In OData, an operation must have exactly one 'target' property."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_MultipleTargetPropertiesInOperation(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_MultipleTargetPropertiesInOperation,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple target bindings encountered for the operation '{0}' but the 'target' property was not found in an operation value. To differentiate between multiple target bindings, each operation value must have exactly one 'target' property."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_OperationMissingTargetProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_OperationMissingTargetProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "A metadata reference property was found in a JSON Light request payload. Metadata reference properties are only supported in responses."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_MetadataReferencePropertyInRequest {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_MetadataReferencePropertyInRequest);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An annotation group was found at an unexpected position in the payload. Annotation groups must be the first property of the object they are annotating and may not be nested."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_EncounteredAnnotationGroupInUnexpectedPosition {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_EncounteredAnnotationGroupInUnexpectedPosition);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered an entry with a type defined in an annotation group and in the entry body. The type of an entry may only be specified once."
+        /// </summary>
+        internal static string ODataJsonLightEntryAndFeedDeserializer_EntryTypeAlreadySpecified {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryAndFeedDeserializer_EntryTypeAlreadySpecified);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' property of the operation '{1}' cannot have a null value."
+        /// </summary>
+        internal static string ODataJsonLightValidationUtils_OperationPropertyCannotBeNull(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightValidationUtils_OperationPropertyCannotBeNull,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered a reference into metadata '{0}' which does not refer to the known metadata url '{1}'. Open metadata reference properties are not supported."
+        /// </summary>
+        internal static string ODataJsonLightValidationUtils_OpenMetadataReferencePropertyNotSupported(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightValidationUtils_OpenMetadataReferencePropertyNotSupported,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A relative URI value '{0}' was specified in the payload, but the {1} annotation is missing from the payload. The payload must only contain absolute URIs or the {1} annotation must be on the payload."
+        /// </summary>
+        internal static string ODataJsonLightDeserializer_RelativeUriUsedWithouODataMetadataAnnotation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightDeserializer_RelativeUriUsedWithouODataMetadataAnnotation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The {0} annotation is missing from the payload."
+        /// </summary>
+        internal static string ODataJsonLightEntryMetadataContext_MetadataAnnotationMustBeInPayload(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntryMetadataContext_MetadataAnnotationMustBeInPayload,p0);
+        }
+
+        /// <summary>
+        /// A string like "When trying to read the start of a collection, the expected collection property with name '{0}' was not found."
+        /// </summary>
+        internal static string ODataJsonLightCollectionDeserializer_ExpectedCollectionPropertyNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightCollectionDeserializer_ExpectedCollectionPropertyNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the items of a collection; however, a 'StartArray' node was expected."
+        /// </summary>
+        internal static string ODataJsonLightCollectionDeserializer_CannotReadCollectionContentStart(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightCollectionDeserializer_CannotReadCollectionContentStart,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property or annotation for a property with name '{0}' or an instance annotation with name '{0}' was found after reading the items of a top-level collection. No additional properties or annotations are allowed after the collection property."
+        /// </summary>
+        internal static string ODataJsonLightCollectionDeserializer_CannotReadCollectionEnd(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightCollectionDeserializer_CannotReadCollectionEnd,p0);
+        }
+
+        /// <summary>
+        /// A string like "An 'odata.type' annotation with value '{0}' was found for a top-level collection payload; however, top-level collections must specify a collection type."
+        /// </summary>
+        internal static string ODataJsonLightCollectionDeserializer_InvalidCollectionTypeName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightCollectionDeserializer_InvalidCollectionTypeName,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of type '{0}' was read from the JSON reader when trying to read the start of an entity reference link. In JSON Light, entity reference links must be objects."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_EntityReferenceLinkMustBeObjectValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_EntityReferenceLinkMustBeObjectValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation with name '{0}' was detected when reading an entity reference link; entity reference links do not support property annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_PropertyAnnotationForEntityReferenceLink(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_PropertyAnnotationForEntityReferenceLink,p0);
+        }
+
+        /// <summary>
+        /// A string like "An instance annotation with name '{0}' or a property annotation for the property with name '{0}' was found when reading an entity reference link. No OData property or instance annotations are allowed when reading entity reference links."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_InvalidAnnotationInEntityReferenceLink(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_InvalidAnnotationInEntityReferenceLink,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property with name '{0}' was found when reading an entity reference link. No properties other than the entity reference link property with name '{1}' are allowed."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_InvalidPropertyInEntityReferenceLink(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_InvalidPropertyInEntityReferenceLink,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The required property '{0}' for an entity reference link was not found."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_MissingEntityReferenceLinkProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_MissingEntityReferenceLinkProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple '{0}' properties were found in an entity reference link object; however, a single '{0}' property was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_MultipleUriPropertiesInEntityReferenceLink(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_MultipleUriPropertiesInEntityReferenceLink,p0);
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' property of an entity reference link object cannot have a null value."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_EntityReferenceLinkUrlCannotBeNull(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_EntityReferenceLinkUrlCannotBeNull,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation was found for entity reference links; however, entity reference links only support instance annotations."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_PropertyAnnotationForEntityReferenceLinks {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_PropertyAnnotationForEntityReferenceLinks);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A property with name '{0}' or a property annotation for a property with name '{0}' was found when trying to read a collection of entity reference links; however, a property with name '{1}' was expected."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_InvalidEntityReferenceLinksPropertyFound(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_InvalidEntityReferenceLinksPropertyFound,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A property annotation for a property with name '{0}' was found when reading an entity reference links payload. No property annotations, only instance annotations are allowed when reading entity reference links."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_InvalidPropertyAnnotationInEntityReferenceLinks(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_InvalidPropertyAnnotationInEntityReferenceLinks,p0);
+        }
+
+        /// <summary>
+        /// A string like "Did not find the required '{0}' property for an entity reference links payload."
+        /// </summary>
+        internal static string ODataJsonLightEntityReferenceLinkDeserializer_ExpectedEntityReferenceLinksPropertyNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightEntityReferenceLinkDeserializer_ExpectedEntityReferenceLinksPropertyNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' property of an operation '{1}' in '{2}' cannot have a null value."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_OperationPropertyCannotBeNull(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_OperationPropertyCannotBeNull,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Found a node of type '{1}' when starting to read the '{0}' operations value, however a node of type 'StartObject' was expected. The '{0}' operations value must have an object value. "
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_OperationsPropertyMustHaveObjectValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_OperationsPropertyMustHaveObjectValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' operations object can only have one property for each distinct metadata; however, a duplicate of metadata '{1}' was found."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_RepeatMetadataValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_RepeatMetadataValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Found a node of type '{1}' when starting to read the value of the '{0}' property in '{2}'; however, a node of type 'StartArray' was expected. The value of each property in the '{2}' operations object must be an array value."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_MetadataMustHaveArrayValue(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_MetadataMustHaveArrayValue,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Found a node of type '{1}' when reading an item in the array value of the '{0}' property; however, a node of type 'StartObject' was expected. The items in the array value for the '{0}' property in the '{2}' operations object must be object values."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_OperationMetadataArrayExpectedAnObject(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_OperationMetadataArrayExpectedAnObject,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Multiple '{0}' properties were found for an operation '{1}' in '{2}'. In OData, an operation can have at most one '{0}' property."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_MultipleOptionalPropertiesInOperation(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_MultipleOptionalPropertiesInOperation,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Multiple 'target' properties were found for an operation '{0}' in '{1}'. In OData, an operation must have exactly one 'target' property."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_MultipleTargetPropertiesInOperation(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_MultipleTargetPropertiesInOperation,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The 'target' property was not found in an operation '{0}' in '{1}'. In OData, an operation must have exactly one 'target' property."
+        /// </summary>
+        internal static string ODataJsonOperationsDeserializerUtils_OperationMissingTargetProperty(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonOperationsDeserializerUtils_OperationMissingTargetProperty,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple '{0}' properties were found in a service document. In OData, a service document must have exactly one '{0}' property."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_DuplicatePropertiesInServiceDocument(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_DuplicatePropertiesInServiceDocument,p0);
+        }
+
+        /// <summary>
+        /// A string like "Multiple '{0}' properties were found in a resource collection in a service document. In OData, a resource collection must have exactly one '{0}' property."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_DuplicatePropertiesInResourceCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_DuplicatePropertiesInResourceCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "No '{0}' property was found for a service document. In OData, a service document must have exactly one '{0}' property."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_MissingValuePropertyInServiceDocument(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_MissingValuePropertyInServiceDocument,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered a resource collection without a '{0}' property. In service documents, resource collections must contain a '{0}' property."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_MissingRequiredPropertyInResourceCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_MissingRequiredPropertyInResourceCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "An unrecognized property annotation '{0}' was found in a '{1}' object in a service document. OData property annotations are not allowed in workspaces."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationInServiceDocument(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationInServiceDocument,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An unrecognized instance annotation '{0}' was found in a '{1}' object in a service document. OData instance annotations are not allowed in workspaces."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_InstanceAnnotationInServiceDocument(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_InstanceAnnotationInServiceDocument,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An unrecognized property annotation '{0}' was found in a resource collection in a service document. OData property annotations are not allowed in resource collections."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationInResourceCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationInResourceCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "An unrecognized instance annotation '{0}' was found in a resource collection in a service document. OData instance annotations are not allowed in resource collections."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_InstanceAnnotationInResourceCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_InstanceAnnotationInResourceCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered unexpected property '{0}' in a resource collection. In service documents, resource collections may only have '{1}' and '{2}' properties."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_UnexpectedPropertyInResourceCollection(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_UnexpectedPropertyInResourceCollection,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Encountered unexpected property '{0}' in a service document. The top level object of a service document may only have a '{1}' property."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_UnexpectedPropertyInServiceDocument(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_UnexpectedPropertyInServiceDocument,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered a property annotation for the property '{0}' which wasn't immediately followed by the property. Property annotations must occur directly before the property being annotated."
+        /// </summary>
+        internal static string ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationWithoutProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightServiceDocumentDeserializer_PropertyAnnotationWithoutProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "An OData property annotation was found for a parameter payload; however, parameter payloads do not support OData property annotations."
+        /// </summary>
+        internal static string ODataJsonLightParameterDeserializer_PropertyAnnotationForParameters {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightParameterDeserializer_PropertyAnnotationForParameters);
+            }
+        }
+
+        /// <summary>
+        /// A string like "One or more property annotations for property '{0}' were found in a parameter payload without the property to annotate. Parameter payloads must not contain property annotations for properties that are not in the payload."
+        /// </summary>
+        internal static string ODataJsonLightParameterDeserializer_PropertyAnnotationWithoutPropertyForParameters(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightParameterDeserializer_PropertyAnnotationWithoutPropertyForParameters,p0);
+        }
+
+        /// <summary>
+        /// A string like "The parameter '{0}' is of the '{1}' primitive type, which is not supported in JSON Light."
+        /// </summary>
+        internal static string ODataJsonLightParameterDeserializer_UnsupportedPrimitiveParameterType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightParameterDeserializer_UnsupportedPrimitiveParameterType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "When trying to read a null collection parameter value in JSON Light, a node of type '{0}' with the value '{1}' was read from the JSON reader; however, a primitive 'null' value was expected."
+        /// </summary>
+        internal static string ODataJsonLightParameterDeserializer_NullCollectionExpected(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightParameterDeserializer_NullCollectionExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The parameter '{0}' is of an unsupported type kind '{1}'. Only primitive, complex, primitive collection and complex collection types are supported."
+        /// </summary>
+        internal static string ODataJsonLightParameterDeserializer_UnsupportedParameterTypeKind(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightParameterDeserializer_UnsupportedParameterTypeKind,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "When parsing a select clause a '*' segment was found before last segment of a property path. In OData, a '*' segment can only appear as last segment of a property path."
+        /// </summary>
+        internal static string SelectedPropertiesNode_StarSegmentNotLastSegment {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectedPropertiesNode_StarSegmentNotLastSegment);
+            }
+        }
+
+        /// <summary>
+        /// A string like "When parsing a select clause a '*' segment was found immediately after a type segment in a property path. In OData, a '*' segment cannot appear following a type segment."
+        /// </summary>
+        internal static string SelectedPropertiesNode_StarSegmentAfterTypeSegment {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectedPropertiesNode_StarSegmentAfterTypeSegment);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An OData property annotation '{0}' was found in an error payload; however, error payloads do not support OData property annotations."
+        /// </summary>
+        internal static string ODataJsonLightErrorDeserializer_PropertyAnnotationNotAllowedInErrorPayload(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightErrorDeserializer_PropertyAnnotationNotAllowedInErrorPayload,p0);
+        }
+
+        /// <summary>
+        /// A string like "An OData instance annotation '{0}' was found in an error payload; however, error payloads do not support OData instance annotations."
+        /// </summary>
+        internal static string ODataJsonLightErrorDeserializer_InstanceAnnotationNotAllowedInErrorPayload(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightErrorDeserializer_InstanceAnnotationNotAllowedInErrorPayload,p0);
+        }
+
+        /// <summary>
+        /// A string like "One or more property annotations for property '{0}' were found in an error payload without the property to annotate. Error payloads must not contain property annotations for properties that are not in the payload."
+        /// </summary>
+        internal static string ODataJsonLightErrorDeserializer_PropertyAnnotationWithoutPropertyForError(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightErrorDeserializer_PropertyAnnotationWithoutPropertyForError,p0);
+        }
+
+        /// <summary>
+        /// A string like "A property with name '{0}' was found in the error value of a top-level error. In OData, a top-level error value can only have properties with name 'code', 'message', or 'innererror', or custom instance annotations."
+        /// </summary>
+        internal static string ODataJsonLightErrorDeserializer_TopLevelErrorValueWithInvalidProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightErrorDeserializer_TopLevelErrorValueWithInvalidProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "The entity type '{0}' has no key properties. Entity types must define at least one key property."
+        /// </summary>
+        internal static string ODataConventionalUriBuilder_EntityTypeWithNoKeyProperties(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataConventionalUriBuilder_EntityTypeWithNoKeyProperties,p0);
+        }
+
+        /// <summary>
+        /// A string like "The key property '{0}' on type '{1}' has a null value. Key properties must not have null values."
+        /// </summary>
+        internal static string ODataConventionalUriBuilder_NullKeyValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataConventionalUriBuilder_NullKeyValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An ODataEntry of type '{0}' is found without key properties. When writing without a user model, each entry must contain at least one property whose 'ODataProperty.SerializationInfo.PropertyKind' set to 'ODataPropertyKind.Key'. When writing with a user model, the entity type '{0}' defined in the model must define at least one key property."
+        /// </summary>
+        internal static string ODataEntryMetadataContext_EntityTypeWithNoKeyProperties(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataEntryMetadataContext_EntityTypeWithNoKeyProperties,p0);
+        }
+
+        /// <summary>
+        /// A string like "The key property '{0}' on type '{1}' has a null value. Key properties must not have null values."
+        /// </summary>
+        internal static string ODataEntryMetadataContext_NullKeyValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataEntryMetadataContext_NullKeyValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The property '{0}' on type '{1}' is a non-primitive value. All key and etag properties must be of primitive types."
+        /// </summary>
+        internal static string ODataEntryMetadataContext_KeyOrETagValuesMustBePrimitiveValues(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataEntryMetadataContext_KeyOrETagValuesMustBePrimitiveValues,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The primitive property '{0}' on type '{1}' has a value which is not a primitive value."
+        /// </summary>
+        internal static string EdmValueUtils_NonPrimitiveValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_NonPrimitiveValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The entity instance value of type '{0}' doesn't have a value for property '{1}'. To compute an entity's metadata, its key and concurrency-token property values must be provided."
+        /// </summary>
+        internal static string EdmValueUtils_PropertyDoesntExist(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.EdmValueUtils_PropertyDoesntExist,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered an annotation group declaration for which there was no 'name' property. All annotation group declarations must specify a non-empty name in the 'name' property."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_AnnotationGroupDeclarationWithoutName {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_AnnotationGroupDeclarationWithoutName);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered an annotation group containing a property '{0}' which is not a valid annotation name."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_InvalidAnnotationFoundInsideAnnotationGroup(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_InvalidAnnotationFoundInsideAnnotationGroup,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered an annotation group named '{0}' containing a property '{1}' which is not a valid annotation name."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_InvalidAnnotationFoundInsideNamedAnnotationGroup(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_InvalidAnnotationFoundInsideNamedAnnotationGroup,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered multiple 'name' properties within a single annotation group declaration. An annotation group must contain exactly one 'name' property."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_EncounteredMultipleNameProperties {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_EncounteredMultipleNameProperties);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered a reference to an annotation group named '{0}', but no annotation group with that name has been defined at this point in the payload."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_UndefinedAnnotationGroupReference(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_UndefinedAnnotationGroupReference,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered multiple annotation group named '{0}'. Annotation group names must be unique within a payload."
+        /// </summary>
+        internal static string JsonLightAnnotationGroupDeserializer_MultipleAnnotationGroupsWithSameName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonLightAnnotationGroupDeserializer_MultipleAnnotationGroupsWithSameName,p0);
+        }
+
+        /// <summary>
+        /// A string like "Cannot create an ODataPrimitiveValue from null; use ODataNullValue instead."
+        /// </summary>
+        internal static string ODataPrimitiveValue_CannotCreateODataPrimitiveValueFromNull {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataPrimitiveValue_CannotCreateODataPrimitiveValueFromNull);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An ODataPrimitiveValue was instantiated with a value of type '{0}'. ODataPrimitiveValue can only wrap values which can be represented as primitive EDM types."
+        /// </summary>
+        internal static string ODataPrimitiveValue_CannotCreateODataPrimitiveValueFromUnsupportedValueType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataPrimitiveValue_CannotCreateODataPrimitiveValueFromUnsupportedValueType,p0);
+        }
+
+        /// <summary>
+        /// A string like "An InstanceAnnotationCollection was set on an object other than ODataError. Currently, instance annotations are only supported on ODataError."
+        /// </summary>
+        internal static string ODataAnnotatable_InstanceAnnotationsOnlyOnODataError {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataAnnotatable_InstanceAnnotationsOnlyOnODataError);
+            }
+        }
+
+        /// <summary>
+        /// A string like "'{0}' is an invalid instance annotation name. An instance annotation name must contain a period that is not at the start or end of the name."
+        /// </summary>
+        internal static string ODataInstanceAnnotation_NeedPeriodInName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataInstanceAnnotation_NeedPeriodInName,p0);
+        }
+
+        /// <summary>
+        /// A string like "'{0}' is a reserved instance annotation name because it starts with '{1}'. Reserved names are not allowed for custom instance annotations."
+        /// </summary>
+        internal static string ODataInstanceAnnotation_ReservedNamesNotAllowed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataInstanceAnnotation_ReservedNamesNotAllowed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "'{0}' is an invalid instance annotation name."
+        /// </summary>
+        internal static string ODataInstanceAnnotation_BadTermName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataInstanceAnnotation_BadTermName,p0);
+        }
+
+        /// <summary>
+        /// A string like "The value of an instance annotation cannot be of type ODataStreamReferenceValue."
+        /// </summary>
+        internal static string ODataInstanceAnnotation_ValueCannotBeODataStreamReferenceValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataInstanceAnnotation_ValueCannotBeODataStreamReferenceValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A type name was not provided for an instance of ODataComplexValue."
+        /// </summary>
+        internal static string ODataJsonLightValueSerializer_MissingTypeNameOnComplex {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightValueSerializer_MissingTypeNameOnComplex);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A type name was not provided for an instance of ODataCollectionValue."
+        /// </summary>
+        internal static string ODataJsonLightValueSerializer_MissingTypeNameOnCollection {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataJsonLightValueSerializer_MissingTypeNameOnCollection);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Encountered an 'annotation' element without a 'term' attribute. All 'annotation' elements must have a 'term' attribute."
+        /// </summary>
+        internal static string AtomInstanceAnnotation_MissingTermAttributeOnAnnotationElement {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AtomInstanceAnnotation_MissingTermAttributeOnAnnotationElement);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The value of the 'type' attribute on an 'annotation' element was '{0}', which is incompatible with the '{1}' attribute."
+        /// </summary>
+        internal static string AtomInstanceAnnotation_AttributeValueNotationUsedWithIncompatibleType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AtomInstanceAnnotation_AttributeValueNotationUsedWithIncompatibleType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered the attribute '{0}' on a non-empty 'annotation' element. If attribute value notation is used to specify the annotation's value, then there can be no body to the element."
+        /// </summary>
+        internal static string AtomInstanceAnnotation_AttributeValueNotationUsedOnNonEmptyElement(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AtomInstanceAnnotation_AttributeValueNotationUsedOnNonEmptyElement,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered an 'annotation' element with more than one attribute from following set: 'int', 'string', 'decimal', 'float', and 'bool'. Only one such attribute may appear on an 'annotation' element."
+        /// </summary>
+        internal static string AtomInstanceAnnotation_MultipleAttributeValueNotationAttributes {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AtomInstanceAnnotation_MultipleAttributeValueNotationAttributes);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The pattern '{0}' is not a valid pattern to match an annotation. It must contain at least one '.' separating the namespace and the name segments of an annotation."
+        /// </summary>
+        internal static string AnnotationFilterPattern_InvalidPatternMissingDot(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AnnotationFilterPattern_InvalidPatternMissingDot,p0);
+        }
+
+        /// <summary>
+        /// A string like "The pattern '{0}' is not a valid pattern to match an annotation. It must not contain a namespace or name segment that is empty."
+        /// </summary>
+        internal static string AnnotationFilterPattern_InvalidPatternEmptySegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AnnotationFilterPattern_InvalidPatternEmptySegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "The pattern '{0}' is not a supported pattern to match an annotation. It must not contain '*' as part of a segment."
+        /// </summary>
+        internal static string AnnotationFilterPattern_InvalidPatternWildCardInSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AnnotationFilterPattern_InvalidPatternWildCardInSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "The pattern '{0}' is not a supported pattern to match an annotation. '*' must be the last segment of the pattern."
+        /// </summary>
+        internal static string AnnotationFilterPattern_InvalidPatternWildCardMustBeInLastSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.AnnotationFilterPattern_InvalidPatternWildCardMustBeInLastSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "If ODataMessageWriterSettings.AutoComputePayloadMetadataInJson is set to true, the entity set must be specified when writing JSON with full metadata."
+        /// </summary>
+        internal static string JsonFullMetadataLevel_MissingEntitySet {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.JsonFullMetadataLevel_MissingEntitySet);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A service operation with name '{0}' could not be found in the provided model."
+        /// </summary>
+        internal static string ODataQueryUtils_DidNotFindServiceOperation(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataQueryUtils_DidNotFindServiceOperation,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found multiple service operations with name '{0}' in a single entity container. Service operation overloads are not supported."
+        /// </summary>
+        internal static string ODataQueryUtils_FoundMultipleServiceOperations(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataQueryUtils_FoundMultipleServiceOperations,p0);
+        }
+
+        /// <summary>
+        /// A string like "Setting a metadata annotation on a primitive type is not supported."
+        /// </summary>
+        internal static string ODataQueryUtils_CannotSetMetadataAnnotationOnPrimitiveType {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataQueryUtils_CannotSetMetadataAnnotationOnPrimitiveType);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An entity set with name '{0}' could not be found in the provided model."
+        /// </summary>
+        internal static string ODataQueryUtils_DidNotFindEntitySet(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataQueryUtils_DidNotFindEntitySet,p0);
+        }
+
+        /// <summary>
+        /// A string like "Only operands with primitive types are allowed in binary operators. Found operand types '{0}' and '{1}'."
+        /// </summary>
+        internal static string BinaryOperatorQueryNode_InvalidOperandType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BinaryOperatorQueryNode_InvalidOperandType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Both operands of a binary operators must have the same type. Found different operand types '{0}' and '{1}'."
+        /// </summary>
+        internal static string BinaryOperatorQueryNode_OperandsMustHaveSameTypes(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BinaryOperatorQueryNode_OperandsMustHaveSameTypes,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The specified URI '{0}' must be absolute."
+        /// </summary>
+        internal static string SyntacticTree_UriMustBeAbsolute(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SyntacticTree_UriMustBeAbsolute,p0);
+        }
+
+        /// <summary>
+        /// A string like "The maximum depth setting must be a number greater than zero."
+        /// </summary>
+        internal static string SyntacticTree_MaxDepthInvalid {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SyntacticTree_MaxDepthInvalid);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Invalid value '{0}' for $skip query option found. The $skip query option requires a non-negative integer value."
+        /// </summary>
+        internal static string SyntacticTree_InvalidSkipQueryOptionValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SyntacticTree_InvalidSkipQueryOptionValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "Invalid value '{0}' for $top query option found. The $top query option requires a non-negative integer value."
+        /// </summary>
+        internal static string SyntacticTree_InvalidTopQueryOptionValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SyntacticTree_InvalidTopQueryOptionValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "Invalid value '{0}' for $inlinecount query option found. Valid values are '{1}'."
+        /// </summary>
+        internal static string SyntacticTree_InvalidInlineCountQueryOptionValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SyntacticTree_InvalidInlineCountQueryOptionValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Query option '{0}' was specified more than once, but it must be specified at most once."
+        /// </summary>
+        internal static string QueryOptionUtils_QueryParameterMustBeSpecifiedOnce(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.QueryOptionUtils_QueryParameterMustBeSpecifiedOnce,p0);
+        }
+
+        /// <summary>
+        /// A string like "The CLR literal of type '{0}' is not supported to be written as a Uri part."
+        /// </summary>
+        internal static string UriBuilder_NotSupportedClrLiteral(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriBuilder_NotSupportedClrLiteral,p0);
+        }
+
+        /// <summary>
+        /// A string like "QueryToken '{0}' is not supported to be written as a Uri part."
+        /// </summary>
+        internal static string UriBuilder_NotSupportedQueryToken(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriBuilder_NotSupportedQueryToken,p0);
+        }
+
+        /// <summary>
+        /// A string like "Recursion depth exceeded allowed limit."
+        /// </summary>
+        internal static string UriQueryExpressionParser_TooDeep {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_TooDeep);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Expression expected at position {0} in '{1}'."
+        /// </summary>
+        internal static string UriQueryExpressionParser_ExpressionExpected(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_ExpressionExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "'(' expected at position {0} in '{1}'."
+        /// </summary>
+        internal static string UriQueryExpressionParser_OpenParenExpected(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_OpenParenExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "')' or ',' expected at position {0} in '{1}'."
+        /// </summary>
+        internal static string UriQueryExpressionParser_CloseParenOrCommaExpected(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_CloseParenOrCommaExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "')' or operator expected at position {0} in '{1}'."
+        /// </summary>
+        internal static string UriQueryExpressionParser_CloseParenOrOperatorExpected(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_CloseParenOrOperatorExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Invalid to redefine visitor in nested Any/All queries."
+        /// </summary>
+        internal static string UriQueryExpressionParser_RepeatedVisitor {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_RepeatedVisitor);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Expecting a Star token but got: '{0}'."
+        /// </summary>
+        internal static string UriQueryExpressionParser_CannotCreateStarTokenFromNonStar(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_CannotCreateStarTokenFromNonStar,p0);
+        }
+
+        /// <summary>
+        /// A string like "The range variable '{0}' has already been declared."
+        /// </summary>
+        internal static string UriQueryExpressionParser_RangeVariableAlreadyDeclared(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryExpressionParser_RangeVariableAlreadyDeclared,p0);
+        }
+
+        /// <summary>
+        /// A string like "The URI '{0}' is not valid because it is not based on '{1}'."
+        /// </summary>
+        internal static string UriQueryPathParser_RequestUriDoesNotHaveTheCorrectBaseUri(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryPathParser_RequestUriDoesNotHaveTheCorrectBaseUri,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Bad Request: there was an error in the query syntax."
+        /// </summary>
+        internal static string UriQueryPathParser_SyntaxError {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryPathParser_SyntaxError);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Too many segments in URI."
+        /// </summary>
+        internal static string UriQueryPathParser_TooManySegments {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryPathParser_TooManySegments);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The key value '{0}' was not recognized as a valid literal."
+        /// </summary>
+        internal static string UriQueryPathParser_InvalidKeyValueLiteral(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriQueryPathParser_InvalidKeyValueLiteral,p0);
+        }
+
+        /// <summary>
+        /// A string like "Unable to find property '{2}' on the instance type '{1}' of the structured type '{0}'."
+        /// </summary>
+        internal static string PropertyInfoTypeAnnotation_CannotFindProperty(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PropertyInfoTypeAnnotation_CannotFindProperty,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Inner or start path segments must be navigation properties in $select."
+        /// </summary>
+        internal static string SelectionItemBinder_NonNavigationPathToken {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectionItemBinder_NonNavigationPathToken);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a non-path property in a select token."
+        /// </summary>
+        internal static string SelectTreeNormalizer_NonPathProperty {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectTreeNormalizer_NonPathProperty);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Cannot construct an ExpandItem from a navigation property whose type is not an entity."
+        /// </summary>
+        internal static string ExpandItem_NonEntityNavProp {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItem_NonEntityNavProp);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An unsupported query token kind '{0}' was found."
+        /// </summary>
+        internal static string MetadataBinder_UnsupportedQueryTokenKind(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnsupportedQueryTokenKind,p0);
+        }
+
+        /// <summary>
+        /// A string like "An unsupported extension query token was found."
+        /// </summary>
+        internal static string MetadataBinder_UnsupportedExtensionToken {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnsupportedExtensionToken);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Could not find an entity set for root segment '{0}'."
+        /// </summary>
+        internal static string MetadataBinder_RootSegmentResourceNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_RootSegmentResourceNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "Type '{0}' is not an entity type. Key value can only be applied to an entity type."
+        /// </summary>
+        internal static string MetadataBinder_KeyValueApplicableOnlyToEntityType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_KeyValueApplicableOnlyToEntityType,p0);
+        }
+
+        /// <summary>
+        /// A string like "Could not find a property named '{1}' on type '{0}'."
+        /// </summary>
+        internal static string MetadataBinder_PropertyNotDeclared(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_PropertyNotDeclared,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Property '{0}' is not declared on type '{1}' or is not a key property. Only key properties can be used in key lookups."
+        /// </summary>
+        internal static string MetadataBinder_PropertyNotDeclaredOrNotKeyInKeyValue(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_PropertyNotDeclaredOrNotKeyInKeyValue,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An unnamed key value was used in a key lookup on a type '{0}' which has more than one key property. Unnamed key value can only be used on a type with one key property."
+        /// </summary>
+        internal static string MetadataBinder_UnnamedKeyValueOnTypeWithMultipleKeyProperties(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnnamedKeyValueOnTypeWithMultipleKeyProperties,p0);
+        }
+
+        /// <summary>
+        /// A string like "A key property '{0}' was found twice in a key lookup. Each key property can be specified just once in a key lookup."
+        /// </summary>
+        internal static string MetadataBinder_DuplicitKeyPropertyInKeyValues(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_DuplicitKeyPropertyInKeyValues,p0);
+        }
+
+        /// <summary>
+        /// A string like "A key lookup on type '{0}' didn't specify values for all key properties. All key properties must be specified in a key lookup."
+        /// </summary>
+        internal static string MetadataBinder_NotAllKeyPropertiesSpecifiedInKeyValues(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NotAllKeyPropertiesSpecifiedInKeyValues,p0);
+        }
+
+        /// <summary>
+        /// A string like "Expression of type '{0}' cannot be converted to type '{1}'."
+        /// </summary>
+        internal static string MetadataBinder_CannotConvertToType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_CannotConvertToType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Segment '{0}' which is a service operation returning non-queryable result has a key lookup. Only service operations returning queryable results can have a key lookup applied to them."
+        /// </summary>
+        internal static string MetadataBinder_NonQueryableServiceOperationWithKeyLookup(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NonQueryableServiceOperationWithKeyLookup,p0);
+        }
+
+        /// <summary>
+        /// A string like "Service operation '{0}' of kind '{1}' returns type '{2}' which is not an entity type. Service operations of kind QueryWithMultipleResults or QueryWithSingleResult can only return entity types."
+        /// </summary>
+        internal static string MetadataBinder_QueryServiceOperationOfNonEntityType(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_QueryServiceOperationOfNonEntityType,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "Service operation '{0}' is missing the required parameter '{1}'."
+        /// </summary>
+        internal static string MetadataBinder_ServiceOperationParameterMissing(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_ServiceOperationParameterMissing,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The parameter '{0}' with value '{1}' for the service operation '{2}' is not a valid literal of type '{3}'."
+        /// </summary>
+        internal static string MetadataBinder_ServiceOperationParameterInvalidType(object p0, object p1, object p2, object p3) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_ServiceOperationParameterInvalidType,p0,p1,p2,p3);
+        }
+
+        /// <summary>
+        /// A string like "The $filter expression must evaluate to a single boolean value."
+        /// </summary>
+        internal static string MetadataBinder_FilterExpressionNotSingleValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_FilterExpressionNotSingleValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The $orderby expression must evaluate to a single value of primitive type."
+        /// </summary>
+        internal static string MetadataBinder_OrderByExpressionNotSingleValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_OrderByExpressionNotSingleValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A PropertyAccessQueryToken without a parent was encountered outside of $filter or $orderby expression. The PropertyAccessQueryToken without a parent token is only allowed inside $filter or $orderby expressions."
+        /// </summary>
+        internal static string MetadataBinder_PropertyAccessWithoutParentParameter {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_PropertyAccessWithoutParentParameter);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The MultiValue property '{0}' cannot be used in $filter or $orderby query expression. MultiValue properties are not supported with these query options."
+        /// </summary>
+        internal static string MetadataBinder_MultiValuePropertyNotSupportedInExpression(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_MultiValuePropertyNotSupportedInExpression,p0);
+        }
+
+        /// <summary>
+        /// A string like "The operand for a binary operator '{0}' is not a single value. Binary operators require both operands to be single values."
+        /// </summary>
+        internal static string MetadataBinder_BinaryOperatorOperandNotSingleValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_BinaryOperatorOperandNotSingleValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "The operand for a unary operator '{0}' is not a single value. Unary operators require the operand to be a single value."
+        /// </summary>
+        internal static string MetadataBinder_UnaryOperatorOperandNotSingleValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnaryOperatorOperandNotSingleValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "The parent value for a property access of a property '{0}' is not a single value. Property access can only be applied to a single value."
+        /// </summary>
+        internal static string MetadataBinder_PropertyAccessSourceNotSingleValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_PropertyAccessSourceNotSingleValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "A binary operator with incompatible types was detected. Found operand types '{0}' and '{1}' for operator kind '{2}'."
+        /// </summary>
+        internal static string MetadataBinder_IncompatibleOperandsError(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_IncompatibleOperandsError,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "A unary operator with an incompatible type was detected. Found operand type '{0}' for operator kind '{1}'."
+        /// </summary>
+        internal static string MetadataBinder_IncompatibleOperandError(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_IncompatibleOperandError,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "An unknown function with name '{0}' was found. This may also be a key lookup on a navigation property, which is not allowed."
+        /// </summary>
+        internal static string MetadataBinder_UnknownFunction(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnknownFunction,p0);
+        }
+
+        /// <summary>
+        /// A string like "The argument for an invocation of a function with name '{0}' is not a single value. All arguments for this function must be single values."
+        /// </summary>
+        internal static string MetadataBinder_FunctionArgumentNotSingleValue(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_FunctionArgumentNotSingleValue,p0);
+        }
+
+        /// <summary>
+        /// A string like "No function signature for the function with name '{0}' matches the specified arguments. The function signatures considered are: {1}."
+        /// </summary>
+        internal static string MetadataBinder_NoApplicableFunctionFound(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NoApplicableFunctionFound,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Found a Built in function without a Function Signature."
+        /// </summary>
+        internal static string MetadataBinder_BuiltInFunctionSignatureWithoutAReturnType {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_BuiltInFunctionSignatureWithoutAReturnType);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The system query option '{0}' is not supported."
+        /// </summary>
+        internal static string MetadataBinder_UnsupportedSystemQueryOption(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_UnsupportedSystemQueryOption,p0);
+        }
+
+        /// <summary>
+        /// A string like "A token of kind '{0}' was bound to the value null; this is invalid. A query token must always be bound to a non-null query node."
+        /// </summary>
+        internal static string MetadataBinder_BoundNodeCannotBeNull(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_BoundNodeCannotBeNull,p0);
+        }
+
+        /// <summary>
+        /// A string like "The value '{0}' is not a non-negative integer value. In OData, the $top query option must specify a non-negative integer value."
+        /// </summary>
+        internal static string MetadataBinder_TopRequiresNonNegativeInteger(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_TopRequiresNonNegativeInteger,p0);
+        }
+
+        /// <summary>
+        /// A string like "The value '{0}' is not a non-negative integer value. In OData, the $skip query option must specify a non-negative integer value."
+        /// </summary>
+        internal static string MetadataBinder_SkipRequiresNonNegativeInteger(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SkipRequiresNonNegativeInteger,p0);
+        }
+
+        /// <summary>
+        /// A string like " The service operation '{0}' does not have an associated result kind. Without a result kind, a service operation cannot be bound."
+        /// </summary>
+        internal static string MetadataBinder_ServiceOperationWithoutResultKind(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_ServiceOperationWithoutResultKind,p0);
+        }
+
+        /// <summary>
+        /// A string like "Encountered invalid type cast. '{0}' is not assignable from '{1}'."
+        /// </summary>
+        internal static string MetadataBinder_HierarchyNotFollowed(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_HierarchyNotFollowed,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Encountered Root segment in non-root location."
+        /// </summary>
+        internal static string MetadataBinder_MustBeCalledOnRoot {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_MustBeCalledOnRoot);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A segment without an associated type was given as input."
+        /// </summary>
+        internal static string MetadataBinder_NoTypeSupported {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NoTypeSupported);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Any/All may only be used following a collection."
+        /// </summary>
+        internal static string MetadataBinder_LambdaParentMustBeCollection {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_LambdaParentMustBeCollection);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The parameter '{0}' is not in scope."
+        /// </summary>
+        internal static string MetadataBinder_ParameterNotInScope(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_ParameterNotInScope,p0);
+        }
+
+        /// <summary>
+        /// A string like "The navigation property must not be null."
+        /// </summary>
+        internal static string MetadataBinder_NullNavigationProperty {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NullNavigationProperty);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A navigation property can only follow single entity nodes."
+        /// </summary>
+        internal static string MetadataBinder_NavigationPropertyNotFollowingSingleEntityType {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NavigationPropertyNotFollowingSingleEntityType);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The Any/All query expression must evaluate to a single boolean value."
+        /// </summary>
+        internal static string MetadataBinder_AnyAllExpressionNotSingleValue {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_AnyAllExpressionNotSingleValue);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The Cast or IsOf expression has an invalid number of operands: number of operands is '{0}' and it should be 1 or 2."
+        /// </summary>
+        internal static string MetadataBinder_CastOrIsOfExpressionWithWrongNumberOfOperands(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_CastOrIsOfExpressionWithWrongNumberOfOperands,p0);
+        }
+
+        /// <summary>
+        /// A string like "Cast or IsOf Function must have a type in its arguments."
+        /// </summary>
+        internal static string MetadataBinder_CastOrIsOfFunctionWithoutATypeArgument {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_CastOrIsOfFunctionWithoutATypeArgument);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The Cast and IsOf functions do not support collection arguments or types."
+        /// </summary>
+        internal static string MetadataBinder_CastOrIsOfCollectionsNotSupported {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_CastOrIsOfCollectionsNotSupported);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The geo.length function has an invalid number of operands: number of operands is '{0}' and it should be 1."
+        /// </summary>
+        internal static string MetadataBinder_SpatialLengthFunctionWithInvalidArgs(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialLengthFunctionWithInvalidArgs,p0);
+        }
+
+        /// <summary>
+        /// A string like "The geo.length function was called with a non-single-value operand."
+        /// </summary>
+        internal static string MetadataBinder_SpatialLengthFunctionWithoutASingleValueArg {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialLengthFunctionWithoutASingleValueArg);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The geo.length function was called with a non-LineString operand."
+        /// </summary>
+        internal static string MetadataBinder_SpatialLengthFunctionWithOutLineStringArg {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialLengthFunctionWithOutLineStringArg);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The geo.intersects function has an invalid number of operands: number of operands is '{0}' and it should be 2."
+        /// </summary>
+        internal static string MetadataBinder_SpatialIntersectsFunctionWithInvalidArgs(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialIntersectsFunctionWithInvalidArgs,p0);
+        }
+
+        /// <summary>
+        /// A string like "The geo.intersects function was called with a non-single-value operand."
+        /// </summary>
+        internal static string MetadataBinder_SpatialIntersectsFunctionWithoutASingleValueArg {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialIntersectsFunctionWithoutASingleValueArg);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The geo.intersects function was called with invalid arg types."
+        /// </summary>
+        internal static string MetadataBinder_SpatialIntersectsFunctionWithInvalidArgTypes {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_SpatialIntersectsFunctionWithInvalidArgTypes);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Type argument with an invalid type name."
+        /// </summary>
+        internal static string MetadataBinder_NonValidTypeArgument {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_NonValidTypeArgument);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The operator '{0}' is not supported in this release. "
+        /// </summary>
+        internal static string MetadataBinder_OperatorNotSupportedInThisVersion(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_OperatorNotSupportedInThisVersion,p0);
+        }
+
+        /// <summary>
+        /// A string like "'{0}' queries are not supported in this release."
+        /// </summary>
+        internal static string MetadataBinder_KeywordNotSupportedInThisRelease(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_KeywordNotSupportedInThisRelease,p0);
+        }
+
+        /// <summary>
+        /// A string like "Collection open properties are not supported in this release."
+        /// </summary>
+        internal static string MetadataBinder_CollectionOpenPropertiesNotSupportedInThisRelease {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_CollectionOpenPropertiesNotSupportedInThisRelease);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Can only bind segments that are Navigation, Structural, Complex, or Collections. We found a segment '{0}' that isn't any of those. Please revise the query."
+        /// </summary>
+        internal static string MetadataBinder_IllegalSegmentType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_IllegalSegmentType,p0);
+        }
+
+        /// <summary>
+        /// A string like "The '{0}' option cannot be applied to the query path. '{0}' can only be applied to a collection of entities. "
+        /// </summary>
+        internal static string MetadataBinder_QueryOptionNotApplicable(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.MetadataBinder_QueryOptionNotApplicable,p0);
+        }
+
+        /// <summary>
+        /// A string like "Cannot find a suitable overload for function '{0}' that takes '{1}' arguments."
+        /// </summary>
+        internal static string FunctionCallBinder_CannotFindASuitableOverload(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallBinder_CannotFindASuitableOverload,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Cannot compose function '{0}' to a parent doesn't represent a single value."
+        /// </summary>
+        internal static string FunctionCallBinder_NonSingleValueParent(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallBinder_NonSingleValueParent,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found a function import for '{0}', but it is invalid for Filter/Orderby."
+        /// </summary>
+        internal static string FunctionCallBinder_FoundInvalidFunctionImports(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallBinder_FoundInvalidFunctionImports,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found a built-in function '{0}' with a parent token. Built-in functions cannot have parent tokens. "
+        /// </summary>
+        internal static string FunctionCallBinder_BuiltInFunctionMustHaveHaveNullParent(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallBinder_BuiltInFunctionMustHaveHaveNullParent,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found a function '{0}' on an open property. Functions on open properties are not supported."
+        /// </summary>
+        internal static string FunctionCallBinder_CallingFunctionOnOpenProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallBinder_CallingFunctionOnOpenProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "Parameter names must be unique. There is most likely an error in the model."
+        /// </summary>
+        internal static string FunctionCallParser_DuplicateParameterName {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionCallParser_DuplicateParameterName);
+            }
+        }
+
+        /// <summary>
+        /// A string like "'{0}' is not a valid InlineCount option."
+        /// </summary>
+        internal static string ODataUriParser_InvalidInlineCount(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataUriParser_InvalidInlineCount,p0);
+        }
+
+        /// <summary>
+        /// A string like "The child type '{0}' in a cast was not an entity type. Casts can only be performed on entity types."
+        /// </summary>
+        internal static string CastBinder_ChildTypeIsNotEntity(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.CastBinder_ChildTypeIsNotEntity,p0);
+        }
+
+        /// <summary>
+        /// A string like "Invalid content-id '{0}' for batch reference segment."
+        /// </summary>
+        internal static string BatchReferenceSegment_InvalidContentID(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BatchReferenceSegment_InvalidContentID,p0);
+        }
+
+        /// <summary>
+        /// A string like "Property '{0}' is of an unrecognized EdmPropertyKind."
+        /// </summary>
+        internal static string SelectExpandBinder_UnknownPropertyType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectExpandBinder_UnknownPropertyType,p0);
+        }
+
+        /// <summary>
+        /// A string like "Cant find the property '{0}' in the model."
+        /// </summary>
+        internal static string SelectExpandBinder_CantFindProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectExpandBinder_CantFindProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "Only properties specified in $expand can be traversed in $select query options. Selected item was '{0}'."
+        /// </summary>
+        internal static string SelectionItemBinder_NoExpandForSelectedProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectionItemBinder_NoExpandForSelectedProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found a property token that isn't a path in the select syntactic tree."
+        /// </summary>
+        internal static string SelectionItemBinder_NonPathSelectToken {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectionItemBinder_NonPathSelectToken);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a type segment '{0}' that isn't an entity type."
+        /// </summary>
+        internal static string SelectionItemBinder_NonEntityTypeSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectionItemBinder_NonEntityTypeSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "Trying to follow type segments on a segment that isn't a type. Segment was '{0}'."
+        /// </summary>
+        internal static string SelectExpandPathBinder_FollowNonTypeSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectExpandPathBinder_FollowNonTypeSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found a system token, '{0}', while parsing a select clause."
+        /// </summary>
+        internal static string SelectPropertyVisitor_SystemTokenInSelect(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectPropertyVisitor_SystemTokenInSelect,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found an invalid segment, '{0}', while parsing a select clause."
+        /// </summary>
+        internal static string SelectPropertyVisitor_InvalidSegmentInSelectPath(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectPropertyVisitor_InvalidSegmentInSelectPath,p0);
+        }
+
+        /// <summary>
+        /// A string like "Any selection that is expanded must have the same type qualifier on both selection and expansion."
+        /// </summary>
+        internal static string SelectPropertyVisitor_DisparateTypeSegmentsInSelectExpand {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectPropertyVisitor_DisparateTypeSegmentsInSelectExpand);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Cannot delete selection items from an AllSelection, please create the SelectExpandClause with a Partial Selection instead."
+        /// </summary>
+        internal static string SelectExpandClause_CannotDeleteFromAllSelection {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SelectExpandClause_CannotDeleteFromAllSelection);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Links segments must always be followed by a navigation property."
+        /// </summary>
+        internal static string SegmentFactory_LinksSegmentNotFollowedByNavProp {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SegmentFactory_LinksSegmentNotFollowedByNavProp);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Trying to traverse a non-normalized expand tree."
+        /// </summary>
+        internal static string ExpandItemBinder_TraversingANonNormalizedTree {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItemBinder_TraversingANonNormalizedTree);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The type '{0}' is not defined in the model."
+        /// </summary>
+        internal static string ExpandItemBinder_CannotFindType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItemBinder_CannotFindType,p0);
+        }
+
+        /// <summary>
+        /// A string like "Property '{0}' on type '{1}' is not a navigation property. Only navigation properties can be expanded."
+        /// </summary>
+        internal static string ExpandItemBinder_PropertyIsNotANavigationProperty(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItemBinder_PropertyIsNotANavigationProperty,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Found a path within a select or expand query option that isn't ended by a non-type segment."
+        /// </summary>
+        internal static string ExpandItemBinder_TypeSegmentNotFollowedByPath {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItemBinder_TypeSegmentNotFollowedByPath);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Trying to parse a type segment path that is too long."
+        /// </summary>
+        internal static string ExpandItemBinder_PathTooDeep {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandItemBinder_PathTooDeep);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The navigation property must have a target multiplicity of 'One' or 'ZeroOrOne' to create a SingleNavigationNode."
+        /// </summary>
+        internal static string Nodes_CollectionNavigationNode_MustHaveSingleMultiplicity {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_CollectionNavigationNode_MustHaveSingleMultiplicity);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An entity type '{0}' was given to NonEntityParameterQueryNode. Use EntityParameterQueryNode instead."
+        /// </summary>
+        internal static string Nodes_NonentityParameterQueryNodeWithEntityType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_NonentityParameterQueryNodeWithEntityType,p0);
+        }
+
+        /// <summary>
+        /// A string like "An EntityCollectionServiceOperationQueryNode was provided with a IEdmFunctionImport with return type '{0}', which is not an entity type."
+        /// </summary>
+        internal static string Nodes_EntityCollectionServiceOperationRequiresEntityReturnType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_EntityCollectionServiceOperationRequiresEntityReturnType,p0);
+        }
+
+        /// <summary>
+        /// A string like "The navigation property must have a target multiplicity of 'Many' to create a CollectionNavigationNode."
+        /// </summary>
+        internal static string Nodes_CollectionNavigationNode_MustHaveManyMultiplicity {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_CollectionNavigationNode_MustHaveManyMultiplicity);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A node of this kind requires the associated property to be a structural, non-collection type, but property '{0}' is not structural."
+        /// </summary>
+        internal static string Nodes_PropertyAccessShouldBeNonEntityProperty(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_PropertyAccessShouldBeNonEntityProperty,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of this kind requires the associated property to be a structural, non-collection type, but property '{0}' is a collection."
+        /// </summary>
+        internal static string Nodes_PropertyAccessTypeShouldNotBeCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_PropertyAccessTypeShouldNotBeCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "A node of this kind requires the associated property to be a structural, collection type, but property '{0}' is not a collection."
+        /// </summary>
+        internal static string Nodes_PropertyAccessTypeMustBeCollection(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_PropertyAccessTypeMustBeCollection,p0);
+        }
+
+        /// <summary>
+        /// A string like "Only static Entity Set reference expressions are supported currently."
+        /// </summary>
+        internal static string Nodes_NonStaticEntitySetExpressionsAreNotSupportedInThisRelease {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_NonStaticEntitySetExpressionsAreNotSupportedInThisRelease);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An instance of CollectionFunctionCallNode can only be created with a primitive or complex collection type. For functions returning a collection of entities, use EntityCollectionFunctionCallNode instead."
+        /// </summary>
+        internal static string Nodes_CollectionFunctionCallNode_ItemTypeMustBePrimitiveOrComplex {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_CollectionFunctionCallNode_ItemTypeMustBePrimitiveOrComplex);
+            }
+        }
+
+        /// <summary>
+        /// A string like "An instance of EntityCollectionFunctionCallNode can only be created with an entity collection type. For functions returning a collection of primitive or complex values, use CollectionFunctionCallNode instead."
+        /// </summary>
+        internal static string Nodes_EntityCollectionFunctionCallNode_ItemTypeMustBeAnEntity {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.Nodes_EntityCollectionFunctionCallNode_ItemTypeMustBeAnEntity);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Only call AddTerms on ExpandTermTokens that have already been expanded by ExpandTerm."
+        /// </summary>
+        internal static string ExpandTreeNormalizer_CallAddTermsOnUnexpandedTerms {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandTreeNormalizer_CallAddTermsOnUnexpandedTerms);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a segment that isn't a path while parsing the path within a select or expand query option."
+        /// </summary>
+        internal static string ExpandTreeNormalizer_NonPathInPropertyChain {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpandTreeNormalizer_NonPathInPropertyChain);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Term '{0}' is not valid in a $select or $expand expression."
+        /// </summary>
+        internal static string UriSelectParser_TermIsNotValid(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriSelectParser_TermIsNotValid,p0);
+        }
+
+        /// <summary>
+        /// A string like "Functions are not allowed in a $select expression, but one was found in the expression '{0}'."
+        /// </summary>
+        internal static string UriSelectParser_FunctionsAreNotAllowed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriSelectParser_FunctionsAreNotAllowed,p0);
+        }
+
+        /// <summary>
+        /// A string like "Top option must be an integer, its set to '{0}' instead."
+        /// </summary>
+        internal static string UriSelectParser_InvalidTopOption(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriSelectParser_InvalidTopOption,p0);
+        }
+
+        /// <summary>
+        /// A string like "Skip option must be an integer, its set to '{0}' instead."
+        /// </summary>
+        internal static string UriSelectParser_InvalidSkipOption(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriSelectParser_InvalidSkipOption,p0);
+        }
+
+        /// <summary>
+        /// A string like "Found system token '{0}' in select or expand clause '{1}'."
+        /// </summary>
+        internal static string UriSelectParser_SystemTokenInSelectExpand(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriSelectParser_SystemTokenInSelectExpand,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "A service root URI must be provided to the ODataUriParser in order to use this method."
+        /// </summary>
+        internal static string UriParser_NeedServiceRootForThisOverload {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriParser_NeedServiceRootForThisOverload);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The URI '{0}' must be an absolute URI."
+        /// </summary>
+        internal static string UriParser_UriMustBeAbsolute(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriParser_UriMustBeAbsolute,p0);
+        }
+
+        /// <summary>
+        /// A string like "The limit must be greater than or equal to zero"
+        /// </summary>
+        internal static string UriParser_NegativeLimit {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriParser_NegativeLimit);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The result of parsing $expand contained at least {0} items, but the maximum allowed is {1}."
+        /// </summary>
+        internal static string UriParser_ExpandCountExceeded(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriParser_ExpandCountExceeded,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The result of parsing $expand was at least {0} items deep, but the maximum allowed is {1}."
+        /// </summary>
+        internal static string UriParser_ExpandDepthExceeded(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.UriParser_ExpandDepthExceeded,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The service operation '{0}' is missing a ODataServiceOperationResultKind attribute."
+        /// </summary>
+        internal static string PathParser_ServiceOperationWithoutResultKindAttribute(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_ServiceOperationWithoutResultKindAttribute,p0);
+        }
+
+        /// <summary>
+        /// A string like "Functions are not supported in this version. Only Actions and Service Operations are supported."
+        /// </summary>
+        internal static string PathParser_FunctionsAreNotSupported {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_FunctionsAreNotSupported);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Multiple Service Operations with the name '{0}' were found. There can only be one Service Operation with a given name in a model."
+        /// </summary>
+        internal static string PathParser_ServiceOperationsWithSameName(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_ServiceOperationsWithSameName,p0);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. $links cannot be applied to the segment '{0}' since $links can only follow an entity segment."
+        /// </summary>
+        internal static string PathParser_LinksNotSupported(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_LinksNotSupported,p0);
+        }
+
+        /// <summary>
+        /// A string like "$value cannot be applied to a collection."
+        /// </summary>
+        internal static string PathParser_CannotUseValueOnCollection {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_CannotUseValueOnCollection);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The type '{0}' does not inherit from and is not a base type of '{1}'. The type of '{2}' must be related to the Type of the EntitySet."
+        /// </summary>
+        internal static string PathParser_TypeMustBeRelatedToSet(object p0, object p1, object p2) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.PathParser_TypeMustBeRelatedToSet,p0,p1,p2);
+        }
+
+        /// <summary>
+        /// A string like "A feed may contain a next page link, a delta link or neither, but must not contain both."
+        /// </summary>
+        internal static string ODataFeed_MustNotContainBothNextPageLinkAndDeltaLink {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataFeed_MustNotContainBothNextPageLinkAndDeltaLink);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The last segment, and only the last segment, must be a navigation property in $expand."
+        /// </summary>
+        internal static string ODataExpandPath_OnlyLastSegmentMustBeNavigationProperty {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataExpandPath_OnlyLastSegmentMustBeNavigationProperty);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a segment of type '{0} in an expand path, but only NavigationProperty and Type segments are allowed."
+        /// </summary>
+        internal static string ODataExpandPath_InvalidExpandPathSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataExpandPath_InvalidExpandPathSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "The last segment in a $select cannot be a TypeSegment."
+        /// </summary>
+        internal static string ODataSelectPath_CannotEndInTypeSegment {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataSelectPath_CannotEndInTypeSegment);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found a segment of type '{0} in a select path, but only TypeSegment, NavigationPropertySegment, PropertySegment, OperationSegment or OpenPropertySegments are allowed."
+        /// </summary>
+        internal static string ODataSelectPath_InvalidSelectPathSegmentType(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataSelectPath_InvalidSelectPathSegmentType,p0);
+        }
+
+        /// <summary>
+        /// A string like "An operation can only be the last segment in $select."
+        /// </summary>
+        internal static string ODataSelectPath_OperationSegmentCanOnlyBeLastSegment {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataSelectPath_OperationSegmentCanOnlyBeLastSegment);
+            }
+        }
+
+        /// <summary>
+        /// A string like "A navigation property can only be the last segment in $select."
+        /// </summary>
+        internal static string ODataSelectPath_NavPropSegmentCanOnlyBeLastSegment {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ODataSelectPath_NavPropSegmentCanOnlyBeLastSegment);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The Entity Set of the operation '{0}' is not specified. This is most likely an error in the IEdmModel."
+        /// </summary>
+        internal static string RequestUriProcessor_EntitySetNotSpecified(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_EntitySetNotSpecified,p0);
+        }
+
+        /// <summary>
+        /// A string like "The target Entity Set of Navigation Property '{0}' could not be found. This is most likely an error in the IEdmModel."
+        /// </summary>
+        internal static string RequestUriProcessor_TargetEntitySetNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_TargetEntitySetNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "The function overloads matching '{0}' are invalid. This is most likely an error in the IEdmModel."
+        /// </summary>
+        internal static string RequestUriProcessor_FoundInvalidFunctionImport(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_FoundInvalidFunctionImport,p0);
+        }
+
+        /// <summary>
+        /// A string like "No type could be computed for this Segment since there were multiple possible operations with varying return types."
+        /// </summary>
+        internal static string OperationSegment_ReturnTypeForMultipleOverloads {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.OperationSegment_ReturnTypeForMultipleOverloads);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The return type from the operation is not possible with the given entity set."
+        /// </summary>
+        internal static string OperationSegment_CannotReturnNull {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.OperationSegment_CannotReturnNull);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Please construct this SingleValueFunctionCallNode using the IEnumerable&lt;IEdmFunctionImport&gt; overload before accessing FunctionImports."
+        /// </summary>
+        internal static string SingleValueFunctionCallNode_FunctionImportsWithLegacyConstructor {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SingleValueFunctionCallNode_FunctionImportsWithLegacyConstructor);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Please construct this SingleEntityFunctionCallNode using the IEnumerable&lt;IEdmFunctionImport&gt; overload before accessing FunctionImports."
+        /// </summary>
+        internal static string SingleEntityFunctionCallNode_CallFunctionImportsUsingLegacyConstructor {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SingleEntityFunctionCallNode_CallFunctionImportsUsingLegacyConstructor);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Calling the wrong overload to convert named values to type."
+        /// </summary>
+        internal static string SegmentArgumentParser_TryConvertValuesForNamedValues {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SegmentArgumentParser_TryConvertValuesForNamedValues);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Cannot use a non-primitive type as a parameter."
+        /// </summary>
+        internal static string SegmentArgumentParser_TryConvertValuesToNonPrimitive {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SegmentArgumentParser_TryConvertValuesToNonPrimitive);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Calling the wrong overload to convert positional values to type."
+        /// </summary>
+        internal static string SegmentArgumentParser_TryConvertValuesForPositionalValues {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.SegmentArgumentParser_TryConvertValuesForPositionalValues);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Unable to resolve function overloads to a single function. There was more than one function in the model with name '{0}' and parameter names '{1}'."
+        /// </summary>
+        internal static string FunctionOverloadResolver_NoSingleMatchFound(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionOverloadResolver_NoSingleMatchFound,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Multiple action overloads were found with the same binding parameter for '{0}'."
+        /// </summary>
+        internal static string FunctionOverloadResolver_MultipleActionOverloads(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.FunctionOverloadResolver_MultipleActionOverloads,p0);
+        }
+
+        /// <summary>
+        /// A string like "Empty segment encountered in request URL. Please make sure that a valid request URL is specified."
+        /// </summary>
+        internal static string RequestUriProcessor_EmptySegmentInRequestUrl {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_EmptySegmentInRequestUrl);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Bad Request - Error in query syntax."
+        /// </summary>
+        internal static string RequestUriProcessor_SyntaxError {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_SyntaxError);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. The segment '{0}' is not valid. Since the uri contains the '{1}' segment, there must be only one segment specified after that."
+        /// </summary>
+        internal static string RequestUriProcessor_CannotSpecifyAfterPostLinkSegment(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_CannotSpecifyAfterPostLinkSegment,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid, the segment $count cannot be applied to the root of the service."
+        /// </summary>
+        internal static string RequestUriProcessor_CountOnRoot {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_CountOnRoot);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. The segment '{0}' must be the last segment in the URI because it is one of the following: $batch, $value, $metadata, a collection property, a named media resource, a service operation that does not return a value, or a service action."
+        /// </summary>
+        internal static string RequestUriProcessor_MustBeLeafSegment(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_MustBeLeafSegment,p0);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. The segment '{0}' must refer to a navigation property since the previous segment identifier is '{1}'."
+        /// </summary>
+        internal static string RequestUriProcessor_LinkSegmentMustBeFollowedByEntitySegment(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_LinkSegmentMustBeFollowedByEntitySegment,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. There must a segment specified after the '{0}' segment and the segment must refer to a entity resource."
+        /// </summary>
+        internal static string RequestUriProcessor_MissingSegmentAfterLink(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_MissingSegmentAfterLink,p0);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid, $count cannot be applied to the segment '{0}' since $count can only follow a resource segment."
+        /// </summary>
+        internal static string RequestUriProcessor_CountNotSupported(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_CountNotSupported,p0);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid, since the segment '{0}' refers to a singleton, and the segment '{1}' can only follow a resource collection."
+        /// </summary>
+        internal static string RequestUriProcessor_CannotQuerySingletons(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_CannotQuerySingletons,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. Since the segment '{0}' refers to a collection, this must be the last segment in the request URI. All intermediate segments must refer to a single resource."
+        /// </summary>
+        internal static string RequestUriProcessor_CannotQueryCollections(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_CannotQueryCollections,p0);
+        }
+
+        /// <summary>
+        /// A string like "The request URI is not valid. The segment '{0}' cannot include key predicates, however it may end with empty parenthesis."
+        /// </summary>
+        internal static string RequestUriProcessor_SegmentDoesNotSupportKeyPredicates(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_SegmentDoesNotSupportKeyPredicates,p0);
+        }
+
+        /// <summary>
+        /// A string like "The segment '{1}' in the request URI is not valid. The segment '{0}' refers to a primitive property, function, or service operation, so the only supported value from the next segment is '$value'."
+        /// </summary>
+        internal static string RequestUriProcessor_ValueSegmentAfterScalarPropertySegment(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_ValueSegmentAfterScalarPropertySegment,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The type '{0}' specified in the URI is neither a base type nor a sub-type of the previously-specified type '{1}'."
+        /// </summary>
+        internal static string RequestUriProcessor_InvalidTypeIdentifier_UnrelatedType(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_InvalidTypeIdentifier_UnrelatedType,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Complex types can not be marked as 'Open'. Error occurred for type '{0}'."
+        /// </summary>
+        internal static string ResourceType_ComplexTypeCannotBeOpen(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ResourceType_ComplexTypeCannotBeOpen,p0);
+        }
+
+        /// <summary>
+        /// A string like "$value must not be specified for spatial values."
+        /// </summary>
+        internal static string BadRequest_ValuesCannotBeReturnedForSpatialTypes {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BadRequest_ValuesCannotBeReturnedForSpatialTypes);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Open navigation properties are not supported on OpenTypes. Property name: '{0}'."
+        /// </summary>
+        internal static string OpenNavigationPropertiesNotSupportedOnOpenTypes(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.OpenNavigationPropertiesNotSupportedOnOpenTypes,p0);
+        }
+
+        /// <summary>
+        /// A string like "Error processing request stream. In batch mode, a resource can be cross-referenced only for bind/unbind operations. "
+        /// </summary>
+        internal static string BadRequest_ResourceCanBeCrossReferencedOnlyForBindOperation {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BadRequest_ResourceCanBeCrossReferencedOnlyForBindOperation);
+            }
+        }
+
+        /// <summary>
+        /// A string like "The response requires that version {0} of the protocol be used, but the MaxProtocolVersion of the data service is set to {1}."
+        /// </summary>
+        internal static string DataServiceConfiguration_ResponseVersionIsBiggerThanProtocolVersion(object p0, object p1) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.DataServiceConfiguration_ResponseVersionIsBiggerThanProtocolVersion,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "The number of keys specified in the URI does not match number of key properties for the resource '{0}'."
+        /// </summary>
+        internal static string BadRequest_KeyCountMismatch(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.BadRequest_KeyCountMismatch,p0);
+        }
+
+        /// <summary>
+        /// A string like "Segments with multiple key values must specify them in 'name=value' form."
+        /// </summary>
+        internal static string RequestUriProcessor_KeysMustBeNamed {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_KeysMustBeNamed);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Resource not found for the segment '{0}'."
+        /// </summary>
+        internal static string RequestUriProcessor_ResourceNotFound(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_ResourceNotFound,p0);
+        }
+
+        /// <summary>
+        /// A string like "Batched service action '{0}' cannot be invoked because it was bound to an entity created in the same changeset."
+        /// </summary>
+        internal static string RequestUriProcessor_BatchedActionOnEntityCreatedInSameChangeset(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_BatchedActionOnEntityCreatedInSameChangeset,p0);
+        }
+
+        /// <summary>
+        /// A string like "Resource Not Found - '{0}' refers to a service operation or function which does not allow further composition."
+        /// </summary>
+        internal static string RequestUriProcessor_IEnumerableServiceOperationsCannotBeFurtherComposed(object p0) {
+            return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_IEnumerableServiceOperationsCannotBeFurtherComposed,p0);
+        }
+
+        /// <summary>
+        /// A string like "Forbidden"
+        /// </summary>
+        internal static string RequestUriProcessor_Forbidden {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_Forbidden);
+            }
+        }
+
+        /// <summary>
+        /// A string like "Found an operation bound to a non-entity type."
+        /// </summary>
+        internal static string RequestUriProcessor_OperationSegmentBoundToANonEntityType {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.RequestUriProcessor_OperationSegmentBoundToANonEntityType);
+            }
         }
 
         /// <summary>
@@ -3869,6 +7169,15 @@ namespace Microsoft.Data.OData {
         /// </summary>
         internal static string ExpressionLexer_DigitExpected(object p0, object p1) {
             return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpressionLexer_DigitExpected,p0,p1);
+        }
+
+        /// <summary>
+        /// A string like "Found an unbalanced bracket expression."
+        /// </summary>
+        internal static string ExpressionLexer_UnbalancedBracketExpression {
+            get {
+                return Microsoft.Data.OData.TextRes.GetString(Microsoft.Data.OData.TextRes.ExpressionLexer_UnbalancedBracketExpression);
+            }
         }
 
         /// <summary>

@@ -19,18 +19,16 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomStreamReferenceMetadata : ODataAnnotatable
     {
-        /// <summary>
-        /// Atom link metadata for the self link.
-        /// </summary>
+        /// <summary>Gets or sets an Atom link metadata for the self link.</summary>
+        /// <returns>An Atom link metadata for the self link.</returns>
         public AtomLinkMetadata SelfLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Atom link metadata for the edit link.
-        /// </summary>
+        /// <summary>Gets or sets an Atom link metadata for the edit link.</summary>
+        /// <returns>An Atom link metadata for the edit link.</returns>
         public AtomLinkMetadata EditLink
         {
             get;

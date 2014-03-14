@@ -21,10 +21,7 @@ namespace System.Data.Services.Common
     using Microsoft.Data.OData.Metadata;
     #endregion Namespaces
 
-    /// <summary>
-    /// Attribute used for mapping a given property or sub-property of a ResourceType to
-    /// an xml element/attribute with arbitrary nesting
-    /// </summary>
+    /// <summary>Attribute that specifies a custom mapping between properties of an entity type and elements of an entry in an Open Data Protocol (OData) feed returned by the data service. </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = true)]
     public sealed class EntityPropertyMappingAttribute : Attribute
     {
@@ -66,14 +63,11 @@ namespace System.Data.Services.Common
         /// </summary>
         private readonly bool keepInContent;
 
-        /// <summary>
-        /// Used for mapping a resource property to syndication content.
-        /// </summary>
-        /// <param name="sourcePath">Source property path.</param>
-        /// <param name="targetSyndicationItem">Syndication item to which the <see cref="sourcePath"/> is mapped.</param>
-        /// <param name="targetTextContentKind">Syndication content kind for <see cref="targetSyndicationItem"/>.</param>
-        /// <param name="keepInContent">If true the property value is kept in the content section as before, 
-        /// when false the property value is only placed at the mapped location.</param>
+        /// <summary>Creates a new instance of the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" />.</summary>
+        /// <param name="sourcePath">The name of the property, as string, of the entity type that is mapped to the specified property of the feed item.</param>
+        /// <param name="targetSyndicationItem">A <see cref="T:System.Data.Services.Common.SyndicationItemProperty" /> value that represents the element in the feed to which to map the property. This value must be set to None if the <see cref="P:System.Data.Services.Common.EntityPropertyMappingAttribute.TargetPath" /> is not null.</param>
+        /// <param name="targetTextContentKind">A <see cref="P:System.Data.Services.Common.EntityPropertyMappingAttribute.TargetTextContentKind" /> value that identifies the format of the content to display in the feed.</param>
+        /// <param name="keepInContent">Boolean value that is true when the property being mapped must appear both in its mapped-to location and in the content section of the feed. </param>
         public EntityPropertyMappingAttribute(string sourcePath, SyndicationItemProperty targetSyndicationItem, SyndicationTextContentKind targetTextContentKind, bool keepInContent)
         {
             if (string.IsNullOrEmpty(sourcePath))
@@ -90,15 +84,12 @@ namespace System.Data.Services.Common
             this.keepInContent = keepInContent;
         }
 
-        /// <summary>
-        /// Used for mapping a resource property to arbitrary xml element/attribute.
-        /// </summary>
-        /// <param name="sourcePath">Source property path.</param>
-        /// <param name="targetPath">Target element/attribute path.</param>
-        /// <param name="targetNamespacePrefix">Namespace prefix for the <see cref="targetNamespaceUri"/> to which <see cref="targetPath"/> belongs.</param>
-        /// <param name="targetNamespaceUri">Uri of the namespace to which <see cref="targetPath"/> belongs.</param>
-        /// <param name="keepInContent">If true the property value is kept in the content section as before, 
-        /// when false the property value is only placed at the mapped location.</param>
+        /// <summary>Creates an instance of the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> to map a property to a custom feed element.</summary>
+        /// <param name="sourcePath">The name of the property of the entity type, as string, that is mapped to the specified property in the feed.</param>
+        /// <param name="targetPath">The name of the target, as string, in the resulting feed to which the property is mapped.</param>
+        /// <param name="targetNamespacePrefix">This parameter, together with <paramref name="targetNamespaceUri" />, specifies the namespace in which the <paramref name="targetPath " />element exists.</param>
+        /// <param name="targetNamespaceUri">Specifies the namespace URI of the element, as string, specified by the <paramref name="targetNamespaceUri" /> property. </param>
+        /// <param name="keepInContent">Boolean value that is true when the property being mapped must appear both in its mapped-to location and in the content section of the feed. </param>
         public EntityPropertyMappingAttribute(string sourcePath, string targetPath, string targetNamespacePrefix, string targetNamespaceUri, bool keepInContent)
         {
             if (string.IsNullOrEmpty(sourcePath))
@@ -140,60 +131,50 @@ namespace System.Data.Services.Common
             this.keepInContent = keepInContent;
         }
         
-        /// <summary>
-        /// Source property path.
-        /// </summary>
+        /// <summary>Gets the name of the property of the syndication item that will be mapped to the specified element of the feed.</summary>
+        /// <returns>String value that contains property name.</returns>
         public string SourcePath
         {
             get { return this.sourcePath; }
         }
 
-        /// <summary>
-        /// Target Xml element/attribute.
-        /// </summary>
+        /// <summary>Gets the name of the custom target in the feed to which the property is mapped.</summary>
+        /// <returns>String value with target XML element or attribute.</returns>
         public string TargetPath
         {
             get { return this.targetPath; }
         }
 
-        /// <summary>
-        /// If mapping to syndication element, the name of syndication item.
-        /// </summary>
+        /// <summary>Gets the syndication item in the entry targeted by the mapping.</summary>
+        /// <returns>A <see cref="T:System.Data.Services.Common.SyndicationItemProperty" /> value that is the target of the mapping.</returns>
         public SyndicationItemProperty TargetSyndicationItem
         {
             get { return this.targetSyndicationItem; }
         }
 
-        /// <summary>
-        /// If mapping to non-syndication element/attribute, the namespace prefix for the 
-        /// target element/attribute.
-        /// </summary>
+        /// <summary>Gets a string value that, together with <see cref="P:System.Data.Services.Common.EntityPropertyMappingAttribute.TargetNamespaceUri" />, specifies the namespace in which the <see cref="P:System.Data.Services.Common.EntityPropertyMappingAttribute.TargetPath" />element exists.</summary>
+        /// <returns>String value that contains the target namespace prefix.</returns>
         public string TargetNamespacePrefix
         {
             get { return this.targetNamespacePrefix; }
         }
 
-        /// <summary>
-        /// If mapping to non-syndication element/attribute, the namespace for the 
-        /// target element/attribute.
-        /// </summary>
+        /// <summary>Gets a string value that specifies the namespace URI of the element specified by the <see cref="P:System.Data.Services.Common.EntityPropertyMappingAttribute.TargetPath" /> property.</summary>
+        /// <returns>String that contains the namespace URI.</returns>
         public string TargetNamespaceUri
         {
             get { return this.targetNamespaceUri; }
         }
 
-        /// <summary>
-        /// If mapping to syndication content, the content type of syndication item.
-        /// </summary>
+        /// <summary>Gets the type of content of the property mapped by <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" />.</summary>
+        /// <returns>A string that identifies the type of content in the feed element.</returns>
         public SyndicationTextContentKind TargetTextContentKind
         {
             get { return this.targetTextContentKind; }
         }
 
-        /// <summary>
-        /// The content can optionally be kept in the original location along with the 
-        /// newly mapping location by setting this option to true, false by default.
-        /// </summary>
+        /// <summary>Gets a Boolean value that indicates whether a property value should be repeated both in the content section of the feed and in the mapped location.</summary>
+        /// <returns>A <see cref="T:System.Boolean" /> value that is true when the property is mapped into both locations in the feed; otherwise, false.</returns>
         public bool KeepInContent
         {
             get { return this.keepInContent; }

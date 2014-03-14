@@ -38,6 +38,9 @@ namespace Microsoft.Data.OData
         /// <summary>True if the writer was created for writing a feed; false when it was created for writing an entry.</summary>
         private readonly bool writingFeed;
 
+        /// <summary>Stack of writer scopes to keep track of the current context of the writer.</summary>
+        private readonly ScopeStack scopes = new ScopeStack();
+
         /// <summary>
         /// The <see cref="FeedWithoutExpectedTypeValidator"/> to use for entries in this feed.
         /// Only applies when writing a top-level feed; otherwise null.
@@ -47,15 +50,18 @@ namespace Microsoft.Data.OData
         /// <summary>The number of entries which have been started but not yet ended.</summary>
         private int currentEntryDepth;
 
-        /// <summary>Stack of writer scopes to keep track of the current context of the writer.</summary>
-        private Stack<Scope> scopes = new Stack<Scope>();
-
         /// <summary>
         /// Constructor.
         /// </summary>
         /// <param name="outputContext">The output context to write to.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="writingFeed">True if the writer is created for writing a feed; false when it is created for writing an entry.</param>
-        protected ODataWriterCore(ODataOutputContext outputContext, bool writingFeed)
+        protected ODataWriterCore(
+            ODataOutputContext outputContext,
+            IEdmEntitySet entitySet,
+            IEdmEntityType entityType,
+            bool writingFeed)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(outputContext != null, "outputContext != null");
@@ -69,7 +75,12 @@ namespace Microsoft.Data.OData
                 this.feedValidator = new FeedWithoutExpectedTypeValidator();
             }
 
-            this.scopes.Push(new Scope(WriterState.Start, null, false));
+            if (entitySet != null && entityType == null)
+            {
+                entityType = this.outputContext.EdmTypeResolver.GetElementType(entitySet);
+            }
+
+            this.scopes.Push(new Scope(WriterState.Start, /*item*/null, entitySet, entityType, /*skipWriting*/false, outputContext.MessageWriterSettings.MetadataDocumentUri.SelectedProperties()));
         }
 
         /// <summary>
@@ -163,7 +174,7 @@ namespace Microsoft.Data.OData
             {
                 Debug.Assert(this.State == WriterState.Entry || this.State == WriterState.Feed, "ParentNavigationLink should only be called while writing an entry or a feed.");
 
-                Scope linkScope = this.scopes.Skip(1).FirstOrDefault();
+                Scope linkScope = this.scopes.ParentOrNull;
                 return linkScope == null ? null : (linkScope.Item as ODataNavigationLink);
             }
         }
@@ -176,10 +187,25 @@ namespace Microsoft.Data.OData
             get
             {
                 Debug.Assert(
-                    this.State == WriterState.NavigationLink || this.State == WriterState.NavigationLinkWithContent, 
+                    this.State == WriterState.NavigationLink || this.State == WriterState.NavigationLinkWithContent,
                     "ParentEntryEntityType should only be called while writing a navigation link (with or without content).");
-                EntryScope entryScope = (EntryScope)this.scopes.Skip(1).First();
+                Scope entryScope = this.scopes.Parent;
                 return entryScope.EntityType;
+            }
+        }
+
+        /// <summary>
+        /// Returns the entity type of the immediate parent entry for which a navigation link is being written.
+        /// </summary>
+        protected IEdmEntitySet ParentEntryEntitySet
+        {
+            get
+            {
+                Debug.Assert(
+                    this.State == WriterState.NavigationLink || this.State == WriterState.NavigationLinkWithContent,
+                    "ParentEntryEntityType should only be called while writing a navigation link (with or without content).");
+                Scope entryScope = this.scopes.Parent;
+                return entryScope.EntitySet;
             }
         }
 
@@ -204,7 +230,7 @@ namespace Microsoft.Data.OData
             get
             {
                 Debug.Assert(
-                    this.State == WriterState.Entry || this.State == WriterState.NavigationLink || this.State == WriterState.NavigationLinkWithContent, 
+                    this.State == WriterState.Entry || this.State == WriterState.NavigationLink || this.State == WriterState.NavigationLinkWithContent,
                     "DuplicatePropertyNamesChecker should only be called while writing an entry or an (expanded or deferred) navigation link.");
 
                 EntryScope entryScope;
@@ -215,7 +241,7 @@ namespace Microsoft.Data.OData
                         break;
                     case WriterState.NavigationLink:
                     case WriterState.NavigationLinkWithContent:
-                        entryScope = (EntryScope)this.scopes.Skip(1).First();
+                        entryScope = (EntryScope)this.scopes.Parent;
                         break;
                     default:
                         throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataWriterCore_DuplicatePropertyNamesChecker));
@@ -232,8 +258,7 @@ namespace Microsoft.Data.OData
         {
             get
             {
-                Debug.Assert(this.State == WriterState.Entry, "EntryEntityType should only be called while writing an entry.");
-                return ((EntryScope)this.CurrentScope).EntityType;
+                return this.CurrentScope.EntityType;
             }
         }
 
@@ -242,15 +267,14 @@ namespace Microsoft.Data.OData
         /// The entry can either be the content of the expanded link directly or nested inside a feed.
         /// </summary>
         /// <returns>The parent navigation scope of an entry in an expanded link (if it exists).</returns>
-        private NavigationLinkScope ParentNavigationLinkScope
+        protected NavigationLinkScope ParentNavigationLinkScope
         {
             get
             {
-                Debug.Assert(this.State == WriterState.Entry, "ParentNavigationLinkScope should only be called while writing an entry.");
+                Debug.Assert(this.State == WriterState.Entry || this.State == WriterState.Feed, "ParentNavigationLinkScope should only be called while writing an entry or a feed.");
                 Debug.Assert(this.scopes.Count >= 2, "We should have at least the entry scope and the start scope on the stack.");
 
-                IEnumerable<Scope> parentScopes = this.scopes.Skip(1);
-                Scope parentScope = parentScopes.First();
+                Scope parentScope = this.scopes.Parent;
                 if (parentScope.State == WriterState.Start)
                 {
                     // Top-level entry.
@@ -262,7 +286,7 @@ namespace Microsoft.Data.OData
                     Debug.Assert(this.scopes.Count >= 3, "We should have at least the entry scope, the feed scope and the start scope on the stack.");
 
                     // Get the feed's parent (if any)
-                    parentScope = parentScopes.Skip(1).First();
+                    parentScope = this.scopes.ParentOfParent;
                     if (parentScope.State == WriterState.Start)
                     {
                         // Top-level feed.
@@ -504,6 +528,19 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Gets the projected properties annotation for the specified scope.
+        /// </summary>
+        /// <param name="currentScope">The scope to get the projected properties annotation for.</param>
+        /// <returns>The projected properties annotation for <paramref name="currentScope"/>.</returns>
+        protected static ProjectedPropertiesAnnotation GetProjectedPropertiesAnnotation(Scope currentScope)
+        {
+            ExceptionUtils.CheckArgumentNotNull(currentScope, "currentScope");
+
+            ODataItem currentItem = currentScope.Item;
+            return currentItem == null ? null : currentItem.GetAnnotation<ProjectedPropertiesAnnotation>();
+        }
+
+        /// <summary>
         /// Check if the object has been disposed; called from all public API methods. Throws an ObjectDisposedException if the object
         /// has already been disposed.
         /// </summary>
@@ -555,7 +592,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="feed">The feed to write.</param>
         protected abstract void EndFeed(ODataFeed feed);
-        
+
         /// <summary>
         /// Write a deferred (non-expanded) navigation link.
         /// </summary>
@@ -585,17 +622,129 @@ namespace Microsoft.Data.OData
         /// Create a new feed scope.
         /// </summary>
         /// <param name="feed">The feed for the new scope.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
         /// <returns>The newly create scope.</returns>
-        protected abstract FeedScope CreateFeedScope(ODataFeed feed, bool skipWriting);
+        protected abstract FeedScope CreateFeedScope(ODataFeed feed, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties);
 
         /// <summary>
         /// Create a new entry scope.
         /// </summary>
         /// <param name="entry">The entry for the new scope.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
         /// <returns>The newly create scope.</returns>
-        protected abstract EntryScope CreateEntryScope(ODataEntry entry, bool skipWriting);
+        protected abstract EntryScope CreateEntryScope(ODataEntry entry, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties);
+
+        /// <summary>
+        /// Gets the serialization info for the given entry.
+        /// </summary>
+        /// <param name="entry">The entry to get the serialization info for.</param>
+        /// <returns>The serialization info for the given entry.</returns>
+        protected ODataFeedAndEntrySerializationInfo GetEntrySerializationInfo(ODataEntry entry)
+        {
+            // Need to check for null for the entry since we can be writing a null reference to a navigation property.
+            ODataFeedAndEntrySerializationInfo serializationInfo = entry == null ? null : entry.SerializationInfo;
+
+            // Always try to use the serialization info from the entry first. If it is not found on the entry, use the one inherited from the parent feed.
+            // Note that we don't try to guard against inconsistent serialization info between entries and their parent feed.
+            if (serializationInfo != null)
+            {
+                return serializationInfo;
+            }
+
+            FeedScope parentFeedScope = this.CurrentScope as FeedScope;
+            if (parentFeedScope != null)
+            {
+                ODataFeed feed = (ODataFeed)parentFeedScope.Item;
+                Debug.Assert(feed != null, "feed != null");
+
+                return feed.SerializationInfo;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Creates a new navigation link scope.
+        /// </summary>
+        /// <param name="writerState">The writer state for the new scope.</param>
+        /// <param name="navLink">The navigation link for the new scope.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
+        /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
+        /// <returns>The newly created navigation link scope.</returns>
+        protected virtual NavigationLinkScope CreateNavigationLinkScope(WriterState writerState, ODataNavigationLink navLink, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
+        {
+            return new NavigationLinkScope(writerState, navLink, entitySet, entityType, skipWriting, selectedProperties);
+        }
+
+        /// <summary>
+        /// Place where derived writers can perform custom steps before the entry is writen, at the begining of WriteStartEntryImplementation.
+        /// </summary>
+        /// <param name="entry">Entry to write.</param>
+        /// <param name="typeContext">The context object to answer basic questions regarding the type of the entry or feed.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
+        protected virtual void PrepareEntryForWriteStart(ODataEntry entry, ODataFeedAndEntryTypeContext typeContext, SelectedPropertiesNode selectedProperties)
+        {
+            // No-op Atom and Verbose JSON. The JSON Light writer will override this method and inject the appropriate metadata builder
+            // into the entry before writing.
+            // When we support AutoComputePayloadMetadata for all formats in the future, we can inject the metadata builder in here and
+            // remove virtual from this method.
+        }
+
+        /// <summary>
+        /// Validates the media resource on the entry.
+        /// </summary>
+        /// <param name="entry">The entry to validate.</param>
+        /// <param name="entityType">The entity type of the entry.</param>
+        protected virtual void ValidateEntryMediaResource(ODataEntry entry, IEdmEntityType entityType)
+        {
+            // By default validate media resource
+            // In WCF DS Server mode, validate media resource (in writers)
+            // In WCF DS Client mode, do not validate media resource
+            bool validateMediaResource = this.outputContext.UseDefaultFormatBehavior || this.outputContext.UseServerFormatBehavior;
+            ValidationUtils.ValidateEntryMetadataResource(entry, entityType, this.outputContext.Model, validateMediaResource);
+        }
+
+        /// <summary>
+        /// Gets the type of the entry and validates it against the model.
+        /// </summary>
+        /// <param name="entry">The entry to get the type for.</param>
+        /// <returns>The validated entity type.</returns>
+        protected IEdmEntityType ValidateEntryType(ODataEntry entry)
+        {
+            if (entry.TypeName == null && this.CurrentScope.EntityType != null)
+            {
+                return this.CurrentScope.EntityType;
+            }
+
+            // TODO TASK 884340 Clean up handling of expected types/sets during writing
+            return (IEdmEntityType)TypeNameOracle.ResolveAndValidateTypeName(this.outputContext.Model, entry.TypeName, EdmTypeKind.Entity);
+        }
+
+        /// <summary>
+        /// Validates that the ODataFeed.DeltaLink is null for the given expanded feed.
+        /// </summary>
+        /// <param name="feed">The expanded feed in question.</param>
+        [SuppressMessage("Microsoft.Performance", "CA1822:MarkMembersAsStatic", Justification = "An instance field is used in a debug assert.")]
+        protected void ValidateNoDeltaLinkForExpandedFeed(ODataFeed feed)
+        {
+            Debug.Assert(feed != null, "feed != null");
+            Debug.Assert(
+                this.ParentNavigationLink != null && this.ParentNavigationLink.IsCollection.HasValue && this.ParentNavigationLink.IsCollection.Value == true,
+                "This should only be called when writing an expanded feed.");
+
+            if (feed.DeltaLink != null)
+            {
+                throw new ODataException(Strings.ODataWriterCore_DeltaLinkNotSupportedOnExpandedFeed);
+            }
+        }
 
         /// <summary>
         /// Verifies that calling WriteStart feed is valid.
@@ -624,8 +773,6 @@ namespace Microsoft.Data.OData
             {
                 this.InterceptException(() =>
                 {
-                    WriterValidationUtils.ValidateFeedAtStart(feed);
-
                     // Verify inline count
                     if (feed.Count.HasValue)
                     {
@@ -682,28 +829,27 @@ namespace Microsoft.Data.OData
                 {
                     if (entry != null)
                     {
-                        IEdmEntityType entityType = WriterValidationUtils.ValidateEntityTypeName(this.outputContext.Model, entry.TypeName);
-
-                        // By default validate media resource
-                        // In WCF DS Server mode, validate media resource (in writers)
-                        // In WCF DS Client mode, do not validate media resource
-                        bool validateMediaResource = this.outputContext.UseDefaultFormatBehavior || this.outputContext.UseServerFormatBehavior;
-                        ValidationUtils.ValidateEntryMetadata(entry, entityType, this.outputContext.Model, validateMediaResource);
+                        EntryScope entryScope = (EntryScope)this.CurrentScope;
+                        IEdmEntityType entityType = this.ValidateEntryType(entry);
+                        entryScope.EntityTypeFromMetadata = entryScope.EntityType;
 
                         NavigationLinkScope parentNavigationLinkScope = this.ParentNavigationLinkScope;
                         if (parentNavigationLinkScope != null)
                         {
-                            WriterValidationUtils.ValidateEntryInExpandedLink(entityType, parentNavigationLinkScope.NavigationPropertyType);
+                            // Validate the consistency of entity types in the expanded feed/entry
+                            WriterValidationUtils.ValidateEntryInExpandedLink(entityType, parentNavigationLinkScope.EntityType);
+                            entryScope.EntityTypeFromMetadata = parentNavigationLinkScope.EntityType;
                         }
-
-                        // Validate the consistenty of entity types in feeds
-                        if (this.CurrentFeedValidator != null)
+                        else if (this.CurrentFeedValidator != null)
                         {
+                            // Validate the consistency of entity types in the top-level feeds
                             this.CurrentFeedValidator.ValidateEntry(entityType);
                         }
 
-                        ((EntryScope)this.CurrentScope).EntityType = entityType;
+                        entryScope.EntityType = entityType;
 
+                        this.PrepareEntryForWriteStart(entry, entryScope.GetOrCreateTypeContext(this.outputContext.Model, this.outputContext.WritingResponse), entryScope.SelectedProperties);
+                        this.ValidateEntryMediaResource(entry, entityType);
                         WriterValidationUtils.ValidateEntryAtStart(entry);
                     }
 
@@ -732,6 +878,15 @@ namespace Microsoft.Data.OData
         private void WriteStartNavigationLinkImplementation(ODataNavigationLink navigationLink)
         {
             this.EnterScope(WriterState.NavigationLink, navigationLink);
+
+            // If the parent entry has a metadata builder, use that metadatabuilder on the navigation link as well.
+            Debug.Assert(this.scopes.Parent != null, "Navigation link scopes must have a parent scope.");
+            Debug.Assert(this.scopes.Parent.Item is ODataEntry, "The parent of a navigation link scope should always be an entry");
+            ODataEntry parentEntry = (ODataEntry)this.scopes.Parent.Item;
+            if (parentEntry.MetadataBuilder != null)
+            {
+                navigationLink.SetMetadataBuilder(parentEntry.MetadataBuilder);
+            }
         }
 
         /// <summary>
@@ -791,17 +946,20 @@ namespace Microsoft.Data.OData
                         if (!this.SkipWriting)
                         {
                             ODataNavigationLink link = (ODataNavigationLink)currentScope.Item;
-                            ((NavigationLinkScope)this.CurrentScope).NavigationPropertyType = 
-                                WriterValidationUtils.ValidateNavigationLink(link, this.ParentEntryEntityType, /*payloadKind*/null);
                             this.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(link, false, link.IsCollection);
                             this.WriteDeferredNavigationLink(link);
+
+                            this.MarkNavigationLinkAsProcessed(link);
                         }
 
                         break;
                     case WriterState.NavigationLinkWithContent:
                         if (!this.SkipWriting)
                         {
-                            this.EndNavigationLinkWithContent((ODataNavigationLink)currentScope.Item);
+                            ODataNavigationLink link = (ODataNavigationLink)currentScope.Item;
+                            this.EndNavigationLinkWithContent(link);
+
+                            this.MarkNavigationLinkAsProcessed(link);
                         }
 
                         break;
@@ -815,6 +973,23 @@ namespace Microsoft.Data.OData
 
                 this.LeaveScope();
             });
+        }
+
+        /// <summary>
+        /// Marks the navigation currently being written as processed in the parent entity's metadata builder.
+        /// This is needed so that at the end of writing the entry we can query for all the unwritten navigation properties
+        /// defined on the entity type and write out their metadata in fullmetadata mode.
+        /// </summary>
+        /// <param name="link">The navigation link being written.</param>
+        private void MarkNavigationLinkAsProcessed(ODataNavigationLink link)
+        {
+            Debug.Assert(
+                this.CurrentScope.State == WriterState.NavigationLink || this.CurrentScope.State == WriterState.NavigationLinkWithContent,
+                "This method should only be called when we're writing a navigation link.");
+
+            ODataEntry parent = (ODataEntry)this.scopes.Parent.Item;
+            Debug.Assert(parent.MetadataBuilder != null, "parent.MetadataBuilder != null");
+            parent.MetadataBuilder.MarkNavigationLinkProcessed(link.Name);
         }
 
         /// <summary>
@@ -933,12 +1108,17 @@ namespace Microsoft.Data.OData
             if (currentScope.State == WriterState.NavigationLink || currentScope.State == WriterState.NavigationLinkWithContent)
             {
                 ODataNavigationLink currentNavigationLink = (ODataNavigationLink)currentScope.Item;
-                IEdmType navigationPropertyType = null;
                 this.InterceptException(() =>
+                {
+                    IEdmNavigationProperty navigationProperty =
+                        WriterValidationUtils.ValidateNavigationLink(currentNavigationLink, this.ParentEntryEntityType, contentPayloadKind);
+                    if (navigationProperty != null)
                     {
-                        navigationPropertyType = WriterValidationUtils.ValidateNavigationLink(currentNavigationLink, this.ParentEntryEntityType, contentPayloadKind);
-                        ((NavigationLinkScope)this.CurrentScope).NavigationPropertyType = navigationPropertyType;
-                    });
+                        this.CurrentScope.EntityType = navigationProperty.ToEntityType();
+                        IEdmEntitySet parentEntitySet = this.ParentEntryEntitySet;
+                        this.CurrentScope.EntitySet = parentEntitySet == null ? null : parentEntitySet.FindNavigationTarget(navigationProperty);
+                    }
+                });
 
                 if (currentScope.State == WriterState.NavigationLinkWithContent)
                 {
@@ -1036,30 +1216,57 @@ namespace Microsoft.Data.OData
         private void EnterScope(WriterState newState, ODataItem item)
         {
             this.InterceptException(() => this.ValidateTransition(newState));
-            
+
             // If the parent scope was marked for skipping content, the new child scope should be as well.
             bool skipWriting = this.SkipWriting;
 
             Scope currentScope = this.CurrentScope;
 
+            IEdmEntitySet entitySet = null;
+            IEdmEntityType entityType = null;
+            SelectedPropertiesNode selectedProperties = currentScope.SelectedProperties;
+            if (newState == WriterState.Entry || newState == WriterState.Feed)
+            {
+                entitySet = currentScope.EntitySet;
+                entityType = currentScope.EntityType;
+            }
+
+            WriterState currentState = currentScope.State;
+
             // When writing a navigation link, check if the link is being projected.
             // If we are projecting properties, but the nav. link is not projected mark it to skip its content.
-            if (currentScope.State == WriterState.Entry && newState == WriterState.NavigationLink && !skipWriting)
+            if (currentState == WriterState.Entry && newState == WriterState.NavigationLink)
             {
                 Debug.Assert(currentScope.Item is ODataEntry, "If the current state is Entry the current Item must be entry as well (and not null either).");
                 Debug.Assert(item is ODataNavigationLink, "If the new state is NavigationLink the new item must be a navigation link as well (and not null either).");
-
-                ProjectedPropertiesAnnotation projectedProperties = currentScope.Item.GetAnnotation<ProjectedPropertiesAnnotation>();
                 ODataNavigationLink navigationLink = (ODataNavigationLink)item;
-                skipWriting = projectedProperties.ShouldSkipProperty(navigationLink.Name);
+
+                if (!skipWriting)
+                {
+                    ProjectedPropertiesAnnotation projectedProperties = GetProjectedPropertiesAnnotation(currentScope);
+                    skipWriting = projectedProperties.ShouldSkipProperty(navigationLink.Name);
+                    selectedProperties = currentScope.SelectedProperties.GetSelectedPropertiesForNavigationProperty(currentScope.EntityType, navigationLink.Name);
+
+                    if (this.outputContext.WritingResponse)
+                    {
+                        IEdmEntityType currentEntityType = currentScope.EntityType;
+                        IEdmNavigationProperty navigationProperty = WriterValidationUtils.ValidateNavigationLink(navigationLink, currentEntityType, /*payloadKind*/null);
+                        if (navigationProperty != null)
+                        {
+                            entityType = navigationProperty.ToEntityType();
+                            IEdmEntitySet currentEntitySet = currentScope.EntitySet;
+                            entitySet = currentEntitySet == null ? null : currentEntitySet.FindNavigationTarget(navigationProperty);
+                        }
+                    }
+                }
             }
-            else if (currentScope.State == WriterState.Feed && newState == WriterState.Entry)
+            else if (newState == WriterState.Entry && currentState == WriterState.Feed)
             {
                 // When we're entering an entry scope on a feed, increment the count of entries on that feed.
                 ((FeedScope)currentScope).EntryCount++;
             }
 
-            this.PushScope(newState, item, skipWriting);
+            this.PushScope(newState, item, entitySet, entityType, skipWriting, selectedProperties);
         }
 
         /// <summary>
@@ -1076,8 +1283,9 @@ namespace Microsoft.Data.OData
             // if we are back at the root replace the 'Start' state with the 'Completed' state
             if (this.scopes.Count == 1)
             {
-                this.scopes.Pop();
-                this.PushScope(WriterState.Completed, null, false);
+                Scope startScope = this.scopes.Pop();
+                Debug.Assert(startScope.State == WriterState.Start, "startScope.State == WriterState.Start");
+                this.PushScope(WriterState.Completed, /*item*/null, startScope.EntitySet, startScope.EntityType, /*skipWriting*/false, startScope.SelectedProperties);
                 this.InterceptException(this.EndPayload);
             }
         }
@@ -1089,15 +1297,15 @@ namespace Microsoft.Data.OData
         private void PromoteNavigationLinkScope()
         {
             Debug.Assert(
-                this.State == WriterState.NavigationLink, 
+                this.State == WriterState.NavigationLink,
                 "Only a NavigationLink state can be promoted right now. If this changes please review the scope replacement code below.");
             Debug.Assert(
-                this.CurrentScope.Item != null && this.CurrentScope.Item is ODataNavigationLink, 
+                this.CurrentScope.Item != null && this.CurrentScope.Item is ODataNavigationLink,
                 "Item must be a non-null navigation link.");
 
             this.ValidateTransition(WriterState.NavigationLinkWithContent);
             NavigationLinkScope previousScope = (NavigationLinkScope)this.scopes.Pop();
-            NavigationLinkScope newScope = new NavigationLinkScope(previousScope);
+            NavigationLinkScope newScope = previousScope.Clone(WriterState.NavigationLinkWithContent);
             this.scopes.Push(newScope);
         }
 
@@ -1189,9 +1397,12 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="state">The writer state of the scope to create.</param>
         /// <param name="item">The item attached to the scope to create.</param>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
         /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
+        /// <param name="selectedProperties">The selected properties of this scope.</param>
         [SuppressMessage("Microsoft.Performance", "CA1800:DoNotCastUnnecessarily", Justification = "Debug.Assert check only.")]
-        private void PushScope(WriterState state, ODataItem item, bool skipWriting)
+        private void PushScope(WriterState state, ODataItem item, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
         {
             Debug.Assert(
                 state == WriterState.Error ||
@@ -1207,19 +1418,19 @@ namespace Microsoft.Data.OData
             switch (state)
             {
                 case WriterState.Entry:
-                    scope = this.CreateEntryScope((ODataEntry)item, skipWriting);
+                    scope = this.CreateEntryScope((ODataEntry)item, entitySet, entityType, skipWriting, selectedProperties);
                     break;
                 case WriterState.Feed:
-                    scope = this.CreateFeedScope((ODataFeed)item, skipWriting);
+                    scope = this.CreateFeedScope((ODataFeed)item, entitySet, entityType, skipWriting, selectedProperties);
                     break;
                 case WriterState.NavigationLink:            // fall through
                 case WriterState.NavigationLinkWithContent:
-                    scope = new NavigationLinkScope(state, (ODataNavigationLink)item, skipWriting);
+                    scope = this.CreateNavigationLinkScope(state, (ODataNavigationLink)item, entitySet, entityType, skipWriting, selectedProperties);
                     break;
                 case WriterState.Start:                     // fall through
                 case WriterState.Completed:                 // fall through
                 case WriterState.Error:
-                    scope = new Scope(state, item, skipWriting);
+                    scope = new Scope(state, item, entitySet, entityType, skipWriting, selectedProperties);
                     break;
                 default:
                     string errorMessage = Strings.General_InternalError(InternalErrorCodes.ODataWriterCore_Scope_Create_UnreachableCodePath);
@@ -1228,6 +1439,116 @@ namespace Microsoft.Data.OData
             }
 
             this.scopes.Push(scope);
+        }
+
+        /// <summary>
+        /// Lightweight wrapper for the stack of scopes which exposes a few helper properties for getting parent scopes.
+        /// </summary>
+        internal sealed class ScopeStack
+        {
+            /// <summary>
+            /// Use a list to store the scopes instead of a true stack so that parent/grandparent lookups will be fast.
+            /// </summary>
+            private readonly Stack<Scope> scopes = new Stack<Scope>();
+
+            /// <summary>
+            /// Initializes a new instance of the <see cref="ScopeStack"/> class.
+            /// </summary>
+            internal ScopeStack()
+            {
+                DebugUtils.CheckNoExternalCallers();
+            }
+
+            /// <summary>
+            /// Gets the count of items in the stack.
+            /// </summary>
+            internal int Count
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    return this.scopes.Count;
+                }
+            }
+
+            /// <summary>
+            /// Gets the scope below the current scope on top of the stack.
+            /// </summary>
+            internal Scope Parent
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    Debug.Assert(this.scopes.Count > 1, "this.scopes.Count > 1");
+                    Scope current = this.scopes.Pop();
+                    Scope parent = this.scopes.Peek();
+                    this.scopes.Push(current);
+                    return parent;
+                }
+            }
+
+            /// <summary>
+            /// Gets the scope below the parent of the current scope on top of the stack.
+            /// </summary>
+            internal Scope ParentOfParent
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    Debug.Assert(this.scopes.Count > 2, "this.scopes.Count > 2");
+                    Scope current = this.scopes.Pop();
+                    Scope parent = this.scopes.Pop();
+                    Scope parentOfParent = this.scopes.Peek();
+                    this.scopes.Push(parent);
+                    this.scopes.Push(current);
+                    return parentOfParent;
+                }
+            }
+
+            /// <summary>
+            /// Gets the scope below the current scope on top of the stack or null if there is only one item on the stack or the stack is empty.
+            /// </summary>
+            internal Scope ParentOrNull
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    return this.Count == 0 ? null : this.Parent;
+                }
+            }
+
+            /// <summary>
+            /// Pushes the specified scope onto the stack.
+            /// </summary>
+            /// <param name="scope">The scope.</param>
+            internal void Push(Scope scope)
+            {
+                DebugUtils.CheckNoExternalCallers();
+                Debug.Assert(scope != null, "scope != null");
+                this.scopes.Push(scope);
+            }
+
+            /// <summary>
+            /// Pops the current scope off the stack.
+            /// </summary>
+            /// <returns>The popped scope.</returns>
+            internal Scope Pop()
+            {
+                DebugUtils.CheckNoExternalCallers();
+                Debug.Assert(this.scopes.Count > 0, "this.scopes.Count > 0");
+                return this.scopes.Pop();
+            }
+
+            /// <summary>
+            /// Peeks at the current scope on the top of the stack.
+            /// </summary>
+            /// <returns>The current scope at the top of the stack.</returns>
+            internal Scope Peek()
+            {
+                DebugUtils.CheckNoExternalCallers();
+                Debug.Assert(this.scopes.Count > 0, "this.scopes.Count > 0");
+                return this.scopes.Peek();
+            }
         }
 
         /// <summary>
@@ -1245,19 +1566,52 @@ namespace Microsoft.Data.OData
             /// <remarks>This is used when writing navigation links which were not projected on the owning entry.</remarks>
             private readonly bool skipWriting;
 
+            /// <summary>The selected properties for the current scope.</summary>
+            private readonly SelectedPropertiesNode selectedProperties;
+
+            /// <summary>The entity set we are going to write entities for.</summary>
+            private IEdmEntitySet entitySet;
+
+            /// <summary>The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</summary>
+            private IEdmEntityType entityType;
+
             /// <summary>
             /// Constructor creating a new writer scope.
             /// </summary>
             /// <param name="state">The writer state of this scope.</param>
             /// <param name="item">The item attached to this scope.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of this scope should not be written.</param>
-            internal Scope(WriterState state, ODataItem item, bool skipWriting)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal Scope(WriterState state, ODataItem item, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
 
                 this.state = state;
                 this.item = item;
+                this.entityType = entityType;
+                this.entitySet = entitySet;
                 this.skipWriting = skipWriting;
+                this.selectedProperties = selectedProperties;
+            }
+
+            /// <summary>
+            /// The entity type for the entries in the feed to be written (or null if the entity set base type should be used).
+            /// </summary>
+            public IEdmEntityType EntityType
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    return this.entityType;
+                }
+
+                set
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    this.entityType = value;
+                }
             }
 
             /// <summary>
@@ -1284,6 +1638,33 @@ namespace Microsoft.Data.OData
                 }
             }
 
+            /// <summary>The entity set we are going to write entities for.</summary>
+            internal IEdmEntitySet EntitySet
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    return this.entitySet;
+                }
+
+                set
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    this.entitySet = value;
+                }
+            }
+
+            /// <summary>The selected properties for the current scope.</summary>
+            internal SelectedPropertiesNode SelectedProperties
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    Debug.Assert(this.selectedProperties != null, "this.selectedProperties != null");
+                    return this.selectedProperties;
+                }
+            }
+
             /// <summary>
             /// Set to true if the content of this scope should not be written.
             /// </summary>
@@ -1302,18 +1683,31 @@ namespace Microsoft.Data.OData
         /// </summary>
         internal abstract class FeedScope : Scope
         {
+            /// <summary>The serialization info for the current feed.</summary>
+            private readonly ODataFeedAndEntrySerializationInfo serializationInfo;
+
             /// <summary>The number of entries in this feed seen so far.</summary>
             private int entryCount;
+
+            /// <summary>Maintains the write status for each annotation using its key.</summary>
+            private InstanceAnnotationWriteTracker instanceAnnotationWriteTracker;
+
+            /// <summary>The type context to answer basic questions regarding the type info of the entry.</summary>
+            private ODataFeedAndEntryTypeContext typeContext;
 
             /// <summary>
             /// Constructor to create a new feed scope.
             /// </summary>
             /// <param name="feed">The feed for the new scope.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
-            internal FeedScope(ODataFeed feed, bool skipWriting)
-                : base(WriterState.Feed, feed, skipWriting)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal FeedScope(ODataFeed feed, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
+                : base(WriterState.Feed, feed, entitySet, entityType, skipWriting, selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
+                this.serializationInfo = feed.SerializationInfo;
             }
 
             /// <summary>
@@ -1333,6 +1727,46 @@ namespace Microsoft.Data.OData
                     this.entryCount = value;
                 }
             }
+
+            /// <summary>
+            /// Tracks the write status of the annotations.
+            /// </summary>
+            internal InstanceAnnotationWriteTracker InstanceAnnotationWriteTracker
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    if (this.instanceAnnotationWriteTracker == null)
+                    {
+                        this.instanceAnnotationWriteTracker = new InstanceAnnotationWriteTracker();
+                    }
+
+                    return this.instanceAnnotationWriteTracker;
+                }
+            }
+
+            /// <summary>
+            /// Gets or creates the type context to answer basic questions regarding the type info of the entry.
+            /// </summary>
+            /// <param name="model">The Edm model to use.</param>
+            /// <param name="writingResponse">True if writing a response payload, false otherwise.</param>
+            /// <returns>The type context to answer basic questions regarding the type info of the entry.</returns>
+            internal ODataFeedAndEntryTypeContext GetOrCreateTypeContext(IEdmModel model, bool writingResponse)
+            {
+                DebugUtils.CheckNoExternalCallers();
+                if (this.typeContext == null)
+                {
+                    this.typeContext = ODataFeedAndEntryTypeContext.Create(
+                        this.serializationInfo,
+                        this.EntitySet,
+                        EdmTypeWriterResolver.Instance.GetElementType(this.EntitySet),
+                        this.EntityType,
+                        model,
+                        writingResponse);
+                }
+
+                return this.typeContext;
+            }
         }
 
         /// <summary>
@@ -1343,18 +1777,34 @@ namespace Microsoft.Data.OData
             /// <summary>Checker to detect duplicate property names.</summary>
             private readonly DuplicatePropertyNamesChecker duplicatePropertyNamesChecker;
 
-            /// <summary>The type of the entity (if we have metadata).</summary>
-            private IEdmEntityType entityType;
+            /// <summary>The serialization info for the current entry.</summary>
+            private readonly ODataFeedAndEntrySerializationInfo serializationInfo;
+
+            /// <summary>The value from ODataEntry.TypeName.</summary>
+            private readonly string odataEntryTypeName;
+
+            /// <summary>The entity type which was derived from the model (may be either the same as entity type or its base type.</summary>
+            private IEdmEntityType entityTypeFromMetadata;
+
+            /// <summary>The type context to answer basic questions regarding the type info of the entry.</summary>
+            private ODataFeedAndEntryTypeContext typeContext;
+
+            /// <summary>Maintains the write status for each annotation using its key.</summary>
+            private InstanceAnnotationWriteTracker instanceAnnotationWriteTracker;
 
             /// <summary>
             /// Constructor to create a new entry scope.
             /// </summary>
             /// <param name="entry">The entry for the new scope.</param>
+            /// <param name="serializationInfo">The serialization info for the current entry.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
             /// <param name="writingResponse">true if we are writing a response, false if it's a request.</param>
             /// <param name="writerBehavior">The <see cref="ODataWriterBehavior"/> instance controlling the behavior of the writer.</param>
-            internal EntryScope(ODataEntry entry, bool skipWriting, bool writingResponse, ODataWriterBehavior writerBehavior)
-                : base(WriterState.Entry, entry, skipWriting)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal EntryScope(ODataEntry entry, ODataFeedAndEntrySerializationInfo serializationInfo, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, bool writingResponse, ODataWriterBehavior writerBehavior, SelectedPropertiesNode selectedProperties)
+                : base(WriterState.Entry, entry, entitySet, entityType, skipWriting, selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
                 Debug.Assert(writerBehavior != null, "writerBehavior != null");
@@ -1362,7 +1812,37 @@ namespace Microsoft.Data.OData
                 if (entry != null)
                 {
                     this.duplicatePropertyNamesChecker = new DuplicatePropertyNamesChecker(writerBehavior.AllowDuplicatePropertyNames, writingResponse);
+                    this.odataEntryTypeName = entry.TypeName;
                 }
+
+                this.serializationInfo = serializationInfo;
+            }
+
+            /// <summary>
+            /// The entity type which was derived from the model, i.e. the expected entity type, which may be either the same as entity type or its base type.
+            /// For example, if we are writing a feed of Customers and the current entry is of DerivedCustomer, this.EntityTypeFromMetadata would be Customer and this.EntityType would be DerivedCustomer.
+            /// </summary>
+            public IEdmEntityType EntityTypeFromMetadata
+            {
+                get
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    return this.entityTypeFromMetadata;
+                }
+
+                internal set
+                {
+                    DebugUtils.CheckNoExternalCallers();
+                    this.entityTypeFromMetadata = value;
+                }
+            }
+
+            /// <summary>
+            /// The serialization info for the current entry.
+            /// </summary>
+            public ODataFeedAndEntrySerializationInfo SerializationInfo
+            {
+                get { return this.serializationInfo; }
             }
 
             /// <summary>
@@ -1378,71 +1858,75 @@ namespace Microsoft.Data.OData
             }
 
             /// <summary>
-            /// The type of the entity (if we have metadata).
+            /// Tracks the write status of the annotations.
             /// </summary>
-            internal IEdmEntityType EntityType
+            internal InstanceAnnotationWriteTracker InstanceAnnotationWriteTracker
             {
                 get
                 {
                     DebugUtils.CheckNoExternalCallers();
-                    return this.entityType;
+                    if (this.instanceAnnotationWriteTracker == null)
+                    {
+                        this.instanceAnnotationWriteTracker = new InstanceAnnotationWriteTracker();
+                    }
+
+                    return this.instanceAnnotationWriteTracker;
+                }
+            }
+
+            /// <summary>
+            /// Gets or creates the type context to answer basic questions regarding the type info of the entry.
+            /// </summary>
+            /// <param name="model">The Edm model to use.</param>
+            /// <param name="writingResponse">True if writing a response payload, false otherwise.</param>
+            /// <returns>The type context to answer basic questions regarding the type info of the entry.</returns>
+            public ODataFeedAndEntryTypeContext GetOrCreateTypeContext(IEdmModel model, bool writingResponse)
+            {
+                DebugUtils.CheckNoExternalCallers();
+                if (this.typeContext == null)
+                {
+                    this.typeContext = ODataFeedAndEntryTypeContext.Create(
+                        this.serializationInfo,
+                        this.EntitySet,
+                        EdmTypeWriterResolver.Instance.GetElementType(this.EntitySet),
+                        this.EntityTypeFromMetadata,
+                        model,
+                        writingResponse);
                 }
 
-                set
-                {
-                    DebugUtils.CheckNoExternalCallers();
-                    this.entityType = value;
-                }
+                return this.typeContext;
             }
         }
 
         /// <summary>
         /// A scope for a navigation link.
         /// </summary>
-        private sealed class NavigationLinkScope : Scope
+        internal class NavigationLinkScope : Scope
         {
-            /// <summary>The type of the navigation property (if we have metadata).</summary>
-            private IEdmType navigationPropertyType;
-
             /// <summary>
             /// Constructor to create a new navigation link scope.
             /// </summary>
             /// <param name="writerState">The writer state for the new scope.</param>
             /// <param name="navLink">The navigation link for the new scope.</param>
+            /// <param name="entitySet">The entity set we are going to write entities for.</param>
+            /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
             /// <param name="skipWriting">true if the content of the scope to create should not be written.</param>
-            internal NavigationLinkScope(WriterState writerState, ODataNavigationLink navLink, bool skipWriting)
-                : base(writerState, navLink, skipWriting)
+            /// <param name="selectedProperties">The selected properties of this scope.</param>
+            internal NavigationLinkScope(WriterState writerState, ODataNavigationLink navLink, IEdmEntitySet entitySet, IEdmEntityType entityType, bool skipWriting, SelectedPropertiesNode selectedProperties)
+                : base(writerState, navLink, entitySet, entityType, skipWriting, selectedProperties)
             {
                 DebugUtils.CheckNoExternalCallers();
             }
 
             /// <summary>
-            /// Copy constructor to create a navigation link with content scope from an existing navigation link scope.
+            /// Clones this navigation link scope and sets a new writer state.
             /// </summary>
-            /// <param name="other">The navigation link scope to copy.</param>
-            internal NavigationLinkScope(NavigationLinkScope other)
-                : base(WriterState.NavigationLinkWithContent, other.Item, other.SkipWriting)
+            /// <param name="newWriterState">The <see cref="WriterState"/> to set.</param>
+            /// <returns>The cloned navigation link scope with the specified writer state.</returns>
+            internal virtual NavigationLinkScope Clone(WriterState newWriterState)
             {
                 DebugUtils.CheckNoExternalCallers();
-                this.navigationPropertyType = other.navigationPropertyType;
-            }
-
-            /// <summary>
-            /// The type of the navigation property (if we have metadata).
-            /// </summary>
-            internal IEdmType NavigationPropertyType
-            {
-                get
-                {
-                    DebugUtils.CheckNoExternalCallers();
-                    return this.navigationPropertyType;
-                }
-
-                set
-                {
-                    DebugUtils.CheckNoExternalCallers();
-                    this.navigationPropertyType = value;
-                }
+                return new NavigationLinkScope(newWriterState, (ODataNavigationLink)this.Item, this.EntitySet, this.EntityType, this.SkipWriting, this.SelectedProperties);
             }
         }
     }

@@ -21,6 +21,7 @@ namespace Microsoft.Data.OData
     using System.Xml;
     using Microsoft.Data.OData.Atom;
     using Microsoft.Data.OData.Json;
+    using Microsoft.Data.OData.JsonLight;
     #endregion
 
     /// <summary>
@@ -64,16 +65,29 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Write the Json representation of an instance of a primitive type to a json object.
+        /// Write the Verbose Json representation of an instance of a primitive type to a json object.
         /// </summary>
         /// <param name="instance">The instance to write.</param>
         /// <param name="jsonWriter">Instance of JsonWriter.</param>
         /// <param name="typeName">Type name of the instance to write. If the type name is null, the type name will not be written in the payload.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        public void WriteJson(object instance, JsonWriter jsonWriter, string typeName, ODataVersion odataVersion)
+        public void WriteVerboseJson(object instance, IJsonWriter jsonWriter, string typeName, ODataVersion odataVersion)
         {
             IDictionary<string, object> jsonObject = GeoJsonObjectFormatter.Create().Write((ISpatial)instance);
-            jsonWriter.WriteJsonObjectValue(jsonObject, typeName, odataVersion);
+            Debug.Assert(!jsonObject.ContainsKey(JsonConstants.ODataMetadataName), "__metadata should not be present in jsonObject");
+            jsonWriter.WriteJsonObjectValue(jsonObject, (jw) => ODataJsonWriterUtils.WriteMetadataWithTypeName(jw, typeName), odataVersion);
+        }
+
+        /// <summary>
+        /// Write the Json Lite representation of an instance of a primitive type to a json object.
+        /// </summary>
+        /// <param name="instance">The instance to write.</param>
+        /// <param name="jsonWriter">Instance of JsonWriter.</param>
+        /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
+        public void WriteJsonLight(object instance, IJsonWriter jsonWriter, ODataVersion odataVersion)
+        {
+            IDictionary<string, object> jsonObject = GeoJsonObjectFormatter.Create().Write((ISpatial)instance);
+            jsonWriter.WriteJsonObjectValue(jsonObject, /*injectPropertyAction*/ null, odataVersion);
         }
     }
 }

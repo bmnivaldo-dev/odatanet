@@ -14,9 +14,7 @@
 
 namespace System.Spatial
 {
-    /// <summary>
-    /// Provides access to the geography objects that this object constructs
-    /// </summary>
+    /// <summary>Provides access to the geography objects that this object constructs.</summary>
     public interface IGeographyProvider
     {
         /// <summary>Fires when the provider constructs a geography object.</summary>
@@ -25,6 +23,7 @@ namespace System.Spatial
         event Action<Geography> ProduceGeography;
 
         /// <summary>Gets the geography object that was constructed most recently.</summary>
+        /// <returns>The geography object that was constructed.</returns>
         Geography ConstructedGeography { get; }
     }
 }

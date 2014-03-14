@@ -42,13 +42,7 @@ namespace Microsoft.Data.OData.Atom
                 return null;
             }
 
-            string textPropertyValue;
-            if (!AtomValueUtils.TryConvertPrimitiveToString(propertyValue, out textPropertyValue))
-            {
-                throw new ODataException(Strings.AtomValueUtils_CannotConvertValueToAtomPrimitive(propertyValue.GetType().FullName));
-            }
-
-            return textPropertyValue;
+            return AtomValueUtils.ConvertPrimitiveToString(propertyValue);
         }
 
         /// <summary>

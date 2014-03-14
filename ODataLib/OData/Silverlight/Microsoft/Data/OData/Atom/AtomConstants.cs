@@ -12,7 +12,11 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+#if ODATALIB_QUERY
+namespace Microsoft.Data.Experimental.OData.Atom
+#else
 namespace Microsoft.Data.OData.Atom
+#endif
 {
     /// <summary>
     /// Constant values related to the ATOM format.
@@ -149,6 +153,31 @@ namespace Microsoft.Data.OData.Atom
 
         /// <summary>XML element name for a next link in a response to a $links request.</summary>
         internal const string ODataNextLinkElementName = "next";
+
+        /// <summary>XML element name for an annotation in an ATOM payload.</summary>
+        internal const string ODataAnnotationElementName = "annotation";
+
+        /// <summary>Attribute name for m:annotation/@target.</summary>
+        internal const string ODataAnnotationTargetAttribute = "target";
+        
+        /// <summary>Attribute name for m:annotation/@term.</summary>
+        internal const string ODataAnnotationTermAttribute = "term";
+
+        /// <summary>Attribute name for m:annotation/@string.</summary>
+        internal const string ODataAnnotationStringAttribute = "string";
+
+        /// <summary>Attribute name for m:annotation/@bool.</summary>
+        internal const string ODataAnnotationBoolAttribute = "bool";
+
+        /// <summary>Attribute name for m:annotation/@decimal.</summary>
+        internal const string ODataAnnotationDecimalAttribute = "decimal";
+
+        /// <summary>Attribute name for m:annotation/@int.</summary>
+        internal const string ODataAnnotationIntAttribute = "int";
+
+        /// <summary>Attribute name for m:annotation/@float.</summary>
+        internal const string ODataAnnotationFloatAttribute = "float";
+
         #endregion OData constants
 
         #region Atom Format constants ---------------------------------------------------------------------------------
@@ -284,6 +313,9 @@ namespace Microsoft.Data.OData.Atom
 
         /// <summary>XML attribute value of the link relation attribute for next page links in Atom.</summary>
         internal const string AtomNextRelationAttributeValue = "next";
+
+        /// <summary>XML attribute value of the link relation attribute for delta links in Atom.</summary>
+        internal const string AtomDeltaRelationAttributeValue = "http://docs.oasis-open.org/odata/ns/delta";
 
         /// <summary>Link relation: alternate - refers to a substitute for this context.</summary>
         internal const string AtomAlternateRelationAttributeValue = "alternate";

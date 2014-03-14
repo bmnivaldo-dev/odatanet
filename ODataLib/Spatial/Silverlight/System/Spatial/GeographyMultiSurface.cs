@@ -14,17 +14,18 @@
 
 namespace System.Spatial
 {
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
 
-    /// <summary>
-    /// Geography MultiSurface
-    /// </summary>
+    /// <summary>Represents the multi-surface of geography.</summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public abstract class GeographyMultiSurface : GeographyCollection
     {
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="coordinateSystem">The CoordinateSystem</param>
+        /// <summary>Initializes a new instance of the <see cref="T:System.Spatial.GeographyMultiSurface" /> class.</summary>
+        /// <param name="coordinateSystem">The coordinate system of this instance.</param>
         /// <param name="creator">The implementation that created this instance.</param>
         protected GeographyMultiSurface(CoordinateSystem coordinateSystem, SpatialImplementation creator)
             : base(coordinateSystem, creator)

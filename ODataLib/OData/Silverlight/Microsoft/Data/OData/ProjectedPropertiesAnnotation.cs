@@ -17,6 +17,7 @@ namespace Microsoft.Data.OData
     #region Namespaces
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     #endregion Namespaces
 
     /// <summary>
@@ -24,20 +25,26 @@ namespace Microsoft.Data.OData
     /// </summary>
     public sealed class ProjectedPropertiesAnnotation
     {
+        /// <summary>The special '*' segment indicating that all properties are selected.</summary>
+        internal const string StarSegment = "*";
+
         /// <summary>
         /// Cached projected properties annotation with no properties projected.
         /// </summary>
         private static readonly ProjectedPropertiesAnnotation emptyProjectedPropertiesMarker = new ProjectedPropertiesAnnotation(new string[0]);
 
         /// <summary>
+        /// Cached projected properties annotation with all properties projected.
+        /// </summary>
+        private static readonly ProjectedPropertiesAnnotation allProjectedPropertiesMarker = new ProjectedPropertiesAnnotation(new string[] { StarSegment });
+        
+        /// <summary>
         /// A hash set with the projected property names.
         /// </summary>
         private readonly HashSet<string> projectedProperties;
 
-        /// <summary>
-        /// Constructor.
-        /// </summary>
-        /// <param name="projectedPropertyNames">Enumeration of projected property names.</param>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ProjectedPropertiesAnnotation" /> class.</summary>
+        /// <param name="projectedPropertyNames">The enumeration of projected property names.</param>
         public ProjectedPropertiesAnnotation(IEnumerable<string> projectedPropertyNames)
         {
             ExceptionUtils.CheckArgumentNotNull(projectedPropertyNames, "projectedPropertyNames");
@@ -46,14 +53,47 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Constructor.
+        /// </summary>
+        internal ProjectedPropertiesAnnotation()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            this.projectedProperties = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
         /// Projected properties annotation with no properties projected.
         /// </summary>
-        internal static ProjectedPropertiesAnnotation EmptyProjectedPropertiesMarker
+        internal static ProjectedPropertiesAnnotation EmptyProjectedPropertiesInstance
         {
             get
             {
                 DebugUtils.CheckNoExternalCallers();
                 return emptyProjectedPropertiesMarker;
+            }
+        }
+
+        /// <summary>
+        /// Projected properties annotation with all properties projected.
+        /// </summary>
+        internal static ProjectedPropertiesAnnotation AllProjectedPropertiesInstance
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return allProjectedPropertiesMarker;
+            }
+        }
+
+        /// <summary>
+        /// The set of projected property names.
+        /// </summary>
+        internal IEnumerable<string> ProjectedProperties
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.projectedProperties;
             }
         }
 
@@ -69,6 +109,40 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
 
             return this.projectedProperties.Contains(propertyName);
+        }
+
+        /// <summary>
+        /// Adds the specified property name to the set of projected properties (if it is not already included).
+        /// </summary>
+        /// <param name="propertyName">The name of the property to include in the set of projected properties.</param>
+        internal void Add(string propertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
+            Debug.Assert(!object.ReferenceEquals(ProjectedPropertiesAnnotation.EmptyProjectedPropertiesInstance, this), "Must not add properties to the empty singleton instance.");
+
+            if (object.ReferenceEquals(ProjectedPropertiesAnnotation.AllProjectedPropertiesInstance, this))
+            {
+                return;
+            }
+
+            if (!this.projectedProperties.Contains(propertyName))
+            {
+                this.projectedProperties.Add(propertyName);
+            }
+        }
+
+        /// <summary>
+        /// Removes the specified property name from the set of projected properties.
+        /// </summary>
+        /// <param name="propertyName">The name of the property to remove from the set of projected properties.</param>
+        internal void Remove(string propertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
+            Debug.Assert(this.projectedProperties.Contains(propertyName), "this.projectedProperties.Contains(propertyName)");
+
+            this.projectedProperties.Remove(propertyName);
         }
     }
 }

@@ -263,7 +263,6 @@ namespace Microsoft.Data.Edm
             // Look up annotations on the element by name. There's no particular advantage in searching for a term first.
             string name;
             string namespaceName;
-            List<T> result = null;
 
             if (EdmUtil.TryGetNamespaceNameFromQualifiedName(termName, out namespaceName, out name))
             {
@@ -272,17 +271,10 @@ namespace Microsoft.Data.Edm
                     IEdmTerm annotationTerm = annotation.Term;
                     if (annotationTerm.Namespace == namespaceName && annotationTerm.Name == name && (qualifier == null || qualifier == annotation.Qualifier))
                     {
-                        if (result == null)
-                        {
-                            result = new List<T>();
-                        }
-
-                        result.Add(annotation);
+                        yield return annotation;
                     }
                 }
             }
-
-            return result ?? Enumerable.Empty<T>();
         }
 
         /// <summary>
@@ -1162,6 +1154,31 @@ namespace Microsoft.Data.Edm
 
             return Enumerable.Empty<IEdmStructuralProperty>();
         }
+
+        /// <summary>
+        /// Checks whether the given entity type has the <paramref name="property"/> as one of the key properties.
+        /// </summary>
+        /// <param name="entityType">Given entity type.</param>
+        /// <param name="property">Property to be searched for.</param>
+        /// <returns><c>true</c> if the type or base types has given property declared as key. <c>false</c> otherwise.</returns>
+        public static bool HasDeclaredKeyProperty(this IEdmEntityType entityType, IEdmProperty property)
+        {
+            EdmUtil.CheckArgumentNull(entityType, "entityType");
+            EdmUtil.CheckArgumentNull(property, "property");
+
+            while (entityType != null)
+            {
+                if (entityType.DeclaredKey != null && entityType.DeclaredKey.Any(k => k == property))
+                {
+                    return true;
+                }
+
+                entityType = entityType.BaseEntityType();
+            }
+
+            return false;
+        }
+
         #endregion
 
         #region IEdmEntityTypeReference
@@ -1358,24 +1375,6 @@ namespace Microsoft.Data.Edm
             }
 
             return EdmMultiplicity.One;
-        }
-
-        /// <summary>
-        /// Gets the multiplicity of a navigation property.
-        /// </summary>
-        /// <param name="property">Reference to the calling object.</param>
-        /// <returns>The multiplicity of the navigation property in question.</returns>
-        public static EdmMultiplicity OwnMultiplicity(this IEdmNavigationProperty property)
-        {
-            EdmUtil.CheckArgumentNull(property, "property");
-
-                IEdmTypeReference type = property.Type;
-                if (type.IsCollection())
-                {
-                    return EdmMultiplicity.Many;
-                }
-
-                return type.IsNullable ? EdmMultiplicity.ZeroOrOne : EdmMultiplicity.One;
         }
 
         /// <summary>

@@ -25,7 +25,7 @@ namespace Microsoft.Data.OData
     /// <summary>
     /// Class representing a media type definition.
     /// </summary>
-    [DebuggerDisplay("MediaType [{type}/{subType}]")]
+    [DebuggerDisplay("MediaType [{ToText()}]")]
     internal sealed class MediaType
     {
         /// <summary>Parameters specified on the media type.</summary>
@@ -53,9 +53,9 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="type">Type specification (for example, 'text').</param>
         /// <param name="subType">Sub-type specification (for example, 'plain').</param>
-        /// <param name="parameter">A single parameter specified on the media type.</param>
-        internal MediaType(string type, string subType, KeyValuePair<string, string> parameter)
-            : this(type, subType, new KeyValuePair<string, string>[] { parameter })
+        /// <param name="parameters">The parameters specified on the media type.</param>
+        internal MediaType(string type, string subType, params KeyValuePair<string, string>[] parameters)
+            : this(type, subType, (IList<KeyValuePair<string, string>>)parameters)
         {
             DebugUtils.CheckNoExternalCallers();
         }
@@ -94,7 +94,7 @@ namespace Microsoft.Data.OData
             get
             {
                 DebugUtils.CheckNoExternalCallers();
-#if SILVERLIGHT || WINDOWS_PHONE   // ISO-8859-1 not available
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB  // ISO-8859-1 not available
                 return Encoding.UTF8;
 #else
                 return Encoding.GetEncoding("ISO-8859-1", new EncoderExceptionFallback(), new DecoderExceptionFallback());
@@ -165,7 +165,7 @@ namespace Microsoft.Data.OData
                         .Select(parameter => parameter.Value.Trim())
                         .Where(encodingName => encodingName.Length > 0))
                 {
-                    return MediaType.EncodingFromName(encodingName);
+                    return EncodingFromName(encodingName);
                 }
             }
 
@@ -192,6 +192,66 @@ namespace Microsoft.Data.OData
             return null;
         }
 
+        /// <summary>
+        /// Converts the current <see cref="MediaType"/> to a string representation suitable for use in a content-type header.
+        /// </summary>
+        /// <returns>The string representation of media type.</returns>
+        internal string ToText()
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            return ToText(null);
+        }
+
+        /// <summary>
+        /// Converts the current <see cref="MediaType"/> to a string representation suitable for use in a content-type header.
+        /// </summary>
+        /// <param name="encoding">The encoding to use when converting the media type into text.</param>
+        /// <returns>The string representation of the current media type.</returns>
+        internal string ToText(Encoding encoding)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            // TODO: for now we include all the parameters since we know that we will not have accept parameters (after the quality value)
+            //       that needed to be ignored.
+            if (this.parameters == null || this.parameters.Count == 0)
+            {
+                string typeName = this.FullTypeName;
+                if (encoding != null)
+                {
+                    typeName = string.Concat(typeName, ";", ODataConstants.Charset, "=", encoding.WebName);
+                }
+
+                return typeName;
+            }
+
+            StringBuilder builder = new StringBuilder(this.FullTypeName);
+            foreach (KeyValuePair<string, string> parameter in this.parameters)
+            {
+                // ignore the char set if specified in the parameters; we write the one from the encoding
+                if (HttpUtils.CompareMediaTypeParameterNames(ODataConstants.Charset, parameter.Key))
+                {
+                    continue;
+                }
+
+                builder.Append(";");
+                builder.Append(parameter.Key);
+                builder.Append("=");
+                builder.Append(parameter.Value);
+            }
+
+            // write the encoding (if any)
+            if (encoding != null)
+            {
+                builder.Append(";");
+                builder.Append(ODataConstants.Charset);
+                builder.Append("=");
+                builder.Append(encoding.WebName);
+            }
+
+            return builder.ToString();
+        }
+        
         /// <summary>Gets the named encoding if specified.</summary>
         /// <param name="name">Name (possibly null or empty).</param>
         /// <returns>

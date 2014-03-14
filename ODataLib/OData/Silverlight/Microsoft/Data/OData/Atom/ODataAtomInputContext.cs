@@ -28,7 +28,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -78,11 +78,11 @@ namespace Microsoft.Data.OData.Atom
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageStream != null, "stream != null");
 
-            ExceptionUtils.CheckArgumentNotNull(format, "format");
-            ExceptionUtils.CheckArgumentNotNull(messageReaderSettings, "messageReaderSettings");
-
             try
             {
+                ExceptionUtils.CheckArgumentNotNull(format, "format");
+                ExceptionUtils.CheckArgumentNotNull(messageReaderSettings, "messageReaderSettings");
+
                 this.baseXmlReader = ODataAtomReaderUtils.CreateXmlReader(messageStream, encoding, messageReaderSettings);
 
                 // For WCF DS Server behavior we need to turn off xml:base processing for V1/V2 back compat.
@@ -121,141 +121,64 @@ namespace Microsoft.Data.OData.Atom
         }
 
         /// <summary>
-        /// Create ATOM input context.
-        /// </summary>
-        /// <param name="format">The format for the input context.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <returns>The newly created input context.</returns>
-        internal static ODataInputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
-
-            Stream messageStream = message.GetStream();
-            return new ODataAtomInputContext(
-                format,
-                messageStream,
-                encoding,
-                messageReaderSettings,
-                version,
-                readingResponse,
-                true,
-                model,
-                urlResolver);
-        }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously create ATOM input context.
-        /// </summary>
-        /// <param name="format">The format for the input context.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
-        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
-        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
-        /// <returns>Task which when completed returns the newly create input context.</returns>
-        internal static Task<ODataInputContext> CreateAsync(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            bool readingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
-
-            return message.GetStreamAsync()
-                .FollowOnSuccessWith(
-                    (streamTask) => (ODataInputContext)new ODataAtomInputContext(
-                        format,
-                        streamTask.Result,
-                        encoding,
-                        messageReaderSettings,
-                        version,
-                        readingResponse,
-                        false,
-                        model,
-                        urlResolver));
-        }
-#endif
-
-        /// <summary>
         /// Creates an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base type for the entries in the feed.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        internal override ODataReader CreateFeedReader(IEdmEntityType expectedBaseEntityType)
+        internal override ODataReader CreateFeedReader(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.CreateFeedReaderImplementation(expectedBaseEntityType);
+            return this.CreateFeedReaderImplementation(entitySet, expectedBaseEntityType);
         }
 
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously creates an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base type for the entries in the feed.</param>
         /// <returns>Task which when completed returns the newly created <see cref="ODataReader"/>.</returns>
-        internal override Task<ODataReader> CreateFeedReaderAsync(IEdmEntityType expectedBaseEntityType)
+        internal override Task<ODataReader> CreateFeedReaderAsync(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
             // Note that the reading is actually synchronous since we buffer the entire input when getting the stream from the message.
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateFeedReaderImplementation(expectedBaseEntityType));
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateFeedReaderImplementation(entitySet, expectedBaseEntityType));
         }
 #endif
 
         /// <summary>
         /// Creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        internal override ODataReader CreateEntryReader(IEdmEntityType expectedEntityType)
+        internal override ODataReader CreateEntryReader(IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.CreateEntryReaderImplementation(expectedEntityType);
+            return this.CreateEntryReaderImplementation(entitySet, expectedEntityType);
         }
 
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
         /// <returns>Task which when completed returns the newly created <see cref="ODataReader"/>.</returns>
-        internal override Task<ODataReader> CreateEntryReaderAsync(IEdmEntityType expectedEntityType)
+        internal override Task<ODataReader> CreateEntryReaderAsync(IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
             // Note that the reading is actually synchronous since we buffer the entire input when getting the stream from the message.
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateEntryReaderImplementation(expectedEntityType));
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.CreateEntryReaderImplementation(entitySet, expectedEntityType));
         }
 #endif
 
@@ -323,14 +246,15 @@ namespace Microsoft.Data.OData.Atom
         /// This method creates an reads the property from the input and 
         /// returns an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="property">The <see cref="IEdmProperty"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         /// <returns>An <see cref="ODataProperty"/> representing the read property.</returns>
-        internal override ODataProperty ReadProperty(IEdmTypeReference expectedPropertyTypeReference)
+        internal override ODataProperty ReadProperty(IEdmStructuralProperty property, IEdmTypeReference expectedPropertyTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            return this.ReadPropertyImplementation(expectedPropertyTypeReference);
+            return this.ReadPropertyImplementation(property, expectedPropertyTypeReference);
         }
 
 #if ODATALIB_ASYNC
@@ -338,15 +262,16 @@ namespace Microsoft.Data.OData.Atom
         /// Asynchronously read the property from the input and 
         /// return an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="property">The <see cref="IEdmProperty"/> or <see cref="IEdmFunctionImport"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         /// <returns>Task which when completed returns an <see cref="ODataProperty"/> representing the read property.</returns>
-        internal override Task<ODataProperty> ReadPropertyAsync(IEdmTypeReference expectedPropertyTypeReference)
+        internal override Task<ODataProperty> ReadPropertyAsync(IEdmStructuralProperty property, IEdmTypeReference expectedPropertyTypeReference)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
 
             // Note that the reading is actually synchronous since we buffer the entire input when getting the stream from the message.
-            return TaskUtils.GetTaskForSynchronousOperation(() => this.ReadPropertyImplementation(expectedPropertyTypeReference));
+            return TaskUtils.GetTaskForSynchronousOperation(() => this.ReadPropertyImplementation(property, expectedPropertyTypeReference));
         }
 #endif
 
@@ -380,8 +305,9 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Read a set of top-level entity reference links.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
         /// <returns>An <see cref="ODataEntityReferenceLinks"/> representing the read links.</returns>
-        internal override ODataEntityReferenceLinks ReadEntityReferenceLinks()
+        internal override ODataEntityReferenceLinks ReadEntityReferenceLinks(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
@@ -393,8 +319,9 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Asynchronously read a set of top-level entity reference links.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference links.</param>
         /// <returns>Task which when completed returns an <see cref="ODataEntityReferenceLinks"/> representing the read links.</returns>
-        internal override Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync()
+        internal override Task<ODataEntityReferenceLinks> ReadEntityReferenceLinksAsync(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
@@ -407,8 +334,9 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Reads a top-level entity reference link.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
         /// <returns>An <see cref="ODataEntityReferenceLink"/> representing the read entity reference link.</returns>
-        internal override ODataEntityReferenceLink ReadEntityReferenceLink()
+        internal override ODataEntityReferenceLink ReadEntityReferenceLink(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
@@ -420,8 +348,9 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Asynchronously read a top-level entity reference link.
         /// </summary>
+        /// <param name="navigationProperty">The navigation property for which to read the entity reference link.</param>
         /// <returns>Task which when completed returns an <see cref="ODataEntityReferenceLink"/> representing the read entity reference link.</returns>
-        internal override Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync()
+        internal override Task<ODataEntityReferenceLink> ReadEntityReferenceLinkAsync(IEdmNavigationProperty navigationProperty)
         {
             DebugUtils.CheckNoExternalCallers();
             this.AssertAsynchronous();
@@ -536,21 +465,23 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Creates an <see cref="ODataReader" /> to read a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedBaseEntityType">The expected base type for the entries in the feed.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        private ODataReader CreateFeedReaderImplementation(IEdmEntityType expectedBaseEntityType)
+        private ODataReader CreateFeedReaderImplementation(IEdmEntitySet entitySet, IEdmEntityType expectedBaseEntityType)
         {
-            return new ODataAtomReader(this, expectedBaseEntityType, true);
+            return new ODataAtomReader(this, entitySet, expectedBaseEntityType, true);
         }
 
         /// <summary>
         /// Creates an <see cref="ODataReader" /> to read an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to read entities for.</param>
         /// <param name="expectedEntityType">The expected entity type for the entry to be read.</param>
         /// <returns>The newly created <see cref="ODataReader"/>.</returns>
-        private ODataReader CreateEntryReaderImplementation(IEdmEntityType expectedEntityType)
+        private ODataReader CreateEntryReaderImplementation(IEdmEntitySet entitySet, IEdmEntityType expectedEntityType)
         {
-            return new ODataAtomReader(this, expectedEntityType, false);
+            return new ODataAtomReader(this, entitySet, expectedEntityType, false);
         }
 
         /// <summary>
@@ -567,12 +498,13 @@ namespace Microsoft.Data.OData.Atom
         /// This method creates and reads the property from the input and 
         /// returns an <see cref="ODataProperty"/> representing the read property.
         /// </summary>
+        /// <param name="property">The <see cref="IEdmProperty"/> producing the property to be read.</param>
         /// <param name="expectedPropertyTypeReference">The expected type reference of the property to read.</param>
         /// <returns>An <see cref="ODataProperty"/> representing the read property.</returns>
-        private ODataProperty ReadPropertyImplementation(IEdmTypeReference expectedPropertyTypeReference)
+        private ODataProperty ReadPropertyImplementation(IEdmStructuralProperty property, IEdmTypeReference expectedPropertyTypeReference)
         {
             ODataAtomPropertyAndValueDeserializer atomPropertyAndValueDeserializer = new ODataAtomPropertyAndValueDeserializer(this);
-            return atomPropertyAndValueDeserializer.ReadTopLevelProperty(expectedPropertyTypeReference);
+            return atomPropertyAndValueDeserializer.ReadTopLevelProperty(property, expectedPropertyTypeReference);
         }
 
         /// <summary>

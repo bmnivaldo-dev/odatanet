@@ -129,13 +129,13 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Try to write the JSON representation of <paramref name="instance"/> using a registered primitive type converter
+        /// Try to write the Verbose JSON representation of <paramref name="instance"/> using a registered primitive type converter
         /// </summary>
         /// <param name="instance">Object to convert to JSON representation.</param>
         /// <param name="jsonWriter">JsonWriter instance to write to.</param>
         /// <param name="typeName">Type name of the instance. If the type name is null, the type name is not written.</param>
         /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
-        internal void WriteJson(object instance, JsonWriter jsonWriter, string typeName, ODataVersion odataVersion)
+        internal void WriteVerboseJson(object instance, IJsonWriter jsonWriter, string typeName, ODataVersion odataVersion)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(instance != null, "Expected a non-null instance to write.");
@@ -145,7 +145,26 @@ namespace Microsoft.Data.OData
             IPrimitiveTypeConverter primitiveTypeConverter;
             this.TryGetConverter(instanceType, out primitiveTypeConverter);
             Debug.Assert(primitiveTypeConverter != null, "primitiveTypeConverter != null");
-            primitiveTypeConverter.WriteJson(instance, jsonWriter, typeName, odataVersion);
+            primitiveTypeConverter.WriteVerboseJson(instance, jsonWriter, typeName, odataVersion);
+        }
+
+        /// <summary>
+        /// Try to write the JSON Lite representation of <paramref name="instance"/> using a registered primitive type converter
+        /// </summary>
+        /// <param name="instance">Object to convert to JSON representation.</param>
+        /// <param name="jsonWriter">JsonWriter instance to write to.</param>
+        /// <param name="odataVersion">The OData protocol version to be used for writing payloads.</param>
+        internal void WriteJsonLight(object instance, IJsonWriter jsonWriter, ODataVersion odataVersion)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(instance != null, "Expected a non-null instance to write.");
+
+            Type instanceType = instance.GetType();
+
+            IPrimitiveTypeConverter primitiveTypeConverter;
+            this.TryGetConverter(instanceType, out primitiveTypeConverter);
+            Debug.Assert(primitiveTypeConverter != null, "primitiveTypeConverter != null");
+            primitiveTypeConverter.WriteJsonLight(instance, jsonWriter, odataVersion);
         }
 
         /// <summary>

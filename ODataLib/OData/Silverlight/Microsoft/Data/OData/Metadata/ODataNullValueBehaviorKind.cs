@@ -17,9 +17,7 @@ namespace Microsoft.Data.OData.Metadata
     #region Namespaces
     #endregion Namespaces
 
-    /// <summary>
-    /// Behavior of readers when reading property with null value.
-    /// </summary>
+    /// <summary> Represents the behavior of readers when reading property with null value. </summary>
     public enum ODataNullValueBehaviorKind
     {
         /// <summary>

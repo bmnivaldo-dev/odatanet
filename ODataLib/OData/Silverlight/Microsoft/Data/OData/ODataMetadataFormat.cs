@@ -78,6 +78,86 @@ namespace Microsoft.Data.OData
             return Enumerable.Empty<ODataPayloadKind>();
         }
 
+        /// <summary>
+        /// Creates an instance of the input context for this format.
+        /// </summary>
+        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
+        /// <param name="message">The message to use.</param>
+        /// <param name="contentType">The content type of the message to read.</param>
+        /// <param name="encoding">The encoding to use.</param>
+        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
+        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
+        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
+        /// <param name="model">The model to use.</param>
+        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
+        /// <param name="payloadKindDetectionFormatState">Format specific state stored during payload kind detection
+        /// using the <see cref="ODataPayloadKindDetectionInfo.SetPayloadKindDetectionFormatState"/>.</param>
+        /// <returns>The newly created input context.</returns>
+        internal override ODataInputContext CreateInputContext(
+            ODataPayloadKind readerPayloadKind,
+            ODataMessage message,
+            MediaType contentType,
+            Encoding encoding,
+            ODataMessageReaderSettings messageReaderSettings,
+            ODataVersion version,
+            bool readingResponse,
+            IEdmModel model,
+            IODataUrlResolver urlResolver,
+            object payloadKindDetectionFormatState)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            ExceptionUtils.CheckArgumentNotNull(message, "message");
+            ExceptionUtils.CheckArgumentNotNull(messageReaderSettings, "messageReaderSettings");
+
+            Stream messageStream = message.GetStream();
+            return new ODataMetadataInputContext(
+                this,
+                messageStream,
+                encoding,
+                messageReaderSettings,
+                version,
+                readingResponse,
+                /*synchronous*/ true,
+                model,
+                urlResolver);
+        }
+
+        /// <summary>
+        /// Creates an instance of the output context for this format.
+        /// </summary>
+        /// <param name="message">The message to use.</param>
+        /// <param name="mediaType">The specific media type being written.</param>
+        /// <param name="encoding">The encoding to use.</param>
+        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
+        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
+        /// <param name="model">The model to use.</param>
+        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
+        /// <returns>The newly created output context.</returns>
+        internal override ODataOutputContext CreateOutputContext(
+            ODataMessage message,
+            MediaType mediaType,
+            Encoding encoding, 
+            ODataMessageWriterSettings messageWriterSettings, 
+            bool writingResponse,
+            IEdmModel model,
+            IODataUrlResolver urlResolver)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            ExceptionUtils.CheckArgumentNotNull(message, "message");
+            ExceptionUtils.CheckArgumentNotNull(messageWriterSettings, "messageWriterSettings");
+
+            Stream messageStream = message.GetStream();
+            return new ODataMetadataOutputContext(
+                this,
+                messageStream,
+                encoding,
+                messageWriterSettings,
+                writingResponse,
+                /*synchronous*/ true,
+                model,
+                urlResolver);
+        }
+
 #if ODATALIB_ASYNC
         /// <summary>
         /// Asynchronously detects the payload kinds supported by this format for the specified message payload.
@@ -117,6 +197,67 @@ namespace Microsoft.Data.OData
 
             // Metadata is not supported in requests!
             return TaskUtils.GetCompletedTask(Enumerable.Empty<ODataPayloadKind>());
+        }
+
+        /// <summary>
+        /// Asynchronously creates an instance of the input context for this format.
+        /// </summary>
+        /// <param name="readerPayloadKind">The <see cref="ODataPayloadKind"/> to read.</param>
+        /// <param name="message">The message to use.</param>
+        /// <param name="contentType">The content type of the message to read.</param>
+        /// <param name="encoding">The encoding to use.</param>
+        /// <param name="messageReaderSettings">Configuration settings of the OData reader.</param>
+        /// <param name="version">The OData protocol version to be used for reading the payload.</param>
+        /// <param name="readingResponse">true if reading a response message; otherwise false.</param>
+        /// <param name="model">The model to use.</param>
+        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs read from the payload.</param>
+        /// <param name="payloadKindDetectionFormatState">Format specific state stored during payload kind detection
+        /// using the <see cref="ODataPayloadKindDetectionInfo.SetPayloadKindDetectionFormatState"/>.</param>
+        /// <returns>Task which when completed returned the newly created input context.</returns>
+        internal override Task<ODataInputContext> CreateInputContextAsync(
+            ODataPayloadKind readerPayloadKind,
+            ODataMessage message,
+            MediaType contentType,
+            Encoding encoding,
+            ODataMessageReaderSettings messageReaderSettings,
+            ODataVersion version,
+            bool readingResponse,
+            IEdmModel model,
+            IODataUrlResolver urlResolver,
+            object payloadKindDetectionFormatState)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            ExceptionUtils.CheckArgumentNotNull(message, "message");
+            ExceptionUtils.CheckArgumentNotNull(messageReaderSettings, "messageReaderSettings");
+
+            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataMetadataFormat_CreateInputContextAsync));
+        }
+
+        /// <summary>
+        /// Creates an instance of the output context for this format.
+        /// </summary>
+        /// <param name="message">The message to use.</param>
+        /// <param name="mediaType">The specific media type being written.</param>
+        /// <param name="encoding">The encoding to use.</param>
+        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
+        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
+        /// <param name="model">The model to use.</param>
+        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
+        /// <returns>Task which represents the pending create operation.</returns>
+        internal override Task<ODataOutputContext> CreateOutputContextAsync(
+            ODataMessage message,
+            MediaType mediaType, 
+            Encoding encoding, 
+            ODataMessageWriterSettings messageWriterSettings,
+            bool writingResponse, 
+            IEdmModel model, 
+            IODataUrlResolver urlResolver)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            ExceptionUtils.CheckArgumentNotNull(message, "message");
+            ExceptionUtils.CheckArgumentNotNull(messageWriterSettings, "messageWriterSettings");
+
+            throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataMetadataFormat_CreateOutputContextAsync));
         }
 #endif
 

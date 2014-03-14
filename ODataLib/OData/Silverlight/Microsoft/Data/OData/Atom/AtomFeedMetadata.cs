@@ -24,126 +24,111 @@ namespace Microsoft.Data.OData.Atom
     /// </summary>
     public sealed class AtomFeedMetadata : ODataAnnotatable
     {
-        /// <summary>
-        /// Collection of authors of a feed.
-        /// </summary>
+        /// <summary>Gets or sets a collection of authors of a feed.</summary>
+        /// <returns>A collection of authors of a feed.</returns>
         public IEnumerable<AtomPersonMetadata> Authors
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The categories of a feed.
-        /// </summary>
+        /// <summary>Gets or sets the categories of a feed.</summary>
+        /// <returns>The categories of a feed.</returns>
         public IEnumerable<AtomCategoryMetadata> Categories
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Collection of contributors of a feed.
-        /// </summary>
+        /// <summary>Gets or sets a collection of contributors of a feed.</summary>
+        /// <returns>A collection of contributors of a feed.</returns>
         public IEnumerable<AtomPersonMetadata> Contributors
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The generator of a feed.
-        /// </summary>
+        /// <summary>Gets or sets the generator of a feed.</summary>
+        /// <returns>The generator of a feed.</returns>
         public AtomGeneratorMetadata Generator
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The URI of the icon for a feed.
-        /// </summary>
+        /// <summary>Gets or sets the URI of the icon for a feed.</summary>
+        /// <returns>The URI of the icon for a feed.</returns>
         public Uri Icon
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// All atom link information except for the next page and self links.
-        /// </summary>
+        /// <summary>Gets or sets the collection of all Atom link information except for the next page and self links.</summary>
+        /// <returns>The collection of all Atom link information except for the next page and self links.</returns>
         public IEnumerable<AtomLinkMetadata> Links
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The Uri for the feed's logo.
-        /// </summary>
+        /// <summary>Gets or sets the URI for the feed's logo.</summary>
+        /// <returns>The URI for the feed’s logo.</returns>
         public Uri Logo
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The rights text of a feed.
-        /// </summary>
+        /// <summary>Gets or sets the rights text of a feed.</summary>
+        /// <returns>The rights text of a feed.</returns>
         public AtomTextConstruct Rights
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The self link of the feed. This link should point to the source of the feed.
-        /// </summary>
+        /// <summary>Gets or sets the self link of the feed. This link should point to the source of the feed.</summary>
+        /// <returns>The self link of the feed.</returns>
         public AtomLinkMetadata SelfLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The next page link of the feed. This link should point to the next page of results.
-        /// </summary>
+        /// <summary>Gets the next page link of the feed. This link should point to the next page of results.</summary>
         public AtomLinkMetadata NextPageLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The identifier for the feed if used as metadata of an atom:source element.
-        /// </summary>
+        /// <summary>Gets or sets the identifier for the feed if used as metadata of an Atom:source element.</summary>
+        /// <returns>The identifier for the feed if used as metadata of an Atom:source element.</returns>
         public string SourceId
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The subtitle of a feed.
-        /// </summary>
+        /// <summary>Gets or sets the subtitle of a feed.</summary>
+        /// <returns>The subtitle of a feed.</returns>
         public AtomTextConstruct Subtitle
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The title of the feed.
-        /// </summary>
+        /// <summary>Gets or sets the title of the feed.</summary>
+        /// <returns>The title of the feed.</returns>
         public AtomTextConstruct Title
         {
             get;
             set;
         }
  
-        /// <summary>
-        /// Date/Time of last update to the source.
-        /// </summary>
+        /// <summary>Gets or sets the date and time of last update to the source.</summary>
+        /// <returns>The date and time of last update to the source.</returns>
         public DateTimeOffset? Updated
         {
             get;

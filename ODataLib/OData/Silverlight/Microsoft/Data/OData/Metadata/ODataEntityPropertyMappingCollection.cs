@@ -27,18 +27,14 @@ namespace Microsoft.Data.OData.Metadata
         /// <summary>List of the mappings represented by this enumerable.</summary>
         private readonly List<EntityPropertyMappingAttribute> mappings;
 
-        /// <summary>
-        /// Constructor.
-        /// </summary>
+        /// <summary>Creates a new instance of the <see cref="T:Microsoft.Data.OData.Metadata.ODataEntityPropertyMappingCollection" /> class.</summary>
         public ODataEntityPropertyMappingCollection()
         {
             this.mappings = new List<EntityPropertyMappingAttribute>();
         }
 
-        /// <summary>
-        /// Constructor.
-        /// </summary>
-        /// <param name="other">An enumerable of <see cref="EntityPropertyMappingAttribute"/> used to initialize the instance. This argument must not be null.</param>
+        /// <summary>Creates a new instance of the <see cref="T:Microsoft.Data.OData.Metadata.ODataEntityPropertyMappingCollection" /> class.</summary>
+        /// <param name="other">An enumerable of <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> used to initialize the instance. This argument must not be null.</param>
         public ODataEntityPropertyMappingCollection(IEnumerable<EntityPropertyMappingAttribute> other)
         {
             ExceptionUtils.CheckArgumentNotNull(other, "other");
@@ -58,29 +54,23 @@ namespace Microsoft.Data.OData.Metadata
             }
         }
 
-        /// <summary>
-        /// Adds the <paramref name="mapping"/> to the list of all mappings represented by this class.
-        /// </summary>
-        /// <param name="mapping">The <see cref="EntityPropertyMappingAttribute"/> to add to the enumerable represented by this class.</param>
+        /// <summary>Adds the mapping to the list of all mappings represented by this class.</summary>
+        /// <param name="mapping">The <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> to add to the enumerable represented by this class.</param>
         public void Add(EntityPropertyMappingAttribute mapping)
         {
             ExceptionUtils.CheckArgumentNotNull(mapping, "mapping");
             this.mappings.Add(mapping);
         }
 
-        /// <summary>
-        /// Return an enumerator for the <see cref="EntityPropertyMappingAttribute"/> instances in this enumerable.
-        /// </summary>
-        /// <returns>An enumerator for the <see cref="EntityPropertyMappingAttribute"/> instances in this enumerable.</returns>
+        /// <summary>Returns an enumerator for the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> instances in this enumerable.</summary>
+        /// <returns>An enumerator for the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> instances in this enumerable.</returns>
         public IEnumerator<EntityPropertyMappingAttribute> GetEnumerator()
         {
             return this.mappings.GetEnumerator();
         }
 
-        /// <summary>
-        /// Return a non-generic enumerator for the <see cref="EntityPropertyMappingAttribute"/> instances in this enumerable.
-        /// </summary>
-        /// <returns>A non-generic enumerator for the <see cref="EntityPropertyMappingAttribute"/> instances in this enumerable.</returns>
+        /// <summary>Returns a non-generic enumerator for the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> instances in this enumerable.</summary>
+        /// <returns>A non-generic enumerator for the <see cref="T:System.Data.Services.Common.EntityPropertyMappingAttribute" /> instances in this enumerable.</returns>
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
         {
             return this.mappings.GetEnumerator();

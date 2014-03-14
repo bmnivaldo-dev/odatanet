@@ -25,21 +25,6 @@ namespace Microsoft.Data.OData
     internal static class AtomMetadataReaderUtils
     {
         /// <summary>
-        /// Empty list of ATOM persons.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<AtomPersonMetadata> EmptyPersonsList = new ReadOnlyEnumerable<AtomPersonMetadata>();
-
-        /// <summary>
-        /// Empty list of ATOM categories.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<AtomCategoryMetadata> EmptyCategoriesList = new ReadOnlyEnumerable<AtomCategoryMetadata>();
-
-        /// <summary>
-        /// Empty list of ATOM links.
-        /// </summary>
-        private static readonly ReadOnlyEnumerable<AtomLinkMetadata> EmptyLinksList = new ReadOnlyEnumerable<AtomLinkMetadata>();
-
-        /// <summary>
         /// Creates a new instance of ATOM entry metadata.
         /// </summary>
         /// <returns>The newly created ATOM entry metadata.</returns>
@@ -49,10 +34,10 @@ namespace Microsoft.Data.OData
 
             return new AtomEntryMetadata
             {
-                Authors = EmptyPersonsList,
-                Categories = EmptyCategoriesList,
-                Contributors = EmptyPersonsList,
-                Links = EmptyLinksList,
+                Authors = ReadOnlyEnumerable<AtomPersonMetadata>.Empty(),
+                Categories = ReadOnlyEnumerable<AtomCategoryMetadata>.Empty(),
+                Contributors = ReadOnlyEnumerable<AtomPersonMetadata>.Empty(),
+                Links = ReadOnlyEnumerable<AtomLinkMetadata>.Empty(),
             };
         }
 
@@ -66,10 +51,10 @@ namespace Microsoft.Data.OData
 
             return new AtomFeedMetadata
             {
-                Authors = EmptyPersonsList,
-                Categories = EmptyCategoriesList,
-                Contributors = EmptyPersonsList,
-                Links = EmptyLinksList,
+                Authors = ReadOnlyEnumerable<AtomPersonMetadata>.Empty(),
+                Categories = ReadOnlyEnumerable<AtomCategoryMetadata>.Empty(),
+                Contributors = ReadOnlyEnumerable<AtomPersonMetadata>.Empty(),
+                Links = ReadOnlyEnumerable<AtomLinkMetadata>.Empty(),
             };
         }
 
@@ -78,18 +63,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="entryMetadata">The entry metadata to add the author to.</param>
         /// <param name="authorMetadata">The author metadata to add.</param>
-        internal static void AddAuthorToEntryMetadata(AtomEntryMetadata entryMetadata, AtomPersonMetadata authorMetadata)
+        internal static void AddAuthor(this AtomEntryMetadata entryMetadata, AtomPersonMetadata authorMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entryMetadata != null, "entryMetadata != null");
             Debug.Assert(authorMetadata != null, "authorMetadata != null");
 
-            if (object.ReferenceEquals(entryMetadata.Authors, EmptyPersonsList))
-            {
-                entryMetadata.Authors = new ReadOnlyEnumerable<AtomPersonMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entryMetadata.Authors, "Authors").Add(authorMetadata);
+            entryMetadata.Authors = entryMetadata.Authors.ConcatToReadOnlyEnumerable("Authors", authorMetadata);
         }
 
         /// <summary>
@@ -97,18 +77,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="entryMetadata">The entry metadata to add the contributor to.</param>
         /// <param name="contributorMetadata">The contributor metadata to add.</param>
-        internal static void AddContributorToEntryMetadata(AtomEntryMetadata entryMetadata, AtomPersonMetadata contributorMetadata)
+        internal static void AddContributor(this AtomEntryMetadata entryMetadata, AtomPersonMetadata contributorMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entryMetadata != null, "entryMetadata != null");
             Debug.Assert(contributorMetadata != null, "contributorMetadata != null");
 
-            if (object.ReferenceEquals(entryMetadata.Contributors, EmptyPersonsList))
-            {
-                entryMetadata.Contributors = new ReadOnlyEnumerable<AtomPersonMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entryMetadata.Contributors, "Contributors").Add(contributorMetadata);
+            entryMetadata.Contributors = entryMetadata.Contributors.ConcatToReadOnlyEnumerable("Contributors", contributorMetadata);
         }
 
         /// <summary>
@@ -116,18 +91,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="entryMetadata">The entry metadata to add the link to.</param>
         /// <param name="linkMetadata">The link metadata to add.</param>
-        internal static void AddLinkToEntryMetadata(AtomEntryMetadata entryMetadata, AtomLinkMetadata linkMetadata)
+        internal static void AddLink(this AtomEntryMetadata entryMetadata, AtomLinkMetadata linkMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entryMetadata != null, "entryMetadata != null");
             Debug.Assert(linkMetadata != null, "linkMetadata != null");
 
-            if (object.ReferenceEquals(entryMetadata.Links, EmptyLinksList))
-            {
-                entryMetadata.Links = new ReadOnlyEnumerable<AtomLinkMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entryMetadata.Links, "Links").Add(linkMetadata);
+            entryMetadata.Links = entryMetadata.Links.ConcatToReadOnlyEnumerable("Links", linkMetadata);
         }
 
         /// <summary>
@@ -135,18 +105,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="feedMetadata">The feed metadata to add the link to.</param>
         /// <param name="linkMetadata">The link metadata to add.</param>
-        internal static void AddLinkToFeedMetadata(AtomFeedMetadata feedMetadata, AtomLinkMetadata linkMetadata)
+        internal static void AddLink(this AtomFeedMetadata feedMetadata, AtomLinkMetadata linkMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(feedMetadata != null, "feedMetadata != null");
             Debug.Assert(linkMetadata != null, "linkMetadata != null");
 
-            if (object.ReferenceEquals(feedMetadata.Links, EmptyLinksList))
-            {
-                feedMetadata.Links = new ReadOnlyEnumerable<AtomLinkMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(feedMetadata.Links, "Links").Add(linkMetadata);
+            feedMetadata.Links = feedMetadata.Links.ConcatToReadOnlyEnumerable("Links", linkMetadata);
         }
 
         /// <summary>
@@ -154,18 +119,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="entryMetadata">The entry metadata to add the category to.</param>
         /// <param name="categoryMetadata">The category metadata to add.</param>
-        internal static void AddCategoryToEntryMetadata(AtomEntryMetadata entryMetadata, AtomCategoryMetadata categoryMetadata)
+        internal static void AddCategory(this AtomEntryMetadata entryMetadata, AtomCategoryMetadata categoryMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entryMetadata != null, "entryMetadata != null");
             Debug.Assert(categoryMetadata != null, "categoryMetadata != null");
 
-            if (object.ReferenceEquals(entryMetadata.Categories, EmptyCategoriesList))
-            {
-                entryMetadata.Categories = new ReadOnlyEnumerable<AtomCategoryMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(entryMetadata.Categories, "Categories").Add(categoryMetadata);
+            entryMetadata.Categories = entryMetadata.Categories.ConcatToReadOnlyEnumerable("Categories", categoryMetadata);
         }
 
         /// <summary>
@@ -173,18 +133,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="feedMetadata">The feed metadata to add the category to.</param>
         /// <param name="categoryMetadata">The category metadata to add.</param>
-        internal static void AddCategoryToFeedMetadata(AtomFeedMetadata feedMetadata, AtomCategoryMetadata categoryMetadata)
+        internal static void AddCategory(this AtomFeedMetadata feedMetadata, AtomCategoryMetadata categoryMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(feedMetadata != null, "feedMetadata != null");
             Debug.Assert(categoryMetadata != null, "categoryMetadata != null");
 
-            if (object.ReferenceEquals(feedMetadata.Categories, EmptyCategoriesList))
-            {
-                feedMetadata.Categories = new ReadOnlyEnumerable<AtomCategoryMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(feedMetadata.Categories, "Categories").Add(categoryMetadata);
+            feedMetadata.Categories = feedMetadata.Categories.ConcatToReadOnlyEnumerable("Categories", categoryMetadata);
         }
 
         /// <summary>
@@ -192,18 +147,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="feedMetadata">The feed metadata to add the author to.</param>
         /// <param name="authorMetadata">The author metadata to add.</param>
-        internal static void AddAuthorToFeedMetadata(AtomFeedMetadata feedMetadata, AtomPersonMetadata authorMetadata)
+        internal static void AddAuthor(this AtomFeedMetadata feedMetadata, AtomPersonMetadata authorMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(feedMetadata != null, "feedMetadata != null");
             Debug.Assert(authorMetadata != null, "authorMetadata != null");
 
-            if (object.ReferenceEquals(feedMetadata.Authors, EmptyPersonsList))
-            {
-                feedMetadata.Authors = new ReadOnlyEnumerable<AtomPersonMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(feedMetadata.Authors, "Authors").Add(authorMetadata);
+            feedMetadata.Authors = feedMetadata.Authors.ConcatToReadOnlyEnumerable("Authors", authorMetadata);
         }
 
         /// <summary>
@@ -211,18 +161,13 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="feedMetadata">The feed metadata to add the contributor to.</param>
         /// <param name="contributorMetadata">The author metadata to add.</param>
-        internal static void AddContributorToFeedMetadata(AtomFeedMetadata feedMetadata, AtomPersonMetadata contributorMetadata)
+        internal static void AddContributor(this AtomFeedMetadata feedMetadata, AtomPersonMetadata contributorMetadata)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(feedMetadata != null, "feedMetadata != null");
             Debug.Assert(contributorMetadata != null, "contributorMetadata != null");
 
-            if (object.ReferenceEquals(feedMetadata.Contributors, EmptyPersonsList))
-            {
-                feedMetadata.Contributors = new ReadOnlyEnumerable<AtomPersonMetadata>();
-            }
-
-            ReaderUtils.GetSourceListOfEnumerable(feedMetadata.Contributors, "Contributors").Add(contributorMetadata);
+            feedMetadata.Contributors = feedMetadata.Contributors.ConcatToReadOnlyEnumerable("Contributors", contributorMetadata);
         }
     }
 }

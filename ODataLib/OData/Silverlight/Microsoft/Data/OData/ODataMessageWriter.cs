@@ -18,6 +18,7 @@ namespace Microsoft.Data.OData
     using System;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
     using System.IO;
     using System.Text;
     using System.Xml;
@@ -81,18 +82,21 @@ namespace Microsoft.Data.OData
         /// <summary>Flag to prevent writing more than one error to the payload.</summary>
         private bool writeErrorCalled;
 
-        /// <summary>
-        /// Creates a new ODataMessageWriter for the given request message.
-        /// </summary>
+        /// <summary>The media type resolver to use when interpreting the content type.</summary>
+        private MediaTypeResolver mediaTypeResolver;
+
+        /// <summary>The <see cref="MediaType"/> of the payload to be written with this writer.</summary>
+        /// <remarks>This is either set via the SetHeadersForPayload method or implicitly when one of the write (or writer creation) methods is called.</remarks>
+        private MediaType mediaType;
+
+        /// <summary> Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageWriter" /> for the given request message. </summary>
         /// <param name="requestMessage">The request message for which to create the writer.</param>
         public ODataMessageWriter(IODataRequestMessage requestMessage)
             : this(requestMessage, null)
         {
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageWriter for the given request message and message writer settings.
-        /// </summary>
+        /// <summary> Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageWriter" /> for the given request message and message writer settings. </summary>
         /// <param name="requestMessage">The request message for which to create the writer.</param>
         /// <param name="settings">The message writer settings to use for writing the message payload.</param>
         public ODataMessageWriter(IODataRequestMessage requestMessage, ODataMessageWriterSettings settings)
@@ -112,26 +116,21 @@ namespace Microsoft.Data.OData
 
             // Clone the settings here so we can later modify them without changing the settings passed to us by the user
             this.settings = settings == null ? new ODataMessageWriterSettings() : new ODataMessageWriterSettings(settings);
-            WriterValidationUtils.ValidateMessageWriterSettings(this.settings);
-
-            this.writingResponse = false;
-            this.message = new ODataRequestMessage(requestMessage, /*writing*/ true, this.settings.DisableMessageStreamDisposal, /*maxMessageSize*/ -1);
+            this.writingResponse = false; 
             this.urlResolver = requestMessage as IODataUrlResolver;
             this.model = model ?? EdmCoreModel.Instance;
+            WriterValidationUtils.ValidateMessageWriterSettings(this.settings, this.writingResponse);
+            this.message = new ODataRequestMessage(requestMessage, /*writing*/ true, this.settings.DisableMessageStreamDisposal, /*maxMessageSize*/ -1);
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageWriter for the given response message.
-        /// </summary>
+        /// <summary> Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageWriter" /> for the given response message. </summary>
         /// <param name="responseMessage">The response message for which to create the writer.</param>
         public ODataMessageWriter(IODataResponseMessage responseMessage)
             : this(responseMessage, null)
         {
         }
 
-        /// <summary>
-        /// Creates a new ODataMessageWriter for the given response message and message writer settings.
-        /// </summary>
+        /// <summary> Creates a new <see cref="T:Microsoft.Data.OData.ODataMessageWriter" /> for the given response message and message writer settings. </summary>
         /// <param name="responseMessage">The response message for which to create the writer.</param>
         /// <param name="settings">The message writer settings to use for writing the message payload.</param>
         public ODataMessageWriter(IODataResponseMessage responseMessage, ODataMessageWriterSettings settings)
@@ -151,101 +150,228 @@ namespace Microsoft.Data.OData
 
             // Clone the settings here so we can later modify them without changing the settings passed to us by the user
             this.settings = settings == null ? new ODataMessageWriterSettings() : new ODataMessageWriterSettings(settings);
-            WriterValidationUtils.ValidateMessageWriterSettings(this.settings);
-
             this.writingResponse = true;
-            this.message = new ODataResponseMessage(responseMessage, /*writing*/ true, this.settings.DisableMessageStreamDisposal, /*maxMessageSize*/ -1);
             this.urlResolver = responseMessage as IODataUrlResolver;
             this.model = model ?? EdmCoreModel.Instance;
+            WriterValidationUtils.ValidateMessageWriterSettings(this.settings, this.writingResponse);
+            this.message = new ODataResponseMessage(responseMessage, /*writing*/ true, this.settings.DisableMessageStreamDisposal, /*maxMessageSize*/ -1);
+
+            // If the Preference-Applied header on the response message contains an annotation filter, we set the filter
+            // to the writer settings so that we would only write annotations that satisfy the filter.
+            Debug.Assert(this.settings.ShouldIncludeAnnotation == null, "this.settings.AnnotationFilter == null");
+            string annotationFilter = responseMessage.PreferenceAppliedHeader().AnnotationFilter;
+            if (!string.IsNullOrEmpty(annotationFilter))
+            {
+                this.settings.ShouldIncludeAnnotation = ODataUtils.CreateAnnotationFilter(annotationFilter);
+            }
+        }
+
+        /// <summary>
+        /// The message writer settings to use when writing the message payload.
+        /// </summary>
+        internal ODataMessageWriterSettings Settings
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.settings;
+            }
+        }
+
+        /// <summary>
+        /// The media type resolver to use when interpreting the content type.
+        /// </summary>
+        private MediaTypeResolver MediaTypeResolver
+        {
+            get
+            {
+                if (this.mediaTypeResolver == null)
+                {
+                    Debug.Assert(this.settings.Version.HasValue, "Version should have been set by now.");
+                    this.mediaTypeResolver = MediaTypeResolver.GetWriterMediaTypeResolver(this.settings.Version.Value);
+                }
+
+                return this.mediaTypeResolver;
+            }
+        }
+
+        /// <summary> Creates an <see cref="T:Microsoft.Data.OData.ODataWriter" /> to write a feed. </summary>
+        /// <returns>The created writer.</returns>
+        public ODataWriter CreateODataFeedWriter()
+        {
+            return CreateODataFeedWriter(/*entitySet*/null, /*entityType*/null);
         }
 
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
         /// <returns>The created writer.</returns>
-        public ODataWriter CreateODataFeedWriter()
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        public ODataWriter CreateODataFeedWriter(IEdmEntitySet entitySet)
+        {
+            return CreateODataFeedWriter(entitySet, /*entityType*/null);
+        }
+
+        /// <summary>
+        /// Creates an <see cref="ODataWriter" /> to write a feed.
+        /// </summary>
+        /// <returns>The created writer.</returns>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
+        public ODataWriter CreateODataFeedWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             this.VerifyCanCreateODataFeedWriter();
             return this.WriteToOutput(
                 ODataPayloadKind.Feed,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataFeedWriter());
+                (context) => context.CreateODataFeedWriter(entitySet, entityType));
         }
 
 #if ODATALIB_ASYNC
+        /// <summary> Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataWriter" /> to write a feed. </summary>
+        /// <returns>A running task for the created writer.</returns>
+        public Task<ODataWriter> CreateODataFeedWriterAsync()
+        {
+            return CreateODataFeedWriterAsync(/*entitySet*/null, /*entityType*/null);
+        }
+
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write a feed.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
         /// <returns>A running task for the created writer.</returns>
-        public Task<ODataWriter> CreateODataFeedWriterAsync()
+        public Task<ODataWriter> CreateODataFeedWriterAsync(IEdmEntitySet entitySet)
+        {
+            return CreateODataFeedWriterAsync(entitySet, /*entityType*/null);
+        }
+
+        /// <summary>
+        /// Asynchronously creates an <see cref="ODataWriter" /> to write a feed.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
+        /// <returns>A running task for the created writer.</returns>
+        public Task<ODataWriter> CreateODataFeedWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             this.VerifyCanCreateODataFeedWriter();
             return this.WriteToOutputAsync(
                 ODataPayloadKind.Feed,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataFeedWriterAsync());
+                (context) => context.CreateODataFeedWriterAsync(entitySet, entityType));
         }
 #endif
+
+        /// <summary> Creates an <see cref="T:Microsoft.Data.OData.ODataWriter" /> to write an entry. </summary>
+        /// <returns>The created writer.</returns>
+        public ODataWriter CreateODataEntryWriter()
+        {
+            return CreateODataEntryWriter(/*entitySet*/null, /*entityType*/ null);
+        }
 
         /// <summary>
         /// Creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
         /// <returns>The created writer.</returns>
-        public ODataWriter CreateODataEntryWriter()
+        public ODataWriter CreateODataEntryWriter(IEdmEntitySet entitySet)
+        {
+            return CreateODataEntryWriter(entitySet, /*entityType*/ null);
+        }
+
+        /// <summary>
+        /// Creates an <see cref="ODataWriter" /> to write an entry.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
+        /// <returns>The created writer.</returns>
+        public ODataWriter CreateODataEntryWriter(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             this.VerifyCanCreateODataEntryWriter();
             return this.WriteToOutput(
                 ODataPayloadKind.Entry,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataEntryWriter());
+                (context) => context.CreateODataEntryWriter(entitySet, entityType));
         }
 
 #if ODATALIB_ASYNC
+        /// <summary> Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataWriter" /> to write an entry. </summary>
+        /// <returns>A running task for the created writer.</returns>
+        public Task<ODataWriter> CreateODataEntryWriterAsync()
+        {
+            return CreateODataEntryWriterAsync(/*entitySet*/null, /*entityType*/null);
+        }
+
         /// <summary>
         /// Asynchronously creates an <see cref="ODataWriter" /> to write an entry.
         /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
         /// <returns>A running task for the created writer.</returns>
-        public Task<ODataWriter> CreateODataEntryWriterAsync()
+        public Task<ODataWriter> CreateODataEntryWriterAsync(IEdmEntitySet entitySet)
+        {
+            return CreateODataEntryWriterAsync(entitySet, /*entityType*/null);
+        }
+
+        /// <summary>
+        /// Asynchronously creates an <see cref="ODataWriter" /> to write an entry.
+        /// </summary>
+        /// <param name="entitySet">The entity set we are going to write entities for.</param>
+        /// <param name="entityType">The entity type for the entries in the feed to be written (or null if the entity set base type should be used).</param>
+        /// <returns>A running task for the created writer.</returns>
+        public Task<ODataWriter> CreateODataEntryWriterAsync(IEdmEntitySet entitySet, IEdmEntityType entityType)
         {
             this.VerifyCanCreateODataEntryWriter();
             return this.WriteToOutputAsync(
                 ODataPayloadKind.Entry,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataEntryWriterAsync());
+                (context) => context.CreateODataEntryWriterAsync(entitySet, entityType));
         }
 #endif
+
+        /// <summary> Creates an <see cref="T:Microsoft.Data.OData.ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation). </summary>
+        /// <returns>The created collection writer.</returns>
+        public ODataCollectionWriter CreateODataCollectionWriter()
+        {
+            return this.CreateODataCollectionWriter(/*collectionType*/ null);
+        }
 
         /// <summary>
         /// Creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
         /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
         /// <returns>The created collection writer.</returns>
-        public ODataCollectionWriter CreateODataCollectionWriter()
+        public ODataCollectionWriter CreateODataCollectionWriter(IEdmTypeReference itemTypeReference)
         {
-            this.VerifyCanCreateODataCollectionWriter();
+            this.VerifyCanCreateODataCollectionWriter(itemTypeReference);
             return this.WriteToOutput(
                 ODataPayloadKind.Collection,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataCollectionWriter());
+                (context) => context.CreateODataCollectionWriter(itemTypeReference));
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
-        /// </summary>
+        /// <summary> Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation). </summary>
         /// <returns>A running task for the created collection writer.</returns>
         public Task<ODataCollectionWriter> CreateODataCollectionWriterAsync()
         {
-            this.VerifyCanCreateODataCollectionWriter();
+            return this.CreateODataCollectionWriterAsync(null);
+        }
+
+        /// <summary>
+        /// Asynchronously creates an <see cref="ODataCollectionWriter" /> to write a collection of primitive or complex values (as result of a service operation invocation).
+        /// </summary>
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
+        /// <returns>A running task for the created collection writer.</returns>
+        public Task<ODataCollectionWriter> CreateODataCollectionWriterAsync(IEdmTypeReference itemTypeReference)
+        {
+            this.VerifyCanCreateODataCollectionWriter(itemTypeReference);
             return this.WriteToOutputAsync(
                 ODataPayloadKind.Collection,
                 null /* verifyHeaders */,
-                (context) => context.CreateODataCollectionWriterAsync());
+                (context) => context.CreateODataCollectionWriterAsync(itemTypeReference));
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataBatchWriter" /> to write a batch of requests or responses.
-        /// </summary>
+        /// <summary> Creates an <see cref="T:Microsoft.Data.OData.ODataBatchWriter" /> to write a batch of requests or responses. </summary>
         /// <returns>The created batch writer.</returns>
         public ODataBatchWriter CreateODataBatchWriter()
         {
@@ -257,9 +383,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataBatchWriter" /> to write a batch of requests or responses.
-        /// </summary>
+        /// <summary> Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataBatchWriter" /> to write a batch of requests or responses. </summary>
         /// <returns>A running task for the created batch writer.</returns>
         public Task<ODataBatchWriter> CreateODataBatchWriterAsync()
         {
@@ -301,10 +425,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Writes a service document with the specified <paramref name="defaultWorkspace"/> 
-        /// as message payload.
-        /// </summary>
+        /// <summary> Writes a service document with the specified <paramref name="defaultWorkspace" /> as the message payload. </summary>
         /// <param name="defaultWorkspace">The default workspace to write in the service document.</param>
         public void WriteServiceDocument(ODataWorkspace defaultWorkspace)
         {
@@ -316,12 +437,9 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously writes a service document with the specified <paramref name="defaultWorkspace"/> 
-        /// as message payload.
-        /// </summary>
-        /// <param name="defaultWorkspace">The default workspace to write in the service document.</param>
+        /// <summary> Asynchronously writes a service document with the specified <paramref name="defaultWorkspace" /> as the message payload. </summary>
         /// <returns>A task representing the asynchronous operation of writing the service document.</returns>
+        /// <param name="defaultWorkspace">The default workspace to write in the service document.</param>
         public Task WriteServiceDocumentAsync(ODataWorkspace defaultWorkspace)
         {
             this.VerifyCanWriteServiceDocument(defaultWorkspace);
@@ -332,9 +450,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Writes an <see cref="ODataProperty"/> as message payload.
-        /// </summary>
+        /// <summary> Writes an <see cref="T:Microsoft.Data.OData.ODataProperty" /> as the message payload. </summary>
         /// <param name="property">The property to write.</param>
         public void WriteProperty(ODataProperty property)
         {
@@ -346,11 +462,9 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously writes an <see cref="ODataProperty"/> as message payload.
-        /// </summary>
-        /// <param name="property">The property to write</param>
+        /// <summary> Asynchronously writes an <see cref="T:Microsoft.Data.OData.ODataProperty" /> as the message payload. </summary>
         /// <returns>A task representing the asynchronous operation of writing the property.</returns>
+        /// <param name="property">The property to write</param>
         public Task WritePropertyAsync(ODataProperty property)
         {
             this.VerifyCanWriteProperty(property);
@@ -361,14 +475,9 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Writes an <see cref="ODataError"/> as the message payload.
-        /// </summary>
+        /// <summary> Writes an <see cref="T:Microsoft.Data.OData.ODataError" /> as the message payload. </summary>
         /// <param name="error">The error to write.</param>
-        /// <param name="includeDebugInformation">
-        /// A flag indicating whether debug information (e.g., the inner error from the <paramref name="error"/>) should 
-        /// be included in the payload. This should only be used in debug scenarios.
-        /// </param>
+        /// <param name="includeDebugInformation"> A flag indicating whether debug information (for example, the inner error from the <paramref name="error" />) should be included in the payload. This should only be used in debug scenarios. </param>
         public void WriteError(ODataError error, bool includeDebugInformation)
         {
             // We currently assume that the error is top-level if no create/write method has been called on this message writer.
@@ -392,15 +501,10 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously writes an <see cref="ODataError"/> as the message payload.
-        /// </summary>
-        /// <param name="error">The error to write.</param>
-        /// <param name="includeDebugInformation">
-        /// A flag indicating whether debug information (e.g., the inner error from the <paramref name="error"/>) should 
-        /// be included in the payload. This should only be used in debug scenarios.
-        /// </param>
+        /// <summary> Asynchronously writes an <see cref="T:Microsoft.Data.OData.ODataError" /> as the message payload. </summary>
         /// <returns>A task representing the asynchronous operation of writing the error.</returns>
+        /// <param name="error">The error to write.</param>
+        /// <param name="includeDebugInformation"> A flag indicating whether debug information (for example, the inner error from the <paramref name="error" />) should be included in the payload. This should only be used in debug scenarios. </param>
         public Task WriteErrorAsync(ODataError error, bool includeDebugInformation)
         {
             // We currently assume that the error is top-level if no create/write method has been called on this message writer.
@@ -423,67 +527,103 @@ namespace Microsoft.Data.OData
         }
 #endif
 
+        /// <summary> Writes the result of a $links query as the message payload. </summary>
+        /// <param name="links">The entity reference links to write as message payload.</param>
+        public void WriteEntityReferenceLinks(ODataEntityReferenceLinks links)
+        {
+            WriteEntityReferenceLinks(links, /*entitySet*/ null, /*navigationProperty*/ null);
+        }
+
         /// <summary>
         /// Writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
-        public void WriteEntityReferenceLinks(ODataEntityReferenceLinks links)
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
+        public void WriteEntityReferenceLinks(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
-            this.VerifyCanWriteEntityReferenceLinks(links);
+            this.VerifyCanWriteEntityReferenceLinks(links, navigationProperty);
             this.WriteToOutput(
                 ODataPayloadKind.EntityReferenceLinks,
                 () => this.VerifyEntityReferenceLinksHeaders(links),
-                (context) => context.WriteEntityReferenceLinks(links));
+                (context) => context.WriteEntityReferenceLinks(links, entitySet, navigationProperty));
         }
 
 #if ODATALIB_ASYNC
+        /// <summary> Asynchronously writes the result of a $links query as the message payload. </summary>
+        /// <returns>A task representing the asynchronous writing of the entity reference links.</returns>
+        /// <param name="links">The entity reference links to write as message payload.</param>
+        public Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links)
+        {
+            return WriteEntityReferenceLinksAsync(links, /*entitySet*/ null, /*navigationProperty*/ null);
+        }
+
         /// <summary>
         /// Asynchronously writes the result of a $links query as the message payload.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
         /// <returns>A task representing the asynchronous writing of the entity reference links.</returns>
-        public Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links)
+        public Task WriteEntityReferenceLinksAsync(ODataEntityReferenceLinks links, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
-            this.VerifyCanWriteEntityReferenceLinks(links);
+            this.VerifyCanWriteEntityReferenceLinks(links, navigationProperty);
             return this.WriteToOutputAsync(
                 ODataPayloadKind.EntityReferenceLinks,
                 () => this.VerifyEntityReferenceLinksHeaders(links),
-                (context) => context.WriteEntityReferenceLinksAsync(links));
+                (context) => context.WriteEntityReferenceLinksAsync(links, entitySet, navigationProperty));
         }
 #endif
+
+        /// <summary> Writes a singleton result of a $links query as the message payload. </summary>
+        /// <param name="link">The entity reference link to write as the message payload.</param>
+        public void WriteEntityReferenceLink(ODataEntityReferenceLink link)
+        {
+            WriteEntityReferenceLink(link, /*entitySet*/ null, /*navigationProperty*/ null);
+        }
 
         /// <summary>
         /// Writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The entity reference link to write as message payload.</param>
-        public void WriteEntityReferenceLink(ODataEntityReferenceLink link)
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property for which the entity reference link is being written, or null if none is available.</param>
+        public void WriteEntityReferenceLink(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             this.VerifyCanWriteEntityReferenceLink(link);
             this.WriteToOutput(
                 ODataPayloadKind.EntityReferenceLink,
                 null /* verifyHeaders */,
-                (context) => context.WriteEntityReferenceLink(link));
+                (context) => context.WriteEntityReferenceLink(link, entitySet, navigationProperty));
         }
 
 #if ODATALIB_ASYNC
+        /// <summary> Asynchronously writes a singleton result of a $links query as the message payload. </summary>
+        /// <returns>A running task representing the writing of the link.</returns>
+        /// <param name="link">The link result to write as the message payload.</param>
+        public Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link)
+        {
+            return WriteEntityReferenceLinkAsync(link, /*entitySet*/null, /*navigationProperty*/ null);
+        }
+
         /// <summary>
         /// Asynchronously writes a singleton result of a $links query as the message payload.
         /// </summary>
         /// <param name="link">The link result to write as message payload.</param>
+        /// <param name="entitySet">The entity set of the navigation property.</param>
+        /// <param name="navigationProperty">The navigation property information for the link being written, or null if none is available.</param>
         /// <returns>A running task representing the writing of the link.</returns>
-        public Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link)
+        public Task WriteEntityReferenceLinkAsync(ODataEntityReferenceLink link, IEdmEntitySet entitySet, IEdmNavigationProperty navigationProperty)
         {
             this.VerifyCanWriteEntityReferenceLink(link);
             return this.WriteToOutputAsync(
                 ODataPayloadKind.EntityReferenceLink,
                 null /* verifyHeaders */,
-                (context) => context.WriteEntityReferenceLinkAsync(link));
+                (context) => context.WriteEntityReferenceLinkAsync(link, entitySet, navigationProperty));
         }
 #endif
 
-        /// <summary>
-        /// Writes a single value as the message body.
-        /// </summary>
+        /// <summary> Writes a single value as the message body. </summary>
         /// <param name="value">The value to write.</param>
         public void WriteValue(object value)
         {
@@ -495,11 +635,9 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously writes a single value as the message body.
-        /// </summary>
-        /// <param name="value">The value to write.</param>
+        /// <summary> Asynchronously writes a single value as the message body. </summary>
         /// <returns>A running task representing the writing of the value.</returns>
+        /// <param name="value">The value to write.</param>
         public Task WriteValueAsync(object value)
         {
             ODataPayloadKind payloadKind = this.VerifyCanWriteValue(value);
@@ -510,9 +648,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Writes the metadata document as the message body.
-        /// </summary>
+        /// <summary> Writes the metadata document as the message body. </summary>
         public void WriteMetadataDocument()
         {
             this.VerifyCanWriteMetadataDocument();
@@ -522,9 +658,7 @@ namespace Microsoft.Data.OData
                 (context) => context.WriteMetadataDocument());
         }
 
-        /// <summary>
-        /// IDisposable.Dispose() implementation to cleanup unmanaged resources of the writer.
-        /// </summary>
+        /// <summary><see cref="M:System.IDisposable.Dispose()" /> implementation to cleanup unmanaged resources of the writer. </summary>
         public void Dispose()
         {
             this.Dispose(true);
@@ -644,22 +778,30 @@ namespace Microsoft.Data.OData
             if (!string.IsNullOrEmpty(contentType))
             {
                 ODataPayloadKind computedPayloadKind;
-                MediaType mediaType;
-                this.format = MediaTypeUtils.GetFormatFromContentType(contentType, new ODataPayloadKind[] { this.writerPayloadKind }, MediaTypeResolver.DefaultMediaTypeResolver, out mediaType, out this.encoding, out computedPayloadKind, out this.batchBoundary);
+                this.format = MediaTypeUtils.GetFormatFromContentType(contentType, new ODataPayloadKind[] { this.writerPayloadKind }, this.MediaTypeResolver, out this.mediaType, out this.encoding, out computedPayloadKind, out this.batchBoundary);
                 Debug.Assert(this.writerPayloadKind == computedPayloadKind, "The payload kinds must always match.");
+
+                if (this.settings.HasJsonPaddingFunction())
+                {
+                    // Note: we change the media type being written from "application/json" to "text/javascript",
+                    // but we internally keep "application/json" as the value of the mediaType field.
+                    contentType = MediaTypeUtils.AlterContentTypeForJsonPadding(contentType);    
+            
+                    // Override the header even though they set it.
+                    this.message.SetHeader(ODataConstants.ContentTypeHeader, contentType);
+                }
             }
             else
             {
                 // Determine the content type and format from the settings. Note that if neither format nor accept headers have been specified in the settings
                 // we fall back to a default (of null accept headers).
-                MediaType mediaType;
-                this.format = MediaTypeUtils.GetContentTypeFromSettings(this.settings, this.writerPayloadKind, MediaTypeResolver.DefaultMediaTypeResolver, out mediaType, out this.encoding);
+                this.format = MediaTypeUtils.GetContentTypeFromSettings(this.settings, this.writerPayloadKind, this.MediaTypeResolver, out this.mediaType, out this.encoding);
 
                 if (this.writerPayloadKind == ODataPayloadKind.Batch)
                 {
                     // Note that this serves as verification only for now, since we only support a single content type and format for $batch payloads.
                     Debug.Assert(this.format == ODataFormat.Batch, "$batch should only support batch format since it's format independent.");
-                    Debug.Assert(mediaType.FullTypeName == MimeConstants.MimeMultipartMixed, "$batch content type is currently only supported to be multipart/mixed.");
+                    Debug.Assert(this.mediaType.FullTypeName == MimeConstants.MimeMultipartMixed, "$batch content type is currently only supported to be multipart/mixed.");
 
                     this.batchBoundary = ODataBatchWriterUtils.CreateBatchBoundary(this.writingResponse);
 
@@ -676,8 +818,15 @@ namespace Microsoft.Data.OData
                     this.batchBoundary = null;
 
                     // Compute the content type (incl. charset) and set the Content-Type header on the response message
-                    contentType = HttpUtils.BuildContentType(mediaType, this.encoding);
+                    contentType = HttpUtils.BuildContentType(this.mediaType, this.encoding);
                 }
+
+                if (this.settings.HasJsonPaddingFunction())
+                {
+                    // Note: we change the media type being written from "application/json" to "text/javascript",
+                    // but we internally keep "application/json" as the value of the mediaType field.
+                    contentType = MediaTypeUtils.AlterContentTypeForJsonPadding(contentType);
+                }   
 
                 // NOTE: set the content type header here since all headers have to be set before getting the stream
                 this.message.SetHeader(ODataConstants.ContentTypeHeader, contentType);
@@ -703,8 +852,15 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// Verifies that collection writer can be created.
         /// </summary>
-        private void VerifyCanCreateODataCollectionWriter()
+        /// <param name="itemTypeReference">The item type of the collection being written or null if no metadata is available.</param>
+        [SuppressMessage("Microsoft.Naming", "CA2204:LiteralsShouldBeSpelledCorrectly", Justification = "Names are correct. String can't be localized after string freeze.")]
+        private void VerifyCanCreateODataCollectionWriter(IEdmTypeReference itemTypeReference)
         {
+            if (itemTypeReference != null && !(itemTypeReference.IsPrimitive() || itemTypeReference.IsComplex()))
+            {
+                throw new ODataException(Strings.ODataMessageWriter_NonCollectionType(itemTypeReference.ODataFullName()));
+            }
+
             this.VerifyWriterNotDisposedAndNotUsed();
         }
 
@@ -834,7 +990,8 @@ namespace Microsoft.Data.OData
         /// Verifies that entity reference links can be written.
         /// </summary>
         /// <param name="links">The entity reference links to write as message payload.</param>
-        private void VerifyCanWriteEntityReferenceLinks(ODataEntityReferenceLinks links)
+        /// <param name="navigationProperty">The navigation property for which the entity reference links are being written, or null if none is available.</param>
+        private void VerifyCanWriteEntityReferenceLinks(ODataEntityReferenceLinks links, IEdmNavigationProperty navigationProperty)
         {
             // NOTE: we decided to not stream links for now but only make writing them async.
             ExceptionUtils.CheckArgumentNotNull(links, "links");
@@ -842,6 +999,12 @@ namespace Microsoft.Data.OData
             if (!this.writingResponse)
             {
                 throw new ODataException(Strings.ODataMessageWriter_EntityReferenceLinksInRequestNotAllowed);
+            }
+
+            // Validate that the navigation property is a collection when trying to write multiple links.
+            if (navigationProperty != null && navigationProperty.Type != null && !navigationProperty.Type.IsCollection())
+            {
+                throw new ODataException(Strings.ODataMessageWriter_EntityReferenceLinksWithSingletonNavPropNotAllowed(navigationProperty.Name));
             }
 
             // VerifyWriterNotDisposedAndNotUsed changes the state of the message writer, it should be called after
@@ -1017,9 +1180,9 @@ namespace Microsoft.Data.OData
             }
 
             // Create the output context
-            this.outputContext = ODataOutputContext.CreateOutputContext(
-                this.format,
+            this.outputContext = this.format.CreateOutputContext(
                 this.message,
+                this.mediaType,
                 this.encoding,
                 this.settings,
                 this.writingResponse,
@@ -1047,9 +1210,9 @@ namespace Microsoft.Data.OData
             }
 
             // Create the output context
-            this.outputContext = ODataOutputContext.CreateOutputContext(
-                this.format,
-                this.message,
+            this.outputContext = this.format.CreateOutputContext(
+                this.message, 
+                this.mediaType,
                 this.encoding,
                 this.settings,
                 this.writingResponse,
@@ -1078,9 +1241,9 @@ namespace Microsoft.Data.OData
             }
 
             // Create the output context
-            return ODataOutputContext.CreateOutputContextAsync(
-                this.format,
+            return this.format.CreateOutputContextAsync(
                 this.message,
+                this.mediaType,
                 this.encoding,
                 this.settings,
                 this.writingResponse,
@@ -1115,9 +1278,9 @@ namespace Microsoft.Data.OData
             }
 
             // Create the output context
-            return ODataOutputContext.CreateOutputContextAsync(
-                this.format,
+            return this.format.CreateOutputContextAsync(
                 this.message,
+                this.mediaType,
                 this.encoding,
                 this.settings,
                 this.writingResponse,

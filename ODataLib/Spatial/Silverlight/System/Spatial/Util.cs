@@ -21,6 +21,7 @@ namespace System.Spatial
     /// </summary>
     internal class Util
     {
+#if !PORTABLELIB
         /// <summary>StackOverFlow exception type</summary>
         private static readonly Type StackOverflowType = typeof(System.StackOverflowException);
 
@@ -29,6 +30,7 @@ namespace System.Spatial
 
         /// <summary>AccessViolationException exception type</summary>
         private static readonly Type AccessViolationType = typeof(System.AccessViolationException);
+#endif
 
         /// <summary>OutOfMemoryException exception type</summary>
         private static readonly Type OutOfMemoryType = typeof(System.OutOfMemoryException);
@@ -63,9 +65,11 @@ namespace System.Spatial
             Type type = e.GetType();
 
             return ((type != OutOfMemoryType) &&
+#if !PORTABLELIB
                     (type != StackOverflowType) &&
                     (type != ThreadAbortType) &&
                     (type != AccessViolationType) &&
+#endif
                     (type != NullReferenceType) &&
                     !SecurityType.IsAssignableFrom(type));
         }

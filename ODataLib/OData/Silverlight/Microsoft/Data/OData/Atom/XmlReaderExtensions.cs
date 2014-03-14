@@ -448,7 +448,7 @@ namespace Microsoft.Data.OData.Atom
         /// <returns>true if text is null, empty, or all whitespace characters.</returns>
         private static bool IsNullOrWhitespace(string text)
         {
-#if WINDOWS_PHONE || ORCAS
+#if WINDOWS_PHONE || ORCAS || PORTABLELIB
             if (text == null)
             {
                 return true;

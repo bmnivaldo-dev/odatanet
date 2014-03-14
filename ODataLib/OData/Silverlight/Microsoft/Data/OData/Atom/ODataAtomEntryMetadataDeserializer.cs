@@ -304,7 +304,7 @@ namespace Microsoft.Data.OData.Atom
                 // No point in trying to figure out if we will need the category for EPM or not here.
                 // Our EPM syndication reader must handle unneeded categories anyway (if ATOM metadata reading is on)
                 // So instead of burning the cycles to compute if we need it, just store it anyway.
-                AtomMetadataReaderUtils.AddCategoryToEntryMetadata(entryState.AtomEntryMetadata, categoryMetadata);
+                entryState.AtomEntryMetadata.AddCategory(categoryMetadata);
             }
             else
             {
@@ -451,9 +451,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (this.ShouldReadCollectionElement(entryState.AtomEntryMetadata.Authors.Any()))
             {
-                AtomMetadataReaderUtils.AddAuthorToEntryMetadata(
-                    entryState.AtomEntryMetadata,
-                    this.ReadAtomPersonConstruct(epmTargetPathSegment));
+                entryState.AtomEntryMetadata.AddAuthor(this.ReadAtomPersonConstruct(epmTargetPathSegment));
             }
             else
             {
@@ -481,9 +479,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (this.ShouldReadCollectionElement(entryState.AtomEntryMetadata.Contributors.Any()))
             {
-                AtomMetadataReaderUtils.AddContributorToEntryMetadata(
-                    entryState.AtomEntryMetadata,
-                    this.ReadAtomPersonConstruct(epmTargetPathSegment));
+                entryState.AtomEntryMetadata.AddContributor(this.ReadAtomPersonConstruct(epmTargetPathSegment));
             }
             else
             {

@@ -22,7 +22,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -96,6 +96,11 @@ namespace Microsoft.Data.OData.Atom
         #endregion
 
         /// <summary>
+        /// The reader used to parse annotation elements.
+        /// </summary>
+        private readonly ODataAtomAnnotationReader atomAnnotationReader;
+
+        /// <summary>
         /// ATOM deserializer for ATOM metadata on entries.
         /// This is created on-demand only when needed, but then it's cached.
         /// </summary>
@@ -138,6 +143,8 @@ namespace Microsoft.Data.OData.Atom
             this.ODataOperationMetadataAttribute = nameTable.Add(AtomConstants.ODataOperationMetadataAttribute);
             this.ODataOperationTitleAttribute = nameTable.Add(AtomConstants.ODataOperationTitleAttribute);
             this.ODataOperationTargetAttribute = nameTable.Add(AtomConstants.ODataOperationTargetAttribute);
+
+            this.atomAnnotationReader = new ODataAtomAnnotationReader(this.AtomInputContext, this);
         }
 
         /// <summary>
@@ -210,12 +217,12 @@ namespace Microsoft.Data.OData.Atom
 
             if (this.XmlReader.NodeType != XmlNodeType.Element)
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_ElementExpected(this.XmlReader.NodeType));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_ElementExpected(this.XmlReader.NodeType));
             }
 
             if (!this.XmlReader.NamespaceEquals(this.AtomNamespace) || !this.XmlReader.LocalNameEquals(this.AtomEntryElementName))
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_EntryElementWrongName(this.XmlReader.LocalName, this.XmlReader.NamespaceURI));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_EntryElementWrongName(this.XmlReader.LocalName, this.XmlReader.NamespaceURI));
             }
         }
 
@@ -293,13 +300,15 @@ namespace Microsoft.Data.OData.Atom
                 }
                 else if (this.XmlReader.NamespaceEquals(this.XmlReader.ODataMetadataNamespace))
                 {
+                    AtomInstanceAnnotation annotation;
+
                     if (this.XmlReader.LocalNameEquals(this.AtomPropertiesElementName))
                     {
                         this.ValidateDuplicateElement(entryState.HasProperties && this.AtomInputContext.UseDefaultFormatBehavior);
 
                         // m:properties outside of content -> MLE
                         EnsureMediaResource(entryState, /*validateMLEPresense*/ true);
-                        this.ReadProperties(entryState.EntityType, ReaderUtils.GetPropertiesList(entryState.Entry.Properties), entryState.DuplicatePropertyNamesChecker, /* epmPresent */ entryState.CachedEpm != null);
+                        this.ReadProperties(entryState.EntityType, entryState.Entry.Properties.ToReadOnlyEnumerable("Properties"), entryState.DuplicatePropertyNamesChecker, /* epmPresent */ entryState.CachedEpm != null);
 
                         // Read over the end element or the empty start element.
                         this.XmlReader.Read();
@@ -308,6 +317,20 @@ namespace Microsoft.Data.OData.Atom
                     }
                     else if (this.MessageReaderSettings.MaxProtocolVersion >= ODataVersion.V3 && this.ReadingResponse && this.TryReadOperation(entryState))
                     {
+                    }
+                    else if (this.atomAnnotationReader.TryReadAnnotation(out annotation))
+                    {
+                        // An annotation occurring as a direct child of an entry element can only target the entry it was found in.
+                        // To target a property, the annotation must be found in the <m:properties> element.
+                        // If we find an annotation breaking this rule, fail.
+                        if (annotation.IsTargetingCurrentElement)
+                        {
+                            entryState.Entry.InstanceAnnotations.Add(new ODataInstanceAnnotation(annotation.TermName, annotation.Value));
+                        }
+                        else
+                        {
+                            throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_AnnotationWithNonDotTarget(annotation.Target, annotation.TermName));
+                        }
                     }
                     else if (this.EntryMetadataDeserializer.TryReadExtensionElementInEntryContent(entryState))
                     {
@@ -382,7 +405,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (!this.XmlReader.NamespaceEquals(this.AtomNamespace) || !this.XmlReader.LocalNameEquals(this.AtomFeedElementName))
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_FeedElementWrongName(this.XmlReader.LocalName, this.XmlReader.NamespaceURI));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_FeedElementWrongName(this.XmlReader.LocalName, this.XmlReader.NamespaceURI));
             }
 
             this.AssertXmlCondition(XmlNodeType.Element);
@@ -421,7 +444,7 @@ namespace Microsoft.Data.OData.Atom
 
                 if (this.XmlReader.NamespaceEquals(this.AtomNamespace))
                 {
-                    if (this.ReadAtomElementInFeed(feedState))
+                    if (this.ReadAtomElementInFeed(feedState, isExpandedLinkContent))
                     {
                         // We've found an entry - return.
                         entryFound = true;
@@ -430,6 +453,8 @@ namespace Microsoft.Data.OData.Atom
                 }
                 else if (this.XmlReader.NamespaceEquals(this.XmlReader.ODataMetadataNamespace))
                 {
+                    AtomInstanceAnnotation annotation;
+
                     if (this.ReadingResponse && this.Version >= ODataVersion.V2 && !isExpandedLinkContent && this.XmlReader.LocalNameEquals(this.ODataCountElementName))
                     {
                         // m:count
@@ -443,6 +468,26 @@ namespace Microsoft.Data.OData.Atom
                         this.XmlReader.Read();
 
                         feedState.HasCount = true;
+                    }
+                    else if (this.atomAnnotationReader.TryReadAnnotation(out annotation))
+                    {
+                        // Note: There is some uncertainty over whether annotations on an expanded feed should appear on the ODataNavigationLink, the ODataFeed, or both.
+                        // In the short term, we are failing when we encounter this scenario so that we can enable it later without causing a breaking change.
+                        if (isExpandedLinkContent)
+                        {
+                            throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_EncounteredAnnotationInNestedFeed);
+                        }
+
+                        // An annotation occurring as a direct child of a feed element can only target the feed it was found in.
+                        // If we find an annotation breaking this rule, fail.
+                        if (annotation.IsTargetingCurrentElement)
+                        {
+                            feedState.Feed.InstanceAnnotations.Add(new ODataInstanceAnnotation(annotation.TermName, annotation.Value));
+                        } 
+                        else
+                        {
+                            throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_AnnotationWithNonDotTarget(annotation.Target, annotation.TermName));
+                        }
                     }
                     else
                     {
@@ -622,7 +667,7 @@ namespace Microsoft.Data.OData.Atom
                         expandedNavigationLinkContent == ODataAtomDeserializerExpandedNavigationLinkContent.Feed,
                         "Only entry or feed could be found inside m:inline");
 
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleExpansionsInInline(expandedNavigationLinkContent.ToString()));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleExpansionsInInline(expandedNavigationLinkContent.ToString()));
                 }
             }
 
@@ -638,7 +683,7 @@ namespace Microsoft.Data.OData.Atom
             if (this.ReadNavigationLinkContent())
             {
                 // Found a second m:inline.
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleInlineElementsInLink);
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleInlineElementsInLink);
             }
 
             this.AssertXmlCondition(true, XmlNodeType.EndElement);
@@ -770,7 +815,7 @@ namespace Microsoft.Data.OData.Atom
             Debug.Assert(entryState != null, "entryState != null");
             Debug.Assert(streamPropertyName != null, "streamPropertyName != null");
 
-            List<ODataProperty> properties = ReaderUtils.GetPropertiesList(entryState.Entry.Properties);
+            ReadOnlyEnumerable<ODataProperty> properties = entryState.Entry.Properties.ToReadOnlyEnumerable("Properties");
 
             // Property names are case sensitive, so compare in a case sensitive way.
             ODataProperty streamProperty = properties.FirstOrDefault(p => String.CompareOrdinal(p.Name, streamPropertyName) == 0);
@@ -789,16 +834,16 @@ namespace Microsoft.Data.OData.Atom
                     Value = streamReferenceValue
                 };
 
-                ReaderValidationUtils.ValidateStreamReferenceProperty(streamProperty, entryState.EntityType, streamEdmProperty);
+                ReaderValidationUtils.ValidateStreamReferenceProperty(streamProperty, entryState.EntityType, streamEdmProperty, this.MessageReaderSettings);
                 entryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(streamProperty);
-                properties.Add(streamProperty);
+                properties.AddToSourceList(streamProperty);
             }
             else
             {
                 streamReferenceValue = streamProperty.Value as ODataStreamReferenceValue;
                 if (streamReferenceValue == null)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_StreamPropertyDuplicatePropertyName(streamPropertyName));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_StreamPropertyDuplicatePropertyName(streamPropertyName));
                 }
             }
 
@@ -814,7 +859,7 @@ namespace Microsoft.Data.OData.Atom
         {
             if (duplicateElementFound)
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_DuplicateElements(this.XmlReader.NamespaceURI, this.XmlReader.LocalName));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_DuplicateElements(this.XmlReader.NamespaceURI, this.XmlReader.LocalName));
             }
         }
 
@@ -953,7 +998,7 @@ namespace Microsoft.Data.OData.Atom
                 // Verify that the atom:content element is empty, since for MLEs there must be no content in-line.
                 if (!this.XmlReader.TryReadEmptyElement())
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_ContentWithSourceLinkIsNotEmpty);
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_ContentWithSourceLinkIsNotEmpty);
                 }
             }
             else
@@ -999,7 +1044,7 @@ namespace Microsoft.Data.OData.Atom
                                         // We fail on any elements in the OData metadata namespace except for the 'properties' element.
                                         if (!this.XmlReader.LocalNameEquals(this.AtomPropertiesElementName))
                                         {
-                                            throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_ContentWithInvalidNode(this.XmlReader.LocalName));
+                                            throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_ContentWithInvalidNode(this.XmlReader.LocalName));
                                         }
 
                                         this.ValidateDuplicateElement(entryState.HasProperties && this.AtomInputContext.UseDefaultFormatBehavior);
@@ -1010,7 +1055,7 @@ namespace Microsoft.Data.OData.Atom
                                         }
                                         else
                                         {
-                                            this.ReadProperties(entryState.EntityType, ReaderUtils.GetPropertiesList(entryState.Entry.Properties), entryState.DuplicatePropertyNamesChecker, /* epmPresent */ entryState.CachedEpm != null);
+                                            this.ReadProperties(entryState.EntityType, entryState.Entry.Properties.ToReadOnlyEnumerable("Properties"), entryState.DuplicatePropertyNamesChecker, /* epmPresent */ entryState.CachedEpm != null);
                                         }
 
                                         entryState.HasProperties = true;
@@ -1191,7 +1236,7 @@ namespace Microsoft.Data.OData.Atom
                     this.EntryMetadataDeserializer.ReadAtomLinkElementInEntryContent(linkRelation, linkHRef);
                 if (linkMetadata != null)
                 {
-                    AtomMetadataReaderUtils.AddLinkToEntryMetadata(entryState.AtomEntryMetadata, linkMetadata);
+                    entryState.AtomEntryMetadata.AddLink(linkMetadata);
                 }
             }
             
@@ -1232,7 +1277,7 @@ namespace Microsoft.Data.OData.Atom
                 // ignore any further edit links in WCF DS client or server mode.
                 if (entryState.HasEditLink && this.AtomInputContext.UseDefaultFormatBehavior)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomEditRelationAttributeValue));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomEditRelationAttributeValue));
                 }
 
                 if (linkHRef != null && !(this.AtomInputContext.UseClientFormatBehavior && entryState.HasEditLink))
@@ -1260,7 +1305,7 @@ namespace Microsoft.Data.OData.Atom
                 // ignore any further self links in WCF DS client or server mode.
                 if (entryState.HasReadLink && this.AtomInputContext.UseDefaultFormatBehavior)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomSelfRelationAttributeValue));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomSelfRelationAttributeValue));
                 }
 
                 if (linkHRef != null && !(this.AtomInputContext.UseClientFormatBehavior && entryState.HasReadLink))
@@ -1285,7 +1330,7 @@ namespace Microsoft.Data.OData.Atom
                 // edit-media link
                 if (entryState.HasEditMediaLink && this.AtomInputContext.UseDefaultFormatBehavior)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomEditMediaRelationAttributeValue));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInEntry(AtomConstants.AtomEditMediaRelationAttributeValue));
                 }
 
                 if (!(this.AtomInputContext.UseClientFormatBehavior && entryState.HasEditMediaLink))
@@ -1504,7 +1549,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (streamPropertyName.Length == 0)
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithEmptyName);
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithEmptyName);
             }
 
             ODataStreamReferenceValue streamReferenceValue = this.GetNewOrExistingStreamPropertyValue(entryState, streamPropertyName);
@@ -1532,7 +1577,7 @@ namespace Microsoft.Data.OData.Atom
                 // edit-link
                 if (streamReferenceValue.EditLink != null)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleEditLinks(streamPropertyName));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleEditLinks(streamPropertyName));
                 }
 
                 streamReferenceValue.EditLink = href;
@@ -1547,7 +1592,7 @@ namespace Microsoft.Data.OData.Atom
                 // read-link
                 if (streamReferenceValue.ReadLink != null)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleReadLinks(streamPropertyName));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleReadLinks(streamPropertyName));
                 }
 
                 streamReferenceValue.ReadLink = href;
@@ -1565,7 +1610,7 @@ namespace Microsoft.Data.OData.Atom
             {
                 if (!HttpUtils.CompareMediaTypeNames(contentType, streamReferenceValue.ContentType))
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleContentTypes(streamPropertyName));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_StreamPropertyWithMultipleContentTypes(streamPropertyName));
                 }
             }
 
@@ -1618,7 +1663,7 @@ namespace Microsoft.Data.OData.Atom
             if (asssociationLinkType != null &&
                 !HttpUtils.CompareMediaTypeNames(asssociationLinkType, MimeConstants.MimeApplicationXml))
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_InvalidTypeAttributeOnAssociationLink(associationLinkName));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_InvalidTypeAttributeOnAssociationLink(associationLinkName));
             }
 
             ODataAssociationLink associationLink = new ODataAssociationLink { Name = associationLinkName };
@@ -1629,8 +1674,8 @@ namespace Microsoft.Data.OData.Atom
                 associationLink.Url = this.ProcessUriFromPayload(linkHRef, this.XmlReader.XmlBaseUri);
             }
 
-            entryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(associationLink);
-            ReaderUtils.AddAssociationLinkToEntry(entryState.Entry, associationLink);
+            ReaderUtils.CheckForDuplicateAssociationLinkAndUpdateNavigationLink(entryState.DuplicatePropertyNamesChecker, associationLink);
+            entryState.Entry.AddAssociationLink(associationLink);
 
             // Read and store ATOM link metadata (captures extra info like lang, title) if ATOM metadata reading is turned on.
             AtomLinkMetadata atomLinkMetadata = this.EntryMetadataDeserializer.ReadAtomLinkElementInEntryContent(linkRelation, linkHRef);
@@ -1678,12 +1723,12 @@ namespace Microsoft.Data.OData.Atom
             if (isAction)
             {
                 operation = new ODataAction();
-                ReaderUtils.AddActionToEntry(entryState.Entry, (ODataAction)operation);
+                entryState.Entry.AddAction((ODataAction)operation);
             }
             else
             {
                 operation = new ODataFunction();
-                ReaderUtils.AddFunctionToEntry(entryState.Entry, (ODataFunction)operation);
+                entryState.Entry.AddFunction((ODataFunction)operation);
             }
 
             string operationName = this.XmlReader.LocalName; // for error reporting
@@ -1713,12 +1758,12 @@ namespace Microsoft.Data.OData.Atom
 
             if (operation.Metadata == null)
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_OperationMissingMetadataAttribute(operationName));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_OperationMissingMetadataAttribute(operationName));
             }
 
             if (operation.Target == null)
             {
-                throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_OperationMissingTargetAttribute(operationName));
+                throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_OperationMissingTargetAttribute(operationName));
             }
 
             // skip the content of m:action/m:function
@@ -1730,6 +1775,7 @@ namespace Microsoft.Data.OData.Atom
         /// Reads an ATOM element inside the atom:feed from the input.
         /// </summary>
         /// <param name="feedState">The reader feed state for the feed being read.</param>
+        /// <param name="isExpandedLinkContent">true if the feed is inside an expanded link.</param>
         /// <returns>true if the atom:entry element was found and the reader was not moved;
         /// false otherwise and the reader is positioned on the next node after the ATOM element.</returns>
         /// <remarks>
@@ -1737,7 +1783,7 @@ namespace Microsoft.Data.OData.Atom
         /// Post-Condition: Any                                   - The node after the ATOM element which was consumed.
         ///                 XmlNodeType.Element atom:entry        - The start of the atom:entry element (the reader did not move in this case).
         /// </remarks>
-        private bool ReadAtomElementInFeed(IODataAtomReaderFeedState feedState)
+        private bool ReadAtomElementInFeed(IODataAtomReaderFeedState feedState, bool isExpandedLinkContent)
         {
             Debug.Assert(feedState != null, "feedState != null");
             this.XmlReader.AssertNotBuffering();
@@ -1763,7 +1809,7 @@ namespace Microsoft.Data.OData.Atom
 
                 if (linkRelation != null)
                 {
-                    if (this.ReadAtomStandardRelationLinkInFeed(feedState, linkRelation, linkHRef))
+                    if (this.ReadAtomStandardRelationLinkInFeed(feedState, linkRelation, linkHRef, isExpandedLinkContent))
                     {
                         return false;
                     }
@@ -1772,7 +1818,7 @@ namespace Microsoft.Data.OData.Atom
                     if (unescapedLinkRelation != null)
                     {
                         string ianaRelation = AtomUtils.GetNameFromAtomLinkRelationAttribute(linkRelation, AtomConstants.IanaLinkRelationsNamespace);
-                        if (ianaRelation != null && this.ReadAtomStandardRelationLinkInFeed(feedState, ianaRelation, linkHRef))
+                        if (ianaRelation != null && this.ReadAtomStandardRelationLinkInFeed(feedState, ianaRelation, linkHRef, isExpandedLinkContent))
                         {
                             return false;
                         }
@@ -1782,7 +1828,7 @@ namespace Microsoft.Data.OData.Atom
                 if (this.ReadAtomMetadata)
                 {
                     AtomLinkMetadata linkMetadata = this.FeedMetadataDeserializer.ReadAtomLinkElementInFeed(linkRelation, linkHRef);
-                    AtomMetadataReaderUtils.AddLinkToFeedMetadata(feedState.AtomFeedMetadata, linkMetadata);
+                    feedState.AtomFeedMetadata.AddLink(linkMetadata);
                 }
                 else
                 {
@@ -1819,6 +1865,7 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="feedState">The reader feed state for the feed being read.</param>
         /// <param name="linkRelation">The rel attribute value for the link.</param>
         /// <param name="linkHRef">The href attribute value for the link (or null if the href attribute was not present).</param>
+        /// <param name="isExpandedLinkContent">true if the feed is inside an expanded link.</param>
         /// <returns>If the rel was one of the recognized standard relations and this method read the link
         /// the return value is true. Otherwise the method doesn't move the reader and returns false.</returns>
         /// <remarks>
@@ -1826,7 +1873,7 @@ namespace Microsoft.Data.OData.Atom
         /// Post-Condition:  Any                            - The node after the atom:link element if the link was read by this method.
         ///                  XmlNodeType.Element atom:link  - The atom:link element to read if the link was not read by this method.
         /// </remarks>
-        private bool ReadAtomStandardRelationLinkInFeed(IODataAtomReaderFeedState feedState, string linkRelation, string linkHRef)
+        private bool ReadAtomStandardRelationLinkInFeed(IODataAtomReaderFeedState feedState, string linkRelation, string linkHRef, bool isExpandedLinkContent)
         {
             Debug.Assert(feedState != null, "feedState != null");
             Debug.Assert(linkRelation != null, "linkRelation != null");
@@ -1846,7 +1893,7 @@ namespace Microsoft.Data.OData.Atom
 
                 if (feedState.HasNextPageLink)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInFeed(AtomConstants.AtomNextRelationAttributeValue));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInFeed(AtomConstants.AtomNextRelationAttributeValue));
                 }
 
                 // next link
@@ -1857,16 +1904,7 @@ namespace Microsoft.Data.OData.Atom
 
                 feedState.HasNextPageLink = true;
 
-                if (this.ReadAtomMetadata)
-                {
-                    AtomLinkMetadata linkMetadata = this.FeedMetadataDeserializer.ReadAtomLinkElementInFeed(linkRelation, linkHRef);
-
-                    feedState.AtomFeedMetadata.NextPageLink = linkMetadata;
-                }
-                else
-                {
-                    this.XmlReader.Skip();
-                }
+                this.ReadLinkMetadataIfRequired(linkRelation, linkHRef, (linkMetadata) => { feedState.AtomFeedMetadata.NextPageLink = linkMetadata; });
 
                 return true;
             }
@@ -1875,26 +1913,66 @@ namespace Microsoft.Data.OData.Atom
             {
                 if (feedState.HasReadLink && this.AtomInputContext.UseDefaultFormatBehavior)
                 {
-                    throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInFeed(AtomConstants.AtomSelfRelationAttributeValue));
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInFeed(AtomConstants.AtomSelfRelationAttributeValue));
                 }
 
-                if (this.ReadAtomMetadata)
-                {
-                    // Capture the ATOM metadata of the self link.
-                    AtomLinkMetadata linkMetadata = this.FeedMetadataDeserializer.ReadAtomLinkElementInFeed(linkRelation, linkHRef);
-                    feedState.AtomFeedMetadata.SelfLink = linkMetadata;
-                }
-                else
-                {
-                    this.XmlReader.Skip();
-                }
+                this.ReadLinkMetadataIfRequired(linkRelation, linkHRef, (linkMetadata) => { feedState.AtomFeedMetadata.SelfLink = linkMetadata; });
 
                 feedState.HasReadLink = true;
 
                 return true;
             }
 
+            if (string.CompareOrdinal(linkRelation, AtomConstants.AtomDeltaRelationAttributeValue) == 0)
+            {
+                if (!this.ReadingResponse || this.Version < ODataVersion.V3)
+                {
+                    // Return false which means the rel for the link was not recognized and it will be read as any other link.
+                    return false;
+                }
+
+                if (feedState.HasDeltaLink)
+                {
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_MultipleLinksInFeed(AtomConstants.AtomDeltaRelationAttributeValue));
+                }
+
+                if (isExpandedLinkContent)
+                {
+                    throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_EncounteredDeltaLinkInNestedFeed);
+                }
+
+                if (linkHRef != null)
+                {
+                    feedState.Feed.DeltaLink = this.ProcessUriFromPayload(linkHRef, this.XmlReader.XmlBaseUri);
+                }
+
+                this.ReadLinkMetadataIfRequired(linkRelation, linkHRef, (linkMetadata) => feedState.AtomFeedMetadata.AddLink(linkMetadata));
+
+                feedState.HasDeltaLink = true;
+                return true;
+            }
+
             return false;
+        }
+
+        /// <summary>
+        ///  Reads the Atom metadata for the link if metadata is required to be read, skip it otherwise.
+        /// </summary>
+        /// <param name="linkRelation">The rel attribute value for the link.</param>
+        /// <param name="linkHRef">The href attribute value for the link (or null if the href attribute was not present).</param>
+        /// <param name="setFeedLink">Action for adding AtomLinkMetadata to the AtomFeedMetadata</param>
+        private void ReadLinkMetadataIfRequired(string linkRelation, string linkHRef, Action<AtomLinkMetadata> setFeedLink)
+        {
+            if (this.ReadAtomMetadata)
+            {
+                // Capture the ATOM metadata of the link.
+                AtomLinkMetadata linkMetadata = this.FeedMetadataDeserializer.ReadAtomLinkElementInFeed(linkRelation, linkHRef);
+                setFeedLink(linkMetadata);
+            }
+            else
+            {
+                this.XmlReader.Skip();
+            }
         }
 
         /// <summary>
@@ -2029,7 +2107,7 @@ namespace Microsoft.Data.OData.Atom
                                 return ODataAtomDeserializerExpandedNavigationLinkContent.Feed;
                             }
 
-                            throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_UnknownElementInInline(this.XmlReader.LocalName));
+                            throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_UnknownElementInInline(this.XmlReader.LocalName));
                         }
 
                         // Skip all elements not in the ATOM namespaces
@@ -2068,7 +2146,7 @@ namespace Microsoft.Data.OData.Atom
                     }
                     else
                     {
-                        throw new ODataException(o.Strings.ODataAtomEntryAndFeedDeserializer_ContentWithWrongType(mediaType));
+                        throw new ODataException(ODataErrorStrings.ODataAtomEntryAndFeedDeserializer_ContentWithWrongType(mediaType));
                     }
                 }
             }

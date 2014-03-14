@@ -333,15 +333,19 @@ namespace Microsoft.Data.Edm.Csdl.Internal.Serialization
 
         internal void WriteFunctionImportElementHeader(IEdmFunctionImport functionImport)
         {
+            // functionImport can't be Composable and sideEffecting at the same time.
+            if (functionImport.IsComposable && functionImport.IsSideEffecting)
+            {
+                throw new InvalidOperationException(Strings.EdmModel_Validator_Semantic_ComposableFunctionImportCannotBeSideEffecting(functionImport.Name));
+            }
+
             this.xmlWriter.WriteStartElement(CsdlConstants.Element_FunctionImport);
             this.WriteRequiredAttribute(CsdlConstants.Attribute_Name, functionImport.Name, EdmValueWriter.StringAsXml);
             this.WriteOptionalAttribute(CsdlConstants.Attribute_ReturnType, functionImport.ReturnType, this.TypeReferenceAsXml);
 
             // IsSideEffecting is optional, however its default applies to non-composable function imports only.
-            // Composable function imports can't be side-effecting, so we don't emit false. However we emit true, 
-            // to preserve the invalid model roundtripability.
-            if (functionImport.IsComposable && functionImport.IsSideEffecting ||
-                !functionImport.IsComposable && functionImport.IsSideEffecting != CsdlConstants.Default_IsSideEffecting)
+            // Composable function imports can't be side-effecting, so we don't emit false.
+            if (!functionImport.IsComposable && functionImport.IsSideEffecting != CsdlConstants.Default_IsSideEffecting)
             {
                 this.WriteRequiredAttribute(CsdlConstants.Attribute_IsSideEffecting, functionImport.IsSideEffecting, EdmValueWriter.BooleanAsXml);
             }

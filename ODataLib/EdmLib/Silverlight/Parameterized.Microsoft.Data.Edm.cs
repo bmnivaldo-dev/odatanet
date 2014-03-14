@@ -1090,6 +1090,13 @@ namespace Microsoft.Data.Edm {
         }
 
         /// <summary>
+        /// A string like "The path cannot be resolved in the given context. The segment '{0}' failed to resolve."
+        /// </summary>
+        internal static string EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext(object p0) {
+            return Microsoft.Data.Edm.EntityRes.GetString(Microsoft.Data.Edm.EntityRes.EdmModel_Validator_Semantic_PathIsNotValidForTheGivenContext,p0);
+        }
+
+        /// <summary>
         /// A string like "The entity set '{1}' is not a valid destination for the navigation property '{0}' because it cannot hold an element of the target entity type."
         /// </summary>
         internal static string EdmModel_Validator_Semantic_EntitySetNavigationPropertyMappingMustPointToValidTargetForProperty(object p0, object p1) {
@@ -1575,6 +1582,13 @@ namespace Microsoft.Data.Edm {
         }
 
         /// <summary>
+        /// A string like "Encountered the following errors when parsing the EDMX document: \r\n{0}"
+        /// </summary>
+        internal static string EdmParseException_ErrorsEncounteredInEdmx(object p0) {
+            return Microsoft.Data.Edm.EntityRes.GetString(Microsoft.Data.Edm.EntityRes.EdmParseException_ErrorsEncounteredInEdmx,p0);
+        }
+
+        /// <summary>
         /// A string like "The value '{0}' is not a valid boolean. The value must be 'true' or 'false'."
         /// </summary>
         internal static string ValueParser_InvalidBoolean(object p0) {
@@ -1915,7 +1929,7 @@ namespace Microsoft.Data.Edm {
         }
 
         /// <summary>
-        /// A string like "Conversion of an edm collection value to the CLR type '{0}' is not supported. EDM collection values can be converted to System.Collections.Generic.IEnumerable<T>, System.Collections.Generic.IList<T> or System.Collections.Generic.ICollection<T>."
+        /// A string like "Conversion of an edm collection value to the CLR type '{0}' is not supported. EDM collection values can be converted to System.Collections.Generic.IEnumerable&lt;T&gt;, System.Collections.Generic.IList&lt;T&gt; or System.Collections.Generic.ICollection&lt;T&gt;."
         /// </summary>
         internal static string EdmToClr_CannotConvertEdmCollectionValueToClrType(object p0) {
             return Microsoft.Data.Edm.EntityRes.GetString(Microsoft.Data.Edm.EntityRes.EdmToClr_CannotConvertEdmCollectionValueToClrType,p0);

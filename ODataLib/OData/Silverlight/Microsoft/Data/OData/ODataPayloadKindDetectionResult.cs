@@ -17,12 +17,10 @@ namespace Microsoft.Data.OData
     #region Namespaces
     #endregion Namespaces
 
-    /// <summary>
-    /// Represents the result of running payload kind detection for a specified payload kind and format.
-    /// </summary>
-    /// <remarks>This class is used to represent the result of running payload kind detection using
-    /// <see cref="ODataMessageReader.DetectPayloadKind"/>. See the documentation of that method for more 
-    /// information.</remarks>
+    /// <summary>Represents the result of running payload kind detection for a specified payload kind and format.</summary>
+        /// <remarks>This class is used to represent the result of running payload kind detection using
+        /// <see cref="ODataMessageReader.DetectPayloadKind"/>. See the documentation of that method for more
+        /// information.</remarks>
     public sealed class ODataPayloadKindDetectionResult
     {
         /// <summary>The detected payload kind.</summary>
@@ -43,17 +41,15 @@ namespace Microsoft.Data.OData
             this.format = format;
         }
 
-        /// <summary>
-        /// The detected payload kind.
-        /// </summary>
+        /// <summary>Gets the detected payload kind.</summary>
+        /// <returns>The detected payload kind.</returns>
         public ODataPayloadKind PayloadKind 
         {
             get { return this.payloadKind; }
         }
 
-        /// <summary>
-        /// The format for the detected payload kind.
-        /// </summary>
+        /// <summary>Gets the format for the detected payload kind.</summary>
+        /// <returns>The format for the detected payload kind.</returns>
         public ODataFormat Format
         {
             get { return this.format; }

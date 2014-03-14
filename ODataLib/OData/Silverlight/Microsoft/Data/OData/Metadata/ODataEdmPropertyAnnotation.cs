@@ -18,15 +18,12 @@ namespace Microsoft.Data.OData.Metadata
     using System.Diagnostics.CodeAnalysis;
     #endregion Namespaces
 
-    /// <summary>
-    /// Annotation to hold information for a particular property.
-    /// </summary>
+    /// <summary>Represents an annotation to hold information for a particular property.</summary>
     [SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Edm", Justification = "Camel-casing in class name.")]
     public sealed class ODataEdmPropertyAnnotation
     {
-        /// <summary>
-        /// Defines the behavior for readers when reading property with null value.
-        /// </summary>
+        /// <summary> Gets the behavior for readers when reading property with null value. </summary>
+        /// <returns>The behavior for readers when reading property with null value.</returns>
         public ODataNullValueBehaviorKind NullValueReadBehaviorKind
         {
             get;

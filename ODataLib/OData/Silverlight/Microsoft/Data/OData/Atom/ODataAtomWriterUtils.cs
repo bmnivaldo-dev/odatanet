@@ -27,7 +27,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+
     #endregion Namespaces
 
     /// <summary>
@@ -49,7 +49,14 @@ namespace Microsoft.Data.OData.Atom
             Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
 
             XmlWriterSettings xmlWriterSettings = CreateXmlWriterSettings(messageWriterSettings, encoding);
-            return XmlWriter.Create(stream, xmlWriterSettings);
+
+            XmlWriter writer = XmlWriter.Create(stream, xmlWriterSettings);
+            if (messageWriterSettings.AlwaysUseDefaultXmlNamespaceForRootElement)
+            {
+                writer = new DefaultNamespaceCompensatingXmlWriter(writer);
+            }
+
+            return writer;
         }
 
         /// <summary>

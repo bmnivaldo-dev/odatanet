@@ -31,9 +31,7 @@ namespace Microsoft.Data.OData.Atom
         /// </remarks>
         private string hrefFromEpm;
 
-        /// <summary>
-        /// Constructor.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.Atom.AtomLinkMetadata" /> class.</summary>
         public AtomLinkMetadata()
         {
         }
@@ -60,18 +58,16 @@ namespace Microsoft.Data.OData.Atom
             this.hrefFromEpm = other.hrefFromEpm;
         }
 
-        /// <summary>
-        /// The IRI of the link.
-        /// </summary>
+        /// <summary>Gets or sets the URI of the link.</summary>
+        /// <returns>The URI of the link.</returns>
         public Uri Href
         {
             get; 
             set;
         }
 
-        /// <summary>
-        /// The link's relation type.
-        /// </summary>
+        /// <summary>Gets or sets the link's relation type.</summary>
+        /// <returns>The link’s relation type.</returns>
         public string Relation
         {
             // TODO: should we check that the string is valid
@@ -81,9 +77,8 @@ namespace Microsoft.Data.OData.Atom
             set;
         }
 
-        /// <summary>
-        /// Media type of the data returned by the link.
-        /// </summary>
+        /// <summary>Gets or sets the media type of the data returned by the link.</summary>
+        /// <returns>The media type of the data returned by the link.</returns>
         public string MediaType
         {
             // TODO: ckerer - validation
@@ -92,9 +87,8 @@ namespace Microsoft.Data.OData.Atom
             set;
         }
 
-        /// <summary>
-        /// The language tag (e.g., en-US) of the resource pointed to by the link.
-        /// </summary>
+        /// <summary>Gets or sets the language tag (for example, en-US) of the resource pointed to by the link.</summary>
+        /// <returns>The language tag of the resource pointed to by the link.</returns>
         public string HrefLang
         {
             // TODO: ckerer - validation
@@ -105,18 +99,16 @@ namespace Microsoft.Data.OData.Atom
             set;
         }
 
-        /// <summary>
-        /// A human-readable description of the link.
-        /// </summary>
+        /// <summary>Gets or sets a human-readable description of the link.</summary>
+        /// <returns>A human-readable description of the link.</returns>
         public string Title
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// A hint at the length of the content returned from the link.
-        /// </summary>
+        /// <summary>Gets or sets a hint at the length of the content returned from the link.</summary>
+        /// <returns>A hint at the length of the content returned from the link.</returns>
         public int? Length
         {
             get;

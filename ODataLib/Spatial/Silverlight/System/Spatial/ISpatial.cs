@@ -14,19 +14,15 @@
 
 namespace System.Spatial
 {
-    /// <summary>
-    /// The spatial interface
-    /// </summary>
+    /// <summary>Represents the spatial interface.</summary>
     public interface ISpatial
     {
-        /// <summary>
-        /// Coordinate System
-        /// </summary>
+        /// <summary>Gets the coordinate system.</summary>
+        /// <returns>The coordinate system.</returns>
         CoordinateSystem CoordinateSystem { get; }
 
-        /// <summary>
-        /// Is spatial type empty
-        /// </summary>
+        /// <summary>Gets a value that indicates whether the spatial type is empty.</summary>
+        /// <returns>true if the spatial type is empty; otherwise, false.</returns>
         bool IsEmpty { get; }
     }
 }

@@ -182,7 +182,7 @@ namespace Microsoft.Data.Edm.Library
             object element;
             if (this.functionImportDictionary.TryGetValue(functionName, out element))
             {
-                List<IEdmFunctionImport> listElement = this.Elements as List<IEdmFunctionImport>;
+                List<IEdmFunctionImport> listElement = element as List<IEdmFunctionImport>;
                 if (listElement != null)
                 {
                     return listElement;

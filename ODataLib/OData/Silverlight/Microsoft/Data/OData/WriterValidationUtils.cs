@@ -31,7 +31,8 @@ namespace Microsoft.Data.OData
         /// Validates that message writer settings are correct.
         /// </summary>
         /// <param name="messageWriterSettings">The message writer settings to validate.</param>
-        internal static void ValidateMessageWriterSettings(ODataMessageWriterSettings messageWriterSettings)
+        /// <param name="writingResponse">True if we are writing a response.</param>
+        internal static void ValidateMessageWriterSettings(ODataMessageWriterSettings messageWriterSettings, bool writingResponse)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
@@ -39,6 +40,11 @@ namespace Microsoft.Data.OData
             if (messageWriterSettings.BaseUri != null && !messageWriterSettings.BaseUri.IsAbsoluteUri)
             {
                 throw new ODataException(Strings.WriterValidationUtils_MessageWriterSettingsBaseUriMustBeNullOrAbsolute(UriUtilsCommon.UriToString(messageWriterSettings.BaseUri)));
+            }
+
+            if (messageWriterSettings.HasJsonPaddingFunction() && !writingResponse)
+            {
+                throw new ODataException(Strings.WriterValidationUtils_MessageWriterSettingsJsonPaddingOnRequestMessage);
             }
         }
 
@@ -57,74 +63,20 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Validates an <see cref="ODataProperty"/> to ensure all required information is specified.
+        /// Validates a property name to ensure all required information is specified.
         /// </summary>
-        /// <param name="property">The property to validate (must not be null, call ValidatePropertyNotNull before).</param>
-        internal static void ValidateProperty(ODataProperty property)
+        /// <param name="propertyName">The property name to validate..</param>
+        internal static void ValidatePropertyName(string propertyName)
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(property != null, "property != null");
 
             // Properties must have a non-empty name
-            string propertyName = property.Name;
             if (string.IsNullOrEmpty(propertyName))
             {
                 throw new ODataException(Strings.WriterValidationUtils_PropertiesMustHaveNonEmptyName);
             }
 
             ValidationUtils.ValidatePropertyName(propertyName);
-        }
-
-        /// <summary>
-        /// Validates a type name to ensure that it's not an empty string.
-        /// </summary>
-        /// <param name="model">The model to use.</param>
-        /// <param name="typeName">The type name to validate.</param>
-        /// <param name="typeKind">The expected type kind for the given type name.</param>
-        /// <param name="isOpenPropertyType">True if the type name belongs to an open property.</param>
-        /// <returns>The type with the given name and kind if the model is a user model, otherwise null.</returns>
-        internal static IEdmType ValidateValueTypeName(IEdmModel model, string typeName, EdmTypeKind typeKind, bool isOpenPropertyType)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(model != null, "model != null");
-            Debug.Assert(typeKind != EdmTypeKind.Entity, "This method is only for value types.");
-
-            if (typeName == null)
-            {
-                // if we have metadata the type name of an entry or a complex value of an open property must not be null
-                if (model.IsUserModel() && isOpenPropertyType)
-                {
-                    throw new ODataException(Strings.WriterValidationUtils_MissingTypeNameWithMetadata);
-                }
-
-                return null;
-            }
-
-            return ValidationUtils.ValidateValueTypeName(model, typeName, typeKind);
-        }
-
-        /// <summary>
-        /// Validates an entity type name to ensure that it's not an empty string.
-        /// </summary>
-        /// <param name="model">The model to use or null if no metadata is available.</param>
-        /// <param name="typeName">The type name to validate.</param>
-        /// <returns>The entity type with the given name and kind if the metadata was available, otherwise null.</returns>
-        internal static IEdmEntityType ValidateEntityTypeName(IEdmModel model, string typeName)
-        {
-            DebugUtils.CheckNoExternalCallers();
-
-            if (typeName == null)
-            {
-                // if we have metadata the type name of an entry or a complex value of an open property must not be null
-                if (model.IsUserModel())
-                {
-                    throw new ODataException(Strings.WriterValidationUtils_MissingTypeNameWithMetadata);
-                }
-
-                return null;
-            }
-
-            return ValidationUtils.ValidateEntityTypeName(model, typeName);
         }
 
         /// <summary>
@@ -165,7 +117,7 @@ namespace Microsoft.Data.OData
         /// <param name="owningEntityType">The owning entity type or null if no metadata is available.</param>
         /// <returns>The <see cref="IEdmProperty"/> instance representing the navigation property with name <paramref name="propertyName"/>
         /// or null if no metadata is available.</returns>
-        internal static IEdmProperty ValidateNavigationPropertyDefined(string propertyName, IEdmEntityType owningEntityType)
+        internal static IEdmNavigationProperty ValidateNavigationPropertyDefined(string propertyName, IEdmEntityType owningEntityType)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
@@ -189,7 +141,7 @@ namespace Microsoft.Data.OData
                 throw new ODataException(Strings.ValidationUtils_NavigationPropertyExpected(propertyName, owningEntityType.ODataFullName(), property.PropertyKind.ToString()));
             }
 
-            return property;
+            return (IEdmNavigationProperty)property;
         }
 
         /// <summary>
@@ -197,7 +149,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="entryEntityType">The <see cref="IEdmEntityType"/> of the entry.</param>
         /// <param name="parentNavigationPropertyType">The type of the parent navigation property.</param>
-        internal static void ValidateEntryInExpandedLink(IEdmEntityType entryEntityType, IEdmType parentNavigationPropertyType)
+        internal static void ValidateEntryInExpandedLink(IEdmEntityType entryEntityType, IEdmEntityType parentNavigationPropertyType)
         {
             DebugUtils.CheckNoExternalCallers();
 
@@ -208,62 +160,11 @@ namespace Microsoft.Data.OData
 
             Debug.Assert(entryEntityType != null, "If we have a parent navigation property type we should also have an entry type.");
 
-            bool navPropIsCollection = parentNavigationPropertyType.TypeKind == EdmTypeKind.Collection;
-            IEdmEntityType parentNavigationPropertyEntityType = (IEdmEntityType)(navPropIsCollection
-                ? ((IEdmCollectionType)parentNavigationPropertyType).ElementType.Definition
-                : parentNavigationPropertyType);
-
             // Make sure the entity types are compatible
-            if (!parentNavigationPropertyEntityType.IsAssignableFrom(entryEntityType))
+            if (!parentNavigationPropertyType.IsAssignableFrom(entryEntityType))
             {
-                throw new ODataException(Strings.WriterValidationUtils_EntryTypeInExpandedLinkNotCompatibleWithNavigationPropertyType(entryEntityType.ODataFullName(), parentNavigationPropertyEntityType.ODataFullName()));
+                throw new ODataException(Strings.WriterValidationUtils_EntryTypeInExpandedLinkNotCompatibleWithNavigationPropertyType(entryEntityType.ODataFullName(), parentNavigationPropertyType.ODataFullName()));
             }
-        }
-
-        /// <summary>
-        /// Resolve a type name against the provided <paramref name="model"/>. If no type name is given we either throw (if a type name on the value is required, e.g., on entries)
-        /// or infer the type from the model (if it is a user model).
-        /// </summary>
-        /// <param name="model">The model to use.</param>
-        /// <param name="typeReferenceFromMetadata">The type inferred from the model or null if the model is not a user model.</param>
-        /// <param name="typeName">The type name to be resolved.</param>
-        /// <param name="typeKindFromValue">The expected type kind of the resolved type.</param>
-        /// <param name="isOpenPropertyType">True if the type name belongs to an open property.</param>
-        /// <returns>A type for the <paramref name="typeName"/> or null if no metadata is available.</returns>
-        internal static IEdmTypeReference ResolveTypeNameForWriting(IEdmModel model, IEdmTypeReference typeReferenceFromMetadata, ref string typeName, EdmTypeKind typeKindFromValue, bool isOpenPropertyType)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(model != null, "model != null");
-            Debug.Assert(
-                typeKindFromValue == EdmTypeKind.Complex || typeKindFromValue == EdmTypeKind.Collection,
-                "Only complex or collection types are supported by this method. This method assumes that the types in question don't support inheritance.");
-
-            IEdmType typeFromValue = WriterValidationUtils.ValidateValueTypeName(model, typeName, typeKindFromValue, isOpenPropertyType);
-            IEdmTypeReference typeReferenceFromValue = typeFromValue.ToTypeReference();
-
-            if (typeReferenceFromMetadata != null)
-            {
-                ValidationUtils.ValidateTypeKind(
-                    typeKindFromValue, 
-                    typeReferenceFromMetadata.TypeKind(), 
-                    typeFromValue == null ? null : typeFromValue.ODataFullName());
-            }
-
-            typeReferenceFromValue = ValidateMetadataType(typeReferenceFromMetadata, typeReferenceFromValue);
-
-            if (typeKindFromValue == EdmTypeKind.Collection && typeReferenceFromValue != null)
-            {
-                // validate that the collection type represents a valid Collection type (e.g., is unordered).
-                typeReferenceFromValue = ValidationUtils.ValidateCollectionType(typeReferenceFromValue);
-            }
-
-            // derive the type name from the metadata if available
-            if (typeName == null && typeReferenceFromValue != null)
-            {
-                typeName = typeReferenceFromValue.ODataFullName();
-            }
-
-            return typeReferenceFromValue;
         }
 
         /// <summary>
@@ -288,11 +189,11 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Validates an <see cref="ODataOperation"/> to ensure all required information is specified and valid.
+        /// Validates that an <see cref="ODataOperation"/> can be written.
         /// </summary>
         /// <param name="operation">The operation (an action or a function) to validate.</param>
         /// <param name="writingResponse">true if writing a response; otherwise false.</param>
-        internal static void ValidateOperation(ODataOperation operation, bool writingResponse)
+        internal static void ValidateCanWriteOperation(ODataOperation operation, bool writingResponse)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(operation != null, "operation != null");
@@ -301,24 +202,6 @@ namespace Microsoft.Data.OData
             if (!writingResponse)
             {
                 throw new ODataException(Strings.WriterValidationUtils_OperationInRequest(operation.Metadata));
-            }
-
-            ValidationUtils.ValidateOperation(operation);
-        }
-
-        /// <summary>
-        /// Validates an <see cref="ODataFeed"/> to ensure all required information is specified and valid on the WriteStart call.
-        /// </summary>
-        /// <param name="feed">The feed to validate.</param>
-        internal static void ValidateFeedAtStart(ODataFeed feed)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(feed != null, "feed != null");
-
-            // Verify non-empty ID
-            if (string.IsNullOrEmpty(feed.Id))
-            {
-                throw new ODataException(Strings.WriterValidationUtils_FeedsMustHaveNonEmptyId);
             }
         }
 
@@ -344,6 +227,13 @@ namespace Microsoft.Data.OData
 
                 // Verify version requirements
                 ODataVersionChecker.CheckNextLink(version);
+            }
+
+            // Verify Delta link, writingRequest is not verfied in order to be consistent with the behavior in Json.
+            if (feed.DeltaLink != null)
+            {
+                // Verify version requirements
+                ODataVersionChecker.CheckDeltaLink(version);
             }
         }
 
@@ -425,6 +315,7 @@ namespace Microsoft.Data.OData
         /// <param name="edmProperty">Property metadata to validate against.</param>
         /// <param name="version">The version of the OData protocol used for checking.</param>
         /// <param name="writingResponse">true when writing a response; otherwise false.</param>
+        /// <remarks>This does NOT validate the value of the stream property, just the property itself.</remarks>
         internal static void ValidateStreamReferenceProperty(ODataProperty streamProperty, IEdmProperty edmProperty, ODataVersion version, bool writingResponse)
         {
             DebugUtils.CheckNoExternalCallers();
@@ -437,9 +328,6 @@ namespace Microsoft.Data.OData
             {
                 throw new ODataException(Strings.WriterValidationUtils_StreamPropertyInRequest(streamProperty.Name));
             }
-
-            ODataStreamReferenceValue streamValue = (ODataStreamReferenceValue)streamProperty.Value;
-            ValidateStreamReferenceValue(streamValue, false /*isDefaultStream*/);
         }
 
         /// <summary>
@@ -480,7 +368,10 @@ namespace Microsoft.Data.OData
         /// <param name="expandedPayloadKind">The <see cref="ODataPayloadKind"/> of the expanded content of this navigation link or null for deferred links.</param>
         /// <returns>The type of the navigation property for this navigation link; or null if no <paramref name="declaringEntityType"/> was specified.</returns>
         [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Keeping the validation code for navigation link multiplicity in one place.")]
-        internal static IEdmType ValidateNavigationLink(ODataNavigationLink navigationLink, IEdmEntityType declaringEntityType, ODataPayloadKind? expandedPayloadKind)
+        internal static IEdmNavigationProperty ValidateNavigationLink(
+            ODataNavigationLink navigationLink, 
+            IEdmEntityType declaringEntityType, 
+            ODataPayloadKind? expandedPayloadKind)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(navigationLink != null, "navigationLink != null");
@@ -499,7 +390,7 @@ namespace Microsoft.Data.OData
 
             // If we write an entity reference link, don't validate the multiplicity of the IsCollection
             // property if it is 'false' (since we allow writing a singleton navigation link for
-            // a colleciton navigation property in requests) nor the consistency of payload kind and metadata
+            // a collection navigation property in requests) nor the consistency of payload kind and metadata
             // (which is done separately in ODataWriterCore.CheckForNavigationLinkWithContent).
             bool isEntityReferenceLinkPayload = expandedPayloadKind == ODataPayloadKind.EntityReferenceLink;
 
@@ -519,14 +410,13 @@ namespace Microsoft.Data.OData
                 }
             }
 
-            IEdmType navigationPropertyType = null;
-            if (declaringEntityType != null)
+            IEdmNavigationProperty navigationProperty = null;
+            if (errorTemplate == null && declaringEntityType != null)
             {
-                IEdmProperty navigationProperty = WriterValidationUtils.ValidateNavigationPropertyDefined(navigationLink.Name, declaringEntityType);
+                navigationProperty = WriterValidationUtils.ValidateNavigationPropertyDefined(navigationLink.Name, declaringEntityType);
                 Debug.Assert(navigationProperty != null, "If we have a declaring type we expect a non-null navigation property since open nav props are not allowed.");
 
-                navigationPropertyType = navigationProperty.Type.Definition;
-                bool isCollectionType = navigationPropertyType.TypeKind == EdmTypeKind.Collection;
+                bool isCollectionType = navigationProperty.Type.TypeKind() == EdmTypeKind.Collection;
 
                 // Make sure the IsCollection property agrees with the metadata type for entry and feed payloads
                 if (navigationLink.IsCollection.HasValue && isCollectionType != navigationLink.IsCollection)
@@ -557,100 +447,87 @@ namespace Microsoft.Data.OData
                 throw new ODataException(errorTemplate(uri));
             }
 
-            return navigationPropertyType;
+            return navigationProperty;
+        }
+
+        /// <summary>
+        /// Validates that the specified navigation link has a Url.
+        /// </summary>
+        /// <param name="navigationLink">The navigation link to validate.</param>
+        internal static void ValidateNavigationLinkUrlPresent(ODataNavigationLink navigationLink)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(navigationLink != null, "navigationLink != null");
+
+            // Navigation link must specify the Url
+            // NOTE: we currently only require a non-null Url for ATOM payloads and non-expanded navigation links in JSON.
+            //       There is no place in JSON to write a Url if the navigation link is expanded.
+            if (navigationLink.Url == null)
+            {
+                throw new ODataException(Strings.WriterValidationUtils_NavigationLinkMustSpecifyUrl(navigationLink.Name));
+            }
+        }
+
+        /// <summary>
+        /// Validates that the sepcified navigation link has cardinality, that is it has the IsCollection value set.
+        /// </summary>
+        /// <param name="navigationLink">The navigation link to validate.</param>
+        internal static void ValidateNavigationLinkHasCardinality(ODataNavigationLink navigationLink)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(navigationLink != null, "navigationLink != null");
+
+            if (!navigationLink.IsCollection.HasValue)
+            {
+                throw new ODataException(Strings.WriterValidationUtils_NavigationLinkMustSpecifyIsCollection(navigationLink.Name));
+            }
         }
 
         /// <summary>
         /// Validates that the expected property allows null value.
         /// </summary>
-        /// <param name="expectedProperty">The metadata for the expected property.</param>
+        /// <param name="expectedPropertyTypeReference">The expected property type or null if we don't have any.</param>
+        /// <param name="propertyName">The name of the property.</param>
         /// <param name="writerBehavior">The <see cref="ODataWriterBehavior"/> instance controlling the behavior of the writer.</param>
         /// <param name="model">The model to use to get the data service version.</param>
-        internal static void ValidateNullPropertyValue(IEdmProperty expectedProperty, ODataWriterBehavior writerBehavior, IEdmModel model)
+        internal static void ValidateNullPropertyValue(IEdmTypeReference expectedPropertyTypeReference, string propertyName, ODataWriterBehavior writerBehavior, IEdmModel model)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(writerBehavior != null, "writerBehavior != null");
             Debug.Assert(model != null, "For null validation, model is required.");
 
-            if (expectedProperty != null)
+            if (expectedPropertyTypeReference != null)
             {
-                IEdmTypeReference propertyTypeReference = expectedProperty.Type;
-                if (propertyTypeReference.IsNonEntityODataCollectionTypeKind())
+                if (expectedPropertyTypeReference.IsNonEntityCollectionType())
                 {
-                    throw new ODataException(Strings.WriterValidationUtils_CollectionPropertiesMustNotHaveNullValue(expectedProperty.Name));
+                    throw new ODataException(Strings.WriterValidationUtils_CollectionPropertiesMustNotHaveNullValue(propertyName));
                 }
 
-                if (propertyTypeReference.IsODataPrimitiveTypeKind())
+                if (expectedPropertyTypeReference.IsODataPrimitiveTypeKind())
                 {
                     // WCF DS allows null values for non-nullable primitive types, so we need to check for a knob which enables this behavior.
                     // See the description of ODataWriterBehavior.AllowNullValuesForNonNullablePrimitiveTypes for more details.
-                    if (!propertyTypeReference.IsNullable && !writerBehavior.AllowNullValuesForNonNullablePrimitiveTypes)
+                    if (!expectedPropertyTypeReference.IsNullable && !writerBehavior.AllowNullValuesForNonNullablePrimitiveTypes)
                     {
-                        throw new ODataException(Strings.WriterValidationUtils_NonNullablePropertiesMustNotHaveNullValue(expectedProperty.Name, expectedProperty.Type.ODataFullName()));
+                        throw new ODataException(Strings.WriterValidationUtils_NonNullablePropertiesMustNotHaveNullValue(propertyName, expectedPropertyTypeReference.ODataFullName()));
                     }
                 }
-                else if (propertyTypeReference.IsStream())
+                else if (expectedPropertyTypeReference.IsStream())
                 {
-                    throw new ODataException(Strings.WriterValidationUtils_StreamPropertiesMustNotHaveNullValue(expectedProperty.Name));
+                    throw new ODataException(Strings.WriterValidationUtils_StreamPropertiesMustNotHaveNullValue(propertyName));
                 }
-                else if (propertyTypeReference.IsODataComplexTypeKind())
+                else if (expectedPropertyTypeReference.IsODataComplexTypeKind())
                 {
                     if (ValidationUtils.ShouldValidateComplexPropertyNullValue(model))
                     {
-                        IEdmComplexTypeReference complexTypeReference = propertyTypeReference.AsComplex();
+                        IEdmComplexTypeReference complexTypeReference = expectedPropertyTypeReference.AsComplex();
                         if (!complexTypeReference.IsNullable)
                         {
-                            throw new ODataException(Strings.WriterValidationUtils_NonNullablePropertiesMustNotHaveNullValue(expectedProperty.Name, expectedProperty.Type.ODataFullName()));
+                            throw new ODataException(Strings.WriterValidationUtils_NonNullablePropertiesMustNotHaveNullValue(propertyName, expectedPropertyTypeReference.ODataFullName()));
                         }
                     }
                 }
             }
-        }
-
-        /// <summary>
-        /// Validates that the (optional) <paramref name="typeReferenceFromMetadata"/> is the same as the (optional) <paramref name="typeReferenceFromValue"/>.
-        /// </summary>
-        /// <param name="typeReferenceFromMetadata">The (optional) type from the metadata definition (the expected type).</param>
-        /// <param name="typeReferenceFromValue">The (optional) type from the value (the actual type).</param>
-        /// <returns>The type as derived from the <paramref name="typeReferenceFromMetadata"/> and/or <paramref name="typeReferenceFromValue"/>.</returns>
-        private static IEdmTypeReference ValidateMetadataType(IEdmTypeReference typeReferenceFromMetadata, IEdmTypeReference typeReferenceFromValue)
-        {
-            if (typeReferenceFromMetadata == null)
-            {
-                // if we have no metadata information there is nothing to validate
-                return typeReferenceFromValue;
-            }
-
-            if (typeReferenceFromValue == null)
-            {
-                // derive the property type from the metadata
-                return typeReferenceFromMetadata;
-            }
-
-            // Make sure the kinds are the same
-            EdmTypeKind typeKind = typeReferenceFromMetadata.TypeKind();
-            ValidationUtils.ValidateTypeKind(typeReferenceFromValue.Definition, typeKind);
-
-            // Make sure the types are the same
-            if (typeReferenceFromValue.IsODataPrimitiveTypeKind())
-            {
-                // Primitive types must match exactly except for nullability
-                ValidationUtils.ValidateMetadataPrimitiveType(typeReferenceFromMetadata, typeReferenceFromValue);
-            }
-            else if (typeKind == EdmTypeKind.Entity)
-            {
-                ValidationUtils.ValidateEntityTypeIsAssignable((IEdmEntityTypeReference)typeReferenceFromMetadata, (IEdmEntityTypeReference)typeReferenceFromValue);
-            }
-            else
-            {
-                // Complex and collection types must match exactly
-                if (typeReferenceFromMetadata.ODataFullName() != typeReferenceFromValue.ODataFullName())
-                {
-                    throw new ODataException(Strings.ValidationUtils_IncompatibleType(typeReferenceFromValue.ODataFullName(), typeReferenceFromMetadata.ODataFullName()));
-                }
-            }
-
-            return typeReferenceFromValue;
         }
 
         /// <summary>

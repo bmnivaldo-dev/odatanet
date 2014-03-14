@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geometry Line String
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeometryLineStringImplementation : GeometryLineString
     {
         /// <summary>
@@ -61,7 +66,7 @@ namespace Microsoft.Data.Spatial
                 return this.points.Length == 0;
             }
         }
-        
+
         /// <summary>
         /// Point list
         /// </summary>
@@ -69,10 +74,22 @@ namespace Microsoft.Data.Spatial
         {
             get
             {
-                return this.points.AsReadOnly();
+                return new ReadOnlyCollection<GeometryPoint>(this.points);
             }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal geometry point array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeometryPoint[] PointsArray
+        {
+            get { return this.points; }
+
+            set { this.points = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given pipeline
         /// </summary>

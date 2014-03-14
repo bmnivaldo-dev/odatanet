@@ -18,7 +18,7 @@ namespace Microsoft.Data.OData.Atom
     using System;
     using System.Diagnostics;
     using System.Xml;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -144,7 +144,7 @@ namespace Microsoft.Data.OData.Atom
                 if (this.MessageWriterSettings.BaseUri == null && failOnRelativeUriWithoutBaseUri)
                 {
                     throw new ODataException(
-                        o.Strings.ODataWriter_RelativeUriUsedWithoutBaseUriSpecified(UriUtilsCommon.UriToString(uri)));
+                        ODataErrorStrings.ODataWriter_RelativeUriUsedWithoutBaseUriSpecified(UriUtilsCommon.UriToString(uri)));
                 }
 
                 uri = UriUtils.EnsureEscapedRelativeUri(uri);

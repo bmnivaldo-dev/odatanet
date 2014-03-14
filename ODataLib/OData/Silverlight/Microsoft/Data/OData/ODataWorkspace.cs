@@ -23,9 +23,8 @@ namespace Microsoft.Data.OData
     /// </summary>
     public sealed class ODataWorkspace : ODataAnnotatable
     {
-        /// <summary>
-        /// The set of collections in this workspace.
-        /// </summary>
+        /// <summary>Gets or sets the set of collections in the workspace.</summary>
+        /// <returns>The set of collections in the workspace.</returns>
         public IEnumerable<ODataResourceCollectionInfo> Collections
         {
             get;

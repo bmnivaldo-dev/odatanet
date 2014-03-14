@@ -21,7 +21,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
     using System.Linq;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -95,6 +95,18 @@ namespace Microsoft.Data.OData.Atom
                 title = metadata.Title;
             }
 
+            if (collection.Name != null)
+            {
+                if (title == null)
+                {
+                    title = new AtomTextConstruct { Text = collection.Name };
+                }
+                else if (string.CompareOrdinal(title.Text, collection.Name) != 0)
+                {
+                    throw new ODataException(ODataErrorStrings.ODataAtomServiceDocumentMetadataSerializer_ResourceCollectionNameAndTitleMismatch(collection.Name, title.Text));
+                }
+            }
+
             // The ATOMPUB specification requires a title.
             // <atom:title>title</atom:title>
             // Note that this will write an empty atom:title element even if the title is null.
@@ -141,7 +153,7 @@ namespace Microsoft.Data.OData.Atom
                         if (fixedValue.HasValue || scheme != null ||
                             (categoriesCollection != null && categoriesCollection.Any()))
                         {
-                            throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_CategoriesHrefWithOtherValues);
+                            throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_CategoriesHrefWithOtherValues);
                         }
 
                         this.XmlWriter.WriteAttributeString(AtomConstants.AtomHRefAttributeName, this.UriToUrlAttributeValue(href));

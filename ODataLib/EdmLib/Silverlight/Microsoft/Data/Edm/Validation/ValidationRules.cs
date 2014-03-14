@@ -2620,7 +2620,7 @@ namespace Microsoft.Data.Edm.Validation
                     if (expression.DeclaredType != null && !context.IsBad(expression) && !context.IsBad(expression.DeclaredType))
                     {
                         IEnumerable<EdmError> discoveredErrors;
-                        ExpressionTypeChecker.TryAssertCollectionAsType(expression, expression.DeclaredType, out discoveredErrors);
+                        ExpressionTypeChecker.TryAssertCollectionAsType(expression, expression.DeclaredType, null, false, out discoveredErrors);
                         foreach (EdmError error in discoveredErrors)
                         {
                             context.AddError(error);
@@ -2642,7 +2642,7 @@ namespace Microsoft.Data.Edm.Validation
                     if (expression.DeclaredType != null && !context.IsBad(expression) && !context.IsBad(expression.DeclaredType))
                     {
                         IEnumerable<EdmError> discoveredErrors;
-                        ExpressionTypeChecker.TryAssertRecordAsType(expression, expression.DeclaredType, out discoveredErrors);
+                        ExpressionTypeChecker.TryAssertRecordAsType(expression, expression.DeclaredType,  null, false, out discoveredErrors);
                         foreach (EdmError error in discoveredErrors)
                         {
                             context.AddError(error);

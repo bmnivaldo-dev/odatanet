@@ -248,6 +248,16 @@ namespace Microsoft.Data.OData.Json
         internal const string EndArrayScope = "]";
 
         /// <summary>
+        /// "(" Json Padding Function scope open parens.
+        /// </summary>
+        internal const string StartPaddingFunctionScope = "(";
+
+        /// <summary>
+        /// ")" Json Padding Function scope close parens.
+        /// </summary>
+        internal const string EndPaddingFunctionScope = ")";
+
+        /// <summary>
         /// The separator between object members.
         /// </summary>
         internal const string ObjectMemberSeparator = ",";

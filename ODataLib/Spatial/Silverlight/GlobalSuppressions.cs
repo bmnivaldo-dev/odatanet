@@ -42,12 +42,13 @@ using System.Diagnostics.CodeAnalysis;
 [module: SuppressMessage("Microsoft.Naming", "CA1711", Scope = "type", Target = "System.Spatial.GeographyCollection")]
 [module: SuppressMessage("Microsoft.Naming", "CA1711", Scope = "type", Target = "System.Spatial.GeometryCollection")]
 
-// Readonly static
-[module: SuppressMessage("Microsoft.Security", "CA2104", Scope = "member", Target = "System.Spatial.CoordinateSystem.DefaultGeography")]
-[module: SuppressMessage("Microsoft.Security", "CA2104", Scope = "member", Target = "System.Spatial.CoordinateSystem.DefaultGeometry")]
-
 // x -> latitude in parameter
 [module: SuppressMessage("Microsoft.Naming", "CA1725:ParameterNamesShouldMatchBaseDeclaration", Scope = "member", Target = "System.Spatial.GeographyFactory`1.#BeginFigure(System.Double,System.Double,System.Nullable`1<System.Double>,System.Nullable`1<System.Double>)", MessageId = "0#")]
 [module: SuppressMessage("Microsoft.Naming", "CA1725:ParameterNamesShouldMatchBaseDeclaration", Scope = "member", Target = "System.Spatial.GeographyFactory`1.#BeginFigure(System.Double,System.Double,System.Nullable`1<System.Double>,System.Nullable`1<System.Double>)", MessageId = "1#")]
 [module: SuppressMessage("Microsoft.Naming", "CA1725:ParameterNamesShouldMatchBaseDeclaration", Scope = "member", Target = "System.Spatial.GeographyFactory`1.#AddLine(System.Double,System.Double,System.Nullable`1<System.Double>,System.Nullable`1<System.Double>)", MessageId = "0#")]
 [module: SuppressMessage("Microsoft.Naming", "CA1725:ParameterNamesShouldMatchBaseDeclaration", Scope = "member", Target = "System.Spatial.GeographyFactory`1.#AddLine(System.Double,System.Double,System.Nullable`1<System.Double>,System.Nullable`1<System.Double>)", MessageId = "1#")]
+
+#region Task 1268242:Address CodeAnalysis suppressions that were added when moving to FxCop for SDL 6.0
+[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Security", "CA2104:DoNotDeclareReadOnlyMutableReferenceTypes", Scope = "member", Target = "System.Spatial.CoordinateSystem.#DefaultGeometry")]
+[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Security", "CA2104:DoNotDeclareReadOnlyMutableReferenceTypes", Scope = "member", Target = "System.Spatial.CoordinateSystem.#DefaultGeography")]
+#endregion

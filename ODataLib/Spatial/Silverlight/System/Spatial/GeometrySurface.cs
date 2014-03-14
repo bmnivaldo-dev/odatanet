@@ -14,11 +14,14 @@
 
 namespace System.Spatial
 {
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
 
-    /// <summary>
-    /// Geography Surface
-    /// </summary>
+    /// <summary>Represents a geometry surface.</summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     public abstract class GeometrySurface : Geometry
     {
         /// <summary>

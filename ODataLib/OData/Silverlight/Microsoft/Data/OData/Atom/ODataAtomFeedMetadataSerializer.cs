@@ -97,8 +97,12 @@ namespace Microsoft.Data.OData.Atom
             {
                 foreach (AtomLinkMetadata link in links)
                 {
-                    // <atom:link>...</atom:link>
-                    this.WriteAtomLink(link, null /* etag */);
+                    // DeltaLink is written from ODataFeed, so it shouldn't be written again from AtomFeedMetadata.
+                    if (link.Relation != AtomConstants.AtomDeltaRelationAttributeValue)
+                    {
+                        // <atom:link>...</atom:link>
+                        this.WriteAtomLink(link, null /* etag */);
+                    }
                 }
             }
 

@@ -220,21 +220,30 @@ namespace Microsoft.Data.Edm.Csdl.Internal.CsdlSemantics
 
                 if (targetSegmentsCount == 3)
                 {
-                    container = this.Model.FindEntityContainer(targetSegments[0]);
+                    // The only valid target with three segments is a function parameter.
+                    string containerName = targetSegments[0];
+                    string functionName = targetSegments[1];
+                    string parameterName = targetSegments[2];
+
+                    container = this.Model.FindEntityContainer(containerName);
                     if (container != null)
                     {
-                        IEdmFunctionImport functionImport = this.FindParameterizedFunction(targetSegments[1], container.FindFunctionImports, this.CreateAmbiguousFunctionImport);
+                        IEdmFunctionImport functionImport = this.FindParameterizedFunction(functionName, container.FindFunctionImports, this.CreateAmbiguousFunctionImport);
                         if (functionImport != null)
                         {
-                            IEdmFunctionParameter parameter = functionImport.FindParameter(targetSegments[2]);
+                            IEdmFunctionParameter parameter = functionImport.FindParameter(parameterName);
                             if (parameter != null)
                             {
                                 return parameter;
                             }
 
-                            return new UnresolvedParameter(functionImport, targetSegments[1], this.Location);
+                            return new UnresolvedParameter(functionImport, parameterName, this.Location);
                         }
                     }
+
+                    string qualifiedFunctionName = containerName + "/" + functionName;
+                    UnresolvedFunction unresolvedFunction = new UnresolvedFunction(qualifiedFunctionName, Edm.Strings.Bad_UnresolvedFunction(qualifiedFunctionName), this.Location);
+                    return new UnresolvedParameter(unresolvedFunction, parameterName, this.Location);
                 }
 
                 return new BadElement(new EdmError[] { new EdmError(this.Location, EdmErrorCode.ImpossibleAnnotationsTarget, Edm.Strings.CsdlSemantics_ImpossibleAnnotationsTarget(target)) });

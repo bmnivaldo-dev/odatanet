@@ -18,6 +18,7 @@ namespace Microsoft.Data.OData
     using System;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
+    using Microsoft.Data.OData.JsonLight;
 
     #endregion Namespaces
 
@@ -26,6 +27,11 @@ namespace Microsoft.Data.OData
     /// </summary>
     internal static class UriUtils
     {
+        /// <summary>
+        /// An absolute Uri to use as the base Uri for escaping a Uri fragment.
+        /// </summary>
+        private static Uri ExampleMetadataAbsoluteUri = new Uri("http://www.example.com/$metadata", UriKind.Absolute);
+
         /// <summary>
         /// Returns an absolute URI constructed from the specified base URI and a relative URI
         /// </summary>
@@ -61,6 +67,23 @@ namespace Microsoft.Data.OData
             }
 
             return new Uri(escapedRelativeUri, UriKind.Relative);
+        }
+
+        /// <summary>
+        /// Gets the escaped metadata reference property name.
+        /// </summary>
+        /// <param name="fragmentString">The metadata reference property name in question.</param>
+        /// <returns>The Uri escaped metadata reference property name.</returns>
+        [SuppressMessage("DataWeb.Usage", "AC0018:SystemUriEscapeDataStringRule", Justification = "Method explicitly escapes the fragment string.")]
+        internal static string EnsureEscapedFragment(string fragmentString)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(fragmentString[0] == JsonLightConstants.MetadataUriFragmentIndicator, "fragmentString[0] == JsonLightConstants.MetadataUriFragmentIndicator");
+
+            // Note if fragmentString contains characters that need escaping, the Uri constructor will escape it.
+            // Uri.AbsoluteUri and Uri.Fragment will return the escaped characters and Uri.OriginalString
+            // will contain the unescaped characters in the fragment.
+            return (new Uri(ExampleMetadataAbsoluteUri, fragmentString)).Fragment;
         }
     }
 }

@@ -39,17 +39,13 @@ namespace System.Spatial
         /// </summary>
         private SpatialPipeline startingLink;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SpatialPipeline"/> class.
-        /// </summary>
+        /// <summary> Initializes a new instance of the <see cref="T:System.Spatial.SpatialPipeline" /> class. </summary>
         public SpatialPipeline()
         {
             this.startingLink = this;
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SpatialPipeline"/> class.
-        /// </summary>
+        /// <summary> Initializes a new instance of the <see cref="T:System.Spatial.SpatialPipeline" /> class. </summary>
         /// <param name="geographyPipeline">The geography chain.</param>
         /// <param name="geometryPipeline">The geometry chain.</param>
         public SpatialPipeline(GeographyPipeline geographyPipeline, GeometryPipeline geometryPipeline)
@@ -59,28 +55,20 @@ namespace System.Spatial
             this.startingLink = this;
         }
 
-        /// <summary>
-        /// Gets the geography side of the pipeline.
-        /// </summary>
+        /// <summary> Gets the geography side of the pipeline. </summary>
         public virtual GeographyPipeline GeographyPipeline
         {
             get { return geographyPipeline; }
         }
 
-        /// <summary>
-        /// Gets the geometry side of the pipeline.
-        /// </summary>
+        /// <summary> Gets the geometry side of the pipeline. </summary>
         public virtual GeometryPipeline GeometryPipeline
         {
             get { return geometryPipeline; }
         }
 
-        /// <summary>
-        /// Gets or sets the starting link.
-        /// </summary>
-        /// <value>
-        /// The starting link.
-        /// </value>
+        /// <summary> Gets or sets the starting link. </summary>
+        /// <returns> The starting link. </returns>
         public SpatialPipeline StartingLink
         {
             get { return this.startingLink; }
@@ -123,11 +111,9 @@ namespace System.Spatial
             return null;
         }
 
-        /// <summary>
-        /// Add the next pipeline
-        /// </summary>
-        /// <param name="destination">the next pipleine</param>
-        /// <returns>The last pipesegment in the chain, usually the one just created</returns>
+        /// <summary> Adds the next pipeline.</summary>
+        /// <returns>The last pipesegment in the chain, usually the one just created.</returns>
+        /// <param name="destination">The next pipeline.</param>
         public virtual SpatialPipeline ChainTo(SpatialPipeline destination)
         {
             throw new NotImplementedException();

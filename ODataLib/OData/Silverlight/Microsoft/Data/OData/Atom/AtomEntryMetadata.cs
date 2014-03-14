@@ -34,118 +34,103 @@ namespace Microsoft.Data.OData.Atom
         /// </summary>
         private string updatedString;
 
-        /// <summary>
-        /// Collection of authors of an entry.
-        /// </summary>
+        /// <summary>Gets or sets a collection of authors of an entry.</summary>
+        /// <returns>A collection of authors of an entry.</returns>
         public IEnumerable<AtomPersonMetadata> Authors
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The ATOM metadata for the category element which stores the type name of the entry.
-        /// </summary>
+        /// <summary>Gets or sets the ATOM metadata for the category element which stores the type name of the entry.</summary>
         public AtomCategoryMetadata CategoryWithTypeName
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The categories of an entry.
-        /// </summary>
+        /// <summary>Gets or sets the categories of an entry.</summary>
+        /// <returns>The categories of an entry.</returns>
         public IEnumerable<AtomCategoryMetadata> Categories
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Collection of contributors of an entry.
-        /// </summary>
+        /// <summary>Gets or sets a collection of contributors of an entry.</summary>
+        /// <returns>A collection of contributors of an entry.</returns>
         public IEnumerable<AtomPersonMetadata> Contributors
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Atom link metadata for the self link.
-        /// </summary>
+        /// <summary>Gets or sets an Atom link metadata for the self link.</summary>
+        /// <returns>An Atom link metadata for the self link.</returns>
         public AtomLinkMetadata SelfLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Atom link metadata for the edit link.
-        /// </summary>
+        /// <summary>Gets or sets an Atom link metadata for the edit link.</summary>
+        /// <returns>An Atom link metadata for the edit link.</returns>
         public AtomLinkMetadata EditLink
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// All atom link information except for the self/edit links and the navigation property links.
-        /// </summary>
+        /// <summary>Gets or sets the collection of all Atom link information except for the self/edit links and the navigation property links.</summary>
+        /// <returns>The collection of all Atom link information except for the self/edit links and the navigation property links.</returns>
         public IEnumerable<AtomLinkMetadata> Links
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The date/time when the entry was published.
-        /// </summary>
+        /// <summary>Gets or sets the date and time when the entry was published.</summary>
+        /// <returns>The date and time when the entry was published.</returns>
         public DateTimeOffset? Published
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The rights text of an entry.
-        /// </summary>
+        /// <summary>Gets or sets the rights text of an entry.</summary>
+        /// <returns>The rights text of an entry.</returns>
         public AtomTextConstruct Rights
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// If the entry was copied from a different stream the property
-        /// contains the feed metadata of the original feed.
-        /// </summary>
+        /// <summary>Gets or sets the source of an entry and if the entry was copied from a different stream the property contains the feed metadata of the original feed.</summary>
+        /// <returns>The source of an entry.</returns>
         public AtomFeedMetadata Source
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Summary of the entry.
-        /// </summary>
+        /// <summary>Gets or sets the summary of the entry.</summary>
+        /// <returns>The summary of the entry.</returns>
         public AtomTextConstruct Summary
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// The title of the entry.
-        /// </summary>
+        /// <summary>Gets or sets the title of the entry.</summary>
+        /// <returns>The title of the entry.</returns>
         public AtomTextConstruct Title
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Date/Time of last update to the source.
-        /// </summary>
+        /// <summary>Gets or sets the date and time of last update to the source.</summary>
+        /// <returns>The date and time of last update to the source.</returns>
         public DateTimeOffset? Updated
         {
             get;

@@ -102,7 +102,7 @@ namespace Microsoft.Data.OData
             this.rawOutputContext = rawOutputContext;
             this.batchBoundary = batchBoundary;
             this.urlResolver = new ODataBatchUrlResolver(rawOutputContext.UrlResolver);
-            this.rawOutputContext.InitializeTextWriter();
+            this.rawOutputContext.InitializeRawValueWriter();
         }
 
         /// <summary>
@@ -201,9 +201,7 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// Starts a new batch; can be only called once and as first call.
-        /// </summary>
+        /// <summary>Starts a new batch; can be only called once and as first call.</summary>
         public void WriteStartBatch()
         {
             this.VerifyCanWriteStartBatch(true);
@@ -211,9 +209,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously starts a new batch; can be only called once and as first call.
-        /// </summary>
+        /// <summary>Asynchronously starts a new batch; can be only called once and as first call.</summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
         public Task WriteStartBatchAsync()
         {
@@ -222,9 +218,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Ends a batch; can only be called after WriteStartBatch has been called and if no other active changeset or operation exist.
-        /// </summary>
+        /// <summary>Ends a batch; can only be called after WriteStartBatch has been called and if no other active changeset or operation exist.</summary>
         public void WriteEndBatch()
         {
             this.VerifyCanWriteEndBatch(true);
@@ -235,9 +229,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously ends a batch; can only be called after WriteStartBatch has been called and if no other active changeset or operation exist.
-        /// </summary>
+        /// <summary>Asynchronously ends a batch; can only be called after WriteStartBatch has been called and if no other active change set or operation exist.</summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
         public Task WriteEndBatchAsync()
         {
@@ -249,9 +241,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Starts a new changeset; can only be called after WriteStartBatch and if no other active operation or changeset exists.
-        /// </summary>
+        /// <summary>Starts a new changeset; can only be called after WriteStartBatch and if no other active operation or changeset exists.</summary>
         public void WriteStartChangeset()
         {
             this.VerifyCanWriteStartChangeset(true);
@@ -259,9 +249,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously starts a new changeset; can only be called after WriteStartBatch and if no other active operation or changeset exists.
-        /// </summary>
+        /// <summary>Asynchronously starts a new change set; can only be called after WriteStartBatch and if no other active operation or change set exists.</summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
         public Task WriteStartChangesetAsync()
         {
@@ -270,9 +258,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Ends an active changeset; this can only be called after WriteStartChangeset and only once for each changeset.
-        /// </summary>
+        /// <summary>Ends an active changeset; this can only be called after WriteStartChangeset and only once for each changeset.</summary>
         public void WriteEndChangeset()
         {
             this.VerifyCanWriteEndChangeset(true);
@@ -280,9 +266,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously ends an active changeset; this can only be called after WriteStartChangeset and only once for each changeset.
-        /// </summary>
+        /// <summary>Asynchronously ends an active change set; this can only be called after WriteStartChangeset and only once for each change set.</summary>
         /// <returns>A task instance that represents the asynchronous write operation.</returns>
         public Task WriteEndChangesetAsync()
         {
@@ -291,12 +275,10 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataBatchOperationRequestMessage"/> for writing an operation of a batch request.
-        /// </summary>
+        /// <summary>Creates an <see cref="T:Microsoft.Data.OData.ODataBatchOperationRequestMessage" /> for writing an operation of a batch request.</summary>
+        /// <returns>The message that can be used to write the request operation.</returns>
         /// <param name="method">The Http method to be used for this request operation.</param>
         /// <param name="uri">The Uri to be used for this request operation.</param>
-        /// <returns>The message that can be used to write the request operation.</returns>
         public ODataBatchOperationRequestMessage CreateOperationRequestMessage(string method, Uri uri)
         {
             this.VerifyCanCreateOperationRequestMessage(true, method, uri);
@@ -304,12 +286,10 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataBatchOperationRequestMessage"/> for writing an operation of a batch request.
-        /// </summary>
-        /// <param name="method">The Http method to be used for this request operation.</param>
-        /// <param name="uri">The Uri to be used for this request operation.</param>
-        /// <returns>A task that when completed returns the newly created operation request message.</returns>
+        /// <summary>Creates a message for asynchronously writing an operation of a batch request.</summary>
+        /// <returns>The message that can be used to asynchronously write the request operation.</returns>
+        /// <param name="method">The HTTP method to be used for this request operation.</param>
+        /// <param name="uri">The URI to be used for this request operation.</param>
         public Task<ODataBatchOperationRequestMessage> CreateOperationRequestMessageAsync(string method, Uri uri)
         {
             this.VerifyCanCreateOperationRequestMessage(false, method, uri);
@@ -318,9 +298,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Creates an <see cref="ODataBatchOperationResponseMessage"/> for writing an operation of a batch response.
-        /// </summary>
+        /// <summary>Creates a message for writing an operation of a batch response.</summary>
         /// <returns>The message that can be used to write the response operation.</returns>
         public ODataBatchOperationResponseMessage CreateOperationResponseMessage()
         {
@@ -329,9 +307,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously creates an <see cref="ODataBatchOperationResponseMessage"/> for writing an operation of a batch response.
-        /// </summary>
+        /// <summary>Asynchronously creates an <see cref="T:Microsoft.Data.OData.ODataBatchOperationResponseMessage" /> for writing an operation of a batch response.</summary>
         /// <returns>A task that when completed returns the newly created operation response message.</returns>
         public Task<ODataBatchOperationResponseMessage> CreateOperationResponseMessageAsync()
         {
@@ -341,9 +317,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Flushes the write buffer to the underlying stream.
-        /// </summary>
+        /// <summary>Flushes the write buffer to the underlying stream.</summary>
         public void Flush()
         {
             this.VerifyCanFlush(true);
@@ -361,9 +335,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously flushes the write buffer to the underlying stream.
-        /// </summary>
+        /// <summary>Flushes the write buffer to the underlying stream asynchronously.</summary>
         /// <returns>A task instance that represents the asynchronous operation.</returns>
         public Task FlushAsync()
         {
@@ -415,12 +387,11 @@ namespace Microsoft.Data.OData
         void IODataBatchOperationListener.BatchOperationContentStreamDisposed()
         {
             Debug.Assert(this.CurrentOperationMessage != null, "Expected non-null operation message!");
-            Debug.Assert(this.rawOutputContext.TextWriter == null, "this.rawOutputContext.TextWriter == null");
 
             this.SetState(BatchWriterState.OperationStreamDisposed);
             this.CurrentOperationRequestMessage = null;
             this.CurrentOperationResponseMessage = null;
-            this.rawOutputContext.InitializeTextWriter();
+            this.rawOutputContext.InitializeRawValueWriter();
         }
 
         /// <summary>
@@ -590,16 +561,14 @@ namespace Microsoft.Data.OData
             ExceptionUtils.CheckArgumentStringNotNullOrEmpty(method, "method");
             if (this.changeSetBoundary == null)
             {
-                // only allow GET requests for query operations
-                if (string.CompareOrdinal(method, ODataConstants.MethodGet) != 0)
+                if (!HttpUtils.IsQueryMethod(method))
                 {
                     this.ThrowODataException(Strings.ODataBatch_InvalidHttpMethodForQueryOperation(method));
                 }
             }
             else
             {
-                // allow all methods except for GET
-                if (string.CompareOrdinal(method, ODataConstants.MethodGet) == 0)
+                if (HttpUtils.IsQueryMethod(method))
                 {
                     this.ThrowODataException(Strings.ODataBatch_InvalidHttpMethodForChangeSetRequest(method));
                 }
@@ -722,7 +691,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         private void DisposeBatchWriterAndSetContentStreamRequestedState()
         {
-            this.rawOutputContext.CloseTextWriter();
+            this.rawOutputContext.CloseWriter();
 
             this.SetState(BatchWriterState.OperationStreamRequested);
         }

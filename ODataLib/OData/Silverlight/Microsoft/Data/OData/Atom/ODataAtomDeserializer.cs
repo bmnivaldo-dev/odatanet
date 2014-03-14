@@ -132,7 +132,7 @@ namespace Microsoft.Data.OData.Atom
             Uri uri = new Uri(uriFromPayload, UriKind.RelativeOrAbsolute);
 
             // Try to resolve the URI using a custom URL resolver first.
-            Uri resolvedUri = this.ResolveUri(baseUri, uri);
+            Uri resolvedUri = this.AtomInputContext.ResolveUri(baseUri, uri);
             if (resolvedUri != null)
             {
                 return resolvedUri;

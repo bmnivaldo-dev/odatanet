@@ -142,5 +142,17 @@ namespace Microsoft.Data.OData
 
         /// <summary>The maximum recognized OData version by this library.</summary>
         internal const ODataVersion MaxODataVersion = ODataVersion.V3;
+
+        /// <summary>The '/' (forward slash) which is the URI segment separator.</summary>
+        internal const string UriSegmentSeparator = "/";
+
+        /// <summary>The '/' (forward slash) which is the URI segment separator.</summary>
+        internal const char UriSegmentSeparatorChar = '/';
+
+        /// <summary>The '$links' segment name for constructing association links.</summary>
+        internal const string AssociationLinkSegmentName = "$links";
+
+        /// <summary>The '$value' segment name for the default stream value.</summary>
+        internal const string DefaultStreamSegmentName = "$value";
     }
 }

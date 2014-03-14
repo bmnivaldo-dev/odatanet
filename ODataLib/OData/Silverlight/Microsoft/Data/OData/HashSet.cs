@@ -24,7 +24,7 @@ namespace Microsoft.Data.OData
     /// <summary>
     /// Simplistic implementation of HashSet for platforms where it is not available
     /// </summary>
-    /// <typeparam name="T">Element type of the hash set.</typeparam>
+    /// <typeparam name="T">The type of entries to store in the HashSet</typeparam>
     internal class HashSet<T> : IEnumerable<T>
     {
         /// <summary>
@@ -40,7 +40,7 @@ namespace Microsoft.Data.OData
         {
             this.dictionary = new Dictionary<T, bool>(equalityComparer);
         }
-
+    
         /// <summary>
         /// Constructor.
         /// </summary>

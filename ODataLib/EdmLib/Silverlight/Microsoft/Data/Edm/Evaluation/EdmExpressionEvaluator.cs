@@ -399,16 +399,14 @@ namespace Microsoft.Data.Edm.Evaluation
                             }
 
                             IEdmFunction target = targetFunctionReference.ReferencedFunction;
-                            if (!target.IsBad())
-                            {
-                                //// Static validation will have checked that the number and types of arguments are correct,
-                                //// so those checks are not performed dynamically.
 
-                                Func<IEdmValue[], IEdmValue> functionEvaluator;
-                                if (this.builtInFunctions.TryGetValue(target, out functionEvaluator))
-                                {
-                                    return functionEvaluator(arguments);
-                                }
+                            //// Static validation will have checked that the number and types of arguments are correct,
+                            //// so those checks are not performed dynamically.
+
+                            Func<IEdmValue[], IEdmValue> functionEvaluator;
+                            if (this.builtInFunctions.TryGetValue(target, out functionEvaluator))
+                            {
+                                return functionEvaluator(arguments);
                             }
 
                             if (this.lastChanceFunctionApplier != null)
@@ -503,7 +501,7 @@ namespace Microsoft.Data.Edm.Evaluation
                 case EdmExpressionKind.ValueTermReference:
                 case EdmExpressionKind.EntitySetReference:
                 case EdmExpressionKind.EnumMemberReference:
-                    throw new InvalidOperationException("Not yet implemented: evaluation of " + expression.ExpressionKind.ToString() + " expressions.");
+                    throw new InvalidOperationException(Edm.Strings.Edm_Evaluator_UnrecognizedExpressionKind(((int)expression.ExpressionKind).ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 default:
                     throw new InvalidOperationException(Edm.Strings.Edm_Evaluator_UnrecognizedExpressionKind(((int)expression.ExpressionKind).ToString(System.Globalization.CultureInfo.InvariantCulture)));
             }

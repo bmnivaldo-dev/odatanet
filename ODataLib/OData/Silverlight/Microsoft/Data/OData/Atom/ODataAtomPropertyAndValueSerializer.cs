@@ -21,10 +21,12 @@ namespace Microsoft.Data.OData.Atom
     using System.Data.Services.Common;
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
     using System.Linq;
+    using System.Xml;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -59,7 +61,7 @@ namespace Microsoft.Data.OData.Atom
             this.AssertRecursionDepthIsZero();
             this.WriteProperty(
                 property,
-                null  /* owningType */,
+                null /*owningType*/,
                 true  /* isTopLevel */,
                 false /* isWritingCollection */,
                 null  /* beforePropertyAction */,
@@ -72,11 +74,107 @@ namespace Microsoft.Data.OData.Atom
         }
 
         /// <summary>
+        /// Writes a collection of instance annotations in ATOM format.
+        /// </summary>
+        /// <param name="instanceAnnotations">Instance annotation collection to write.</param>
+        /// <param name="tracker">The tracker to track which instance annotations have been written.</param>
+        internal void WriteInstanceAnnotations(IEnumerable<AtomInstanceAnnotation> instanceAnnotations, InstanceAnnotationWriteTracker tracker)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(instanceAnnotations != null, "instanceAnnotations should not be null if we called this");
+            Debug.Assert(tracker != null, "tracker should not be null if we called this");
+
+            HashSet<string> instanceAnnotationNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var annotation in instanceAnnotations)
+            {
+                if (!instanceAnnotationNames.Add(annotation.TermName))
+                {
+                    throw new ODataException(ODataErrorStrings.JsonLightInstanceAnnotationWriter_DuplicateAnnotationNameInCollection(annotation.TermName));
+                }
+
+                if (!tracker.IsAnnotationWritten(annotation.TermName))
+                {
+                    this.WriteInstanceAnnotation(annotation);
+                    tracker.MarkAnnotationWritten(annotation.TermName);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Writes a single instance annotation in ATOM format.
+        /// </summary>
+        /// <param name="instanceAnnotation">The instance annotation to write.</param>
+        internal void WriteInstanceAnnotation(AtomInstanceAnnotation instanceAnnotation)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(instanceAnnotation != null, "instanceAnnotation != null");
+            Debug.Assert(!string.IsNullOrEmpty(instanceAnnotation.TermName), "!string.IsNullOrEmpty(instanceAnnotation.TermName)");
+
+            if (this.MessageWriterSettings.ShouldSkipAnnotation(instanceAnnotation.TermName))
+            {
+                return;
+            }
+
+            IEdmTypeReference expectedType = MetadataUtils.LookupTypeOfValueTerm(instanceAnnotation.TermName, this.Model);
+            this.WriteInstanceAnnotationStart(instanceAnnotation);
+
+            ODataPrimitiveValue primitiveValue = instanceAnnotation.Value as ODataPrimitiveValue;
+            if (primitiveValue != null)
+            {
+                this.WritePrimitiveInstanceAnnotationValue(primitiveValue, expectedType);
+            }
+            else
+            {
+                ODataComplexValue complexValue = instanceAnnotation.Value as ODataComplexValue;
+                if (complexValue != null)
+                {
+                    this.WriteComplexValue(
+                        complexValue,
+                        expectedType,
+                        /*isOpenPropertyType*/ false,
+                        /*isWritingCollection*/ false,
+                        /*beforeValueAction*/ null,
+                        /*afterValueAction*/ null,
+                        this.CreateDuplicatePropertyNamesChecker(),
+                        /*collectionValidator*/ null,
+                        /*epmValueCache*/ null,
+                        /*epmSourcePathSegment*/ null,
+                        /*projectedProperties*/ null);
+                }
+                else
+                {
+                    ODataCollectionValue collectionValue = instanceAnnotation.Value as ODataCollectionValue;
+                    if (collectionValue != null)
+                    {
+                        this.WriteCollectionValue(
+                            collectionValue,
+                            expectedType,
+                            /*isOpenPropertyType*/ false,
+                            /*isWritingCollection*/ false);
+                    }
+                    else
+                    {
+                        // Note that the ODataInstanceAnnotation constructor validates that the value is never an ODataStreamReferenceValue
+                        Debug.Assert(instanceAnnotation.Value is ODataNullValue, "instanceAnnotation.Value is ODataNullValue");
+                        if (expectedType != null && !expectedType.IsNullable)
+                        {
+                            throw new ODataException(ODataErrorStrings.ODataAtomPropertyAndValueSerializer_NullValueNotAllowedForInstanceAnnotation(instanceAnnotation.TermName, expectedType.ODataFullName()));
+                        }
+
+                        this.WriteNullAttribute();
+                    }
+                }
+            }
+
+            this.WriteInstanceAnnotationEnd();
+        }
+
+        /// <summary>
         /// Write the given collection of properties.
         /// </summary>
         /// <param name="owningType">The <see cref="IEdmStructuredType"/> of the entry (or null if not metadata is available).</param>
         /// <param name="cachedProperties">Collection of cached properties for the entry.</param>
-        /// <param name="isWritingCollection">true if we are writing a collection instead of an entry.</param>
+        /// <param name="isWritingCollection">true if we are writing a top level collection instead of an entry.</param>
         /// <param name="beforePropertiesAction">Action which is called before the properties are written, if there are any property.</param>
         /// <param name="afterPropertiesAction">Action which is called after the properties are written, if there are any property.</param>
         /// <param name="duplicatePropertyNamesChecker">The checker instance for duplicate property names.</param>
@@ -108,7 +206,7 @@ namespace Microsoft.Data.OData.Atom
                 propertyWritten |= this.WriteProperty(
                     property,
                     owningType,
-                    false,
+                    /*isTopLevel*/false,
                     isWritingCollection,
                     propertyWritten ? null : beforePropertiesAction,
                     epmValueCache,
@@ -131,10 +229,12 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="value">The value to write.</param>
         /// <param name="collectionValidator">The collection validator instance.</param>
         /// <param name="expectedTypeReference">The expected type of the primitive value.</param>
+        /// <param name="typeNameAnnotation">The optional type name annotation provided by the user on the OM for this primitive value. The annotation value will override whatever type name is being written.</param>
         internal void WritePrimitiveValue(
             object value,
             CollectionWithoutExpectedTypeValidator collectionValidator,
-            IEdmTypeReference expectedTypeReference)
+            IEdmTypeReference expectedTypeReference,
+            SerializationTypeNameAnnotation typeNameAnnotation)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(value != null, "value != null");
@@ -142,18 +242,12 @@ namespace Microsoft.Data.OData.Atom
             IEdmPrimitiveTypeReference primitiveTypeReference = EdmLibraryExtensions.GetPrimitiveTypeReference(value.GetType());
             if (primitiveTypeReference == null)
             {
-                throw new ODataException(o.Strings.ValidationUtils_UnsupportedPrimitiveType(value.GetType().FullName));
+                throw new ODataException(ODataErrorStrings.ValidationUtils_UnsupportedPrimitiveType(value.GetType().FullName));
             }
 
-            string typeName = primitiveTypeReference.FullName();
             if (collectionValidator != null)
             {
-                collectionValidator.ValidateCollectionItem(typeName, EdmTypeKind.Primitive);
-
-                if (string.CompareOrdinal(collectionValidator.ItemTypeNameFromCollection, typeName) == 0)
-                {
-                    typeName = null;
-                }
+                collectionValidator.ValidateCollectionItem(primitiveTypeReference.FullName(), EdmTypeKind.Primitive);
             }
 
             if (expectedTypeReference != null)
@@ -161,7 +255,11 @@ namespace Microsoft.Data.OData.Atom
                 ValidationUtils.ValidateIsExpectedPrimitiveType(value, primitiveTypeReference, expectedTypeReference);
             }
 
-            if (typeName != null && typeName != Metadata.EdmConstants.EdmStringTypeName)
+            string collectionItemTypeName;
+            string typeName = this.AtomOutputContext.TypeNameOracle.GetValueTypeNameForWriting(value, primitiveTypeReference, typeNameAnnotation, collectionValidator, out collectionItemTypeName);
+            Debug.Assert(collectionItemTypeName == null, "collectionItemTypeName == null");
+
+            if (typeName != null && typeName != EdmConstants.EdmStringTypeName)
             {
                 this.WritePropertyTypeAttribute(typeName);
             }
@@ -212,24 +310,11 @@ namespace Microsoft.Data.OData.Atom
 
             // resolve the type name to the type; if no type name is specified we will use the 
             // type inferred from metadata
-            IEdmComplexTypeReference complexTypeReference =
-                WriterValidationUtils.ResolveTypeNameForWriting(this.Model, metadataTypeReference, ref typeName, EdmTypeKind.Complex, isOpenPropertyType).AsComplexOrNull();
+            IEdmComplexTypeReference complexTypeReference = TypeNameOracle.ResolveAndValidateTypeNameForValue(this.Model, metadataTypeReference, complexValue, isOpenPropertyType).AsComplexOrNull();
 
-            // If the type is the same as the one specified by the parent collection, omit the type name, since it's not needed.
-            if (typeName != null && collectionValidator != null)
-            {
-                string expectedItemTypeName = collectionValidator.ItemTypeNameFromCollection;
-                if (string.CompareOrdinal(expectedItemTypeName, typeName) == 0)
-                {
-                    typeName = null;
-                }
-            }
-
-            SerializationTypeNameAnnotation serializationTypeNameAnnotation = complexValue.GetAnnotation<SerializationTypeNameAnnotation>();
-            if (serializationTypeNameAnnotation != null)
-            {
-                typeName = serializationTypeNameAnnotation.TypeName;
-            }
+            string collectionItemTypeName;
+            typeName = this.AtomOutputContext.TypeNameOracle.GetValueTypeNameForWriting(complexValue, complexTypeReference, complexValue.GetAnnotation<SerializationTypeNameAnnotation>(), collectionValidator, out collectionItemTypeName);
+            Debug.Assert(collectionItemTypeName == null, "collectionItemTypeName == null");
 
             Action beforeValueCallbackWithTypeName = beforeValueAction;
             if (typeName != null)
@@ -258,7 +343,7 @@ namespace Microsoft.Data.OData.Atom
             //       that will end up in the content eventually.
             if (this.MessageWriterSettings.WriterBehavior != null &&
                 this.MessageWriterSettings.WriterBehavior.UseV1ProviderBehavior &&
-                !object.ReferenceEquals(projectedProperties, ProjectedPropertiesAnnotation.EmptyProjectedPropertiesMarker))
+                !object.ReferenceEquals(projectedProperties, ProjectedPropertiesAnnotation.EmptyProjectedPropertiesInstance))
             {
                 IEdmComplexType complexType = (IEdmComplexType)complexTypeReference.Definition;
                 CachedPrimitiveKeepInContentAnnotation keepInContentCache = this.Model.EpmCachedKeepPrimitiveInContent(complexType);
@@ -317,9 +402,9 @@ namespace Microsoft.Data.OData.Atom
         /// Write the items of a collection in ATOM format.
         /// </summary>
         /// <param name="collectionValue">The collection value to write.</param>
-        /// <param name="propertyTypeReference">The type reference of the collection (or null if not metadata is available).</param>
+        /// <param name="propertyTypeReference">The type reference of the collection value (or null if not metadata is available).</param>
         /// <param name="isOpenPropertyType">true if the type name belongs to an open property.</param>
-        /// <param name="isWritingCollection">true if we are writing a collection instead of an entry.</param>
+        /// <param name="isWritingCollection">true if we are writing a top-level collection instead of an entry.</param>
         private void WriteCollectionValue(
             ODataCollectionValue collectionValue,
             IEdmTypeReference propertyTypeReference,
@@ -330,24 +415,12 @@ namespace Microsoft.Data.OData.Atom
 
             this.IncreaseRecursionDepth();
 
-            string typeName = collectionValue.TypeName;
-
             // resolve the type name to the type; if no type name is specified we will use the 
             // type inferred from metadata
-            IEdmCollectionTypeReference collectionTypeReference =
-                (IEdmCollectionTypeReference)WriterValidationUtils.ResolveTypeNameForWriting(this.Model, propertyTypeReference, ref typeName, EdmTypeKind.Collection, isOpenPropertyType);
+            IEdmCollectionTypeReference collectionTypeReference = (IEdmCollectionTypeReference)TypeNameOracle.ResolveAndValidateTypeNameForValue(this.Model, propertyTypeReference, collectionValue, isOpenPropertyType);
 
-            string collectionItemTypeName = null;
-            if (typeName != null)
-            {
-                collectionItemTypeName = ValidationUtils.ValidateCollectionTypeName(typeName);
-            }
-
-            SerializationTypeNameAnnotation serializationTypeNameAnnotation = collectionValue.GetAnnotation<SerializationTypeNameAnnotation>();
-            if (serializationTypeNameAnnotation != null)
-            {
-                typeName = serializationTypeNameAnnotation.TypeName;
-            }
+            string collectionItemTypeName;
+            string typeName = this.AtomOutputContext.TypeNameOracle.GetValueTypeNameForWriting(collectionValue, collectionTypeReference, collectionValue.GetAnnotation<SerializationTypeNameAnnotation>(), /*collectionValidator*/ null, out collectionItemTypeName);
 
             if (typeName != null)
             {
@@ -395,7 +468,8 @@ namespace Microsoft.Data.OData.Atom
                         Debug.Assert(!(item is ODataCollectionValue), "!(item is ODataCollectionValue)");
                         Debug.Assert(!(item is ODataStreamReferenceValue), "!(item is ODataStreamReferenceValue)");
 
-                        this.WritePrimitiveValue(item, collectionValidator, expectedItemTypeReference);
+                        // Note: Currently there is no way for a user to control primitive type information when the primitive values are part of a collection.
+                        this.WritePrimitiveValue(item, collectionValidator, expectedItemTypeReference, /*serializationTypeNameAnnotation*/ null);
                     }
 
                     this.XmlWriter.WriteEndElement();
@@ -406,12 +480,40 @@ namespace Microsoft.Data.OData.Atom
         }
 
         /// <summary>
+        /// Writes the value of a primitive instance annotation.
+        /// </summary>
+        /// <param name="primitiveValue">The primitive value to write.</param>
+        /// <param name="expectedTypeReference">The expected type of the annotation from the metadata.</param>
+        private void WritePrimitiveInstanceAnnotationValue(ODataPrimitiveValue primitiveValue, IEdmTypeReference expectedTypeReference)
+        {
+            object clrValue = primitiveValue.Value;
+            IEdmPrimitiveTypeReference primitiveTypeReference = EdmLibraryExtensions.GetPrimitiveTypeReference(clrValue.GetType());
+            string attributeValueNotationName = AtomInstanceAnnotation.LookupAttributeValueNotationNameByEdmTypeKind(primitiveTypeReference.PrimitiveKind());
+
+            // Some primitive values can be specified more concisely via an attribute rather than in the content of the xml element. This is called "attribute value notation".
+            // If we're writing a type that supports this, then we always prefer attribute value notation over writing the value in the element content.
+            if (attributeValueNotationName != null)
+            {
+                if (expectedTypeReference != null)
+                {
+                    ValidationUtils.ValidateIsExpectedPrimitiveType(primitiveValue.Value, primitiveTypeReference, expectedTypeReference);
+                }
+
+                this.XmlWriter.WriteAttributeString(attributeValueNotationName, AtomValueUtils.ConvertPrimitiveToString(clrValue));
+            }
+            else
+            {
+                this.WritePrimitiveValue(clrValue, /*collectionValidator*/ null, expectedTypeReference, primitiveValue.GetAnnotation<SerializationTypeNameAnnotation>());
+            }
+        }
+
+        /// <summary>
         /// Writes a single property in ATOM format.
         /// </summary>
         /// <param name="property">The property to write out.</param>
-        /// <param name="owningType">The type owning the property (or null if no metadata is available).</param>
+        /// <param name="owningType">The owning type for the <paramref name="property"/> or null if no metadata is available.</param>
         /// <param name="isTopLevel">true if writing a top-level property payload; otherwise false.</param>
-        /// <param name="isWritingCollection">true if we are writing a collection instead of an entry.</param>
+        /// <param name="isWritingCollection">true if we are writing a top-level collection instead of an entry.</param>
         /// <param name="beforePropertyAction">Action which is called before the property is written, if it's going to be written.</param>
         /// <param name="epmValueCache">Cache of values used in EPM so that we avoid multiple enumerations of properties/items. (can be null)</param>
         /// <param name="epmParentSourcePathSegment">The EPM source path segment which points to the property which sub-property we're writing. (can be null)</param>
@@ -452,7 +554,7 @@ namespace Microsoft.Data.OData.Atom
                 if (epmSourcePathSegment != null && complexValue != null)
                 {
                     Debug.Assert(!projectedProperties.IsPropertyProjected(propertyName), "ShouldWritePropertyInContent must not return false for a projected complex property.");
-                    complexValueProjectedProperties = ProjectedPropertiesAnnotation.EmptyProjectedPropertiesMarker;
+                    complexValueProjectedProperties = ProjectedPropertiesAnnotation.EmptyProjectedPropertiesInstance;
                 }
                 else
                 {
@@ -460,19 +562,20 @@ namespace Microsoft.Data.OData.Atom
                 }
             }
 
-            WriterValidationUtils.ValidateProperty(property);
+            WriterValidationUtils.ValidatePropertyName(propertyName);
             duplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(property);
             IEdmProperty edmProperty = WriterValidationUtils.ValidatePropertyDefined(propertyName, owningType);
-
+            IEdmTypeReference propertyTypeReference = edmProperty == null ? null : edmProperty.Type;
+            
             if (value is ODataStreamReferenceValue)
             {
-                throw new ODataException(o.Strings.ODataWriter_StreamPropertiesMustBePropertiesOfODataEntry(propertyName));
+                throw new ODataException(ODataErrorStrings.ODataWriter_StreamPropertiesMustBePropertiesOfODataEntry(propertyName));
             }
 
             // If the property is of Geography or Geometry type or the value is of Geography or Geometry type
             // make sure to check that the version is 3.0 or above.
-            if ((edmProperty != null && edmProperty.Type.IsSpatial()) ||
-                (edmProperty == null && value is System.Spatial.ISpatial))
+            if ((propertyTypeReference != null && propertyTypeReference.IsSpatial()) ||
+                (propertyTypeReference == null && value is System.Spatial.ISpatial))
             {
                 ODataVersionChecker.CheckSpatialValue(this.Version);
             }
@@ -480,77 +583,143 @@ namespace Microsoft.Data.OData.Atom
             // Null property value.
             if (value == null)
             {
-                this.WriteNullPropertyValue(edmProperty, propertyName, isTopLevel, isWritingCollection, beforePropertyAction);
+                this.WriteNullPropertyValue(propertyTypeReference, propertyName, isTopLevel, isWritingCollection, beforePropertyAction);
                 return true;
             }
 
-            bool isOpenPropertyType = owningType != null && owningType.IsOpen && edmProperty == null;
+            bool isOpenPropertyType = owningType != null && owningType.IsOpen && propertyTypeReference == null;
             if (isOpenPropertyType)
             {
                 ValidationUtils.ValidateOpenPropertyValue(propertyName, value);
             }
 
-            IEdmTypeReference propertyTypeReference = edmProperty == null ? null : edmProperty.Type;
             if (complexValue != null)
             {
-                // Complex properties are written recursively.
-                DuplicatePropertyNamesChecker complexValuePropertyNamesChecker = this.CreateDuplicatePropertyNamesChecker();
-                if (isTopLevel)
-                {
-                    // Top-level property must always write the property element
-                    Debug.Assert(complexValueProjectedProperties == null, "complexValueProjectedProperties == null");
-                    this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel);
-                    this.AssertRecursionDepthIsZero();
-                    this.WriteComplexValue(
-                        complexValue,
-                        propertyTypeReference,
-                        isOpenPropertyType,
-                        isWritingCollection,
-                        null  /* beforeValueAction */,
-                        null  /* afterValueAction */,
-                        complexValuePropertyNamesChecker,
-                        null /* collectionValidator */,
-                        epmValueCache,
-                        epmSourcePathSegment,
-                        null  /* projectedProperties */);
-                    this.AssertRecursionDepthIsZero();
-                    this.WritePropertyEnd();
-                    return true;
-                }
-
-                return this.WriteComplexValue(
-                    complexValue,
-                    propertyTypeReference,
-                    isOpenPropertyType,
-                    isWritingCollection,
-                    () => this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel),
-                    () => this.WritePropertyEnd(),
-                    complexValuePropertyNamesChecker,
-                    null /* collectionValidator */,
-                    epmValueCache,
-                    epmSourcePathSegment,
+                return this.WriteComplexValueProperty(
+                    complexValue, 
+                    propertyName, 
+                    isTopLevel, 
+                    isWritingCollection, 
+                    beforePropertyAction, 
+                    epmValueCache, 
+                    propertyTypeReference, 
+                    isOpenPropertyType, 
+                    epmSourcePathSegment, 
                     complexValueProjectedProperties);
             }
 
             ODataCollectionValue collectionValue = value as ODataCollectionValue;
             if (collectionValue != null)
             {
-                ODataVersionChecker.CheckCollectionValueProperties(this.Version, propertyName);
+                this.WriteCollectionValueProperty(
+                    collectionValue, 
+                    propertyName, 
+                    isTopLevel, 
+                    isWritingCollection, 
+                    beforePropertyAction, 
+                    propertyTypeReference, 
+                    isOpenPropertyType);
 
-                this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel);
-                this.WriteCollectionValue(
-                    collectionValue,
-                    propertyTypeReference,
-                    isOpenPropertyType,
-                    isWritingCollection);
+                return true;
+            }
+
+            // If the value isn't one of the value types tested for already, it must be a non-null primitive.
+            this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel);
+            SerializationTypeNameAnnotation serializationTypeNameAnnotation = property.ODataValue.GetAnnotation<SerializationTypeNameAnnotation>();
+            this.WritePrimitiveValue(value, /*collectionValidator*/ null, propertyTypeReference, serializationTypeNameAnnotation);
+            this.WritePropertyEnd();
+            return true;
+        }
+
+        /// <summary>
+        /// Writes a property with a complex value in ATOM format.
+        /// </summary>
+        /// <param name="complexValue">The complex value to write.</param>
+        /// <param name="propertyName">The name of the property being written.</param>
+        /// <param name="isTopLevel">true if writing a top-level property payload; otherwise false.</param>
+        /// <param name="isWritingCollection">true if we are writing a top-level collection instead of an entry.</param>
+        /// <param name="beforeValueAction">Action called before the complex value is written, if it's actually written.</param>
+        /// <param name="epmValueCache">Cache of values used in EPM so that we avoid multiple enumerations of properties/items. (can be null)</param>
+        /// <param name="propertyTypeReference">The type information for the property being written.</param>
+        /// <param name="isOpenPropertyType">true if the type name belongs to an open property.</param>
+        /// <param name="epmSourcePathSegment">The EPM source path segment which points to the property we're writing. (can be null)</param>
+        /// <param name="complexValueProjectedProperties">Set of projected properties, or null if all properties should be written.</param>
+        /// <returns>true if anything was written, false otherwise.</returns>
+        private bool WriteComplexValueProperty(
+            ODataComplexValue complexValue, 
+            string propertyName, 
+            bool isTopLevel, 
+            bool isWritingCollection,
+            Action beforeValueAction, 
+            EpmValueCache epmValueCache, 
+            IEdmTypeReference propertyTypeReference, 
+            bool isOpenPropertyType, 
+            EpmSourcePathSegment epmSourcePathSegment, 
+            ProjectedPropertiesAnnotation complexValueProjectedProperties)
+        {
+            // Complex properties are written recursively.
+            DuplicatePropertyNamesChecker complexValuePropertyNamesChecker = this.CreateDuplicatePropertyNamesChecker();
+            if (isTopLevel)
+            {
+                // Top-level property must always write the property element
+                Debug.Assert(complexValueProjectedProperties == null, "complexValueProjectedProperties == null");
+                this.WritePropertyStart(beforeValueAction, propertyName, isWritingCollection, /*isTopLevel*/ true);
+                this.AssertRecursionDepthIsZero();
+                this.WriteComplexValue(
+                    complexValue, 
+                    propertyTypeReference, 
+                    isOpenPropertyType, 
+                    isWritingCollection, 
+                    null /* beforeValueAction */, 
+                    null /* afterValueAction */, 
+                    complexValuePropertyNamesChecker, 
+                    null /* collectionValidator */, 
+                    epmValueCache, 
+                    epmSourcePathSegment, 
+                    null /* projectedProperties */);
+                this.AssertRecursionDepthIsZero();
                 this.WritePropertyEnd();
                 return true;
             }
 
-            this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel);
-            this.WritePrimitiveValue(value, /*collectionValidator*/ null, propertyTypeReference);
+            return this.WriteComplexValue(
+                complexValue, 
+                propertyTypeReference, 
+                isOpenPropertyType, 
+                isWritingCollection, 
+                () => this.WritePropertyStart(beforeValueAction, propertyName, isWritingCollection, /*isTopLevel*/ false),
+                this.WritePropertyEnd, 
+                complexValuePropertyNamesChecker, 
+                null /* collectionValidator */, 
+                epmValueCache, 
+                epmSourcePathSegment, 
+                complexValueProjectedProperties);
+        }
+
+        /// <summary>
+        /// Writes a property with a collection value in ATOM format.
+        /// </summary>
+        /// <param name="collectionValue">The collection value to write.</param>
+        /// <param name="propertyName">The name of the property being written.</param>
+        /// <param name="isTopLevel">true if writing a top-level property payload; otherwise false.</param>
+        /// <param name="isWritingTopLevelCollection">true if writing a top-level collection payload instead of an entry.</param>
+        /// <param name="beforePropertyAction">Action which is called before the property is written, if it's going to be written.</param>
+        /// <param name="propertyTypeReference">The type reference of the collection value (or null if no metadata is available).</param>
+        /// <param name="isOpenPropertyType">true if this property is undeclared and the owning type is open.</param>
+        private void WriteCollectionValueProperty(
+            ODataCollectionValue collectionValue, 
+            string propertyName, 
+            bool isTopLevel, 
+            bool isWritingTopLevelCollection, 
+            Action beforePropertyAction, 
+            IEdmTypeReference propertyTypeReference, 
+            bool isOpenPropertyType)
+        {
+            ODataVersionChecker.CheckCollectionValueProperties(this.Version, propertyName);
+
+            this.WritePropertyStart(beforePropertyAction, propertyName, isWritingTopLevelCollection, isTopLevel);
+            this.WriteCollectionValue(collectionValue, propertyTypeReference, isOpenPropertyType, isWritingTopLevelCollection);
             this.WritePropertyEnd();
-            return true;
         }
 
         /// <summary>
@@ -621,33 +790,33 @@ namespace Microsoft.Data.OData.Atom
         /// <summary>
         /// Writes a null property value in Atom format.
         /// </summary>
-        /// <param name="edmProperty">The property to write out.</param>
+        /// <param name="propertyTypeReference">The property type or null if we don't have any.</param>
         /// <param name="propertyName">The name of the property to write out.</param>
         /// <param name="isTopLevel">true if writing a top-level property payload; otherwise false.</param>
         /// <param name="isWritingCollection">true if we are writing a collection instead of an entry.</param>
         /// <param name="beforePropertyAction">Action which is called before the property is written, if it's going to be written.</param>
         private void WriteNullPropertyValue(
-            IEdmProperty edmProperty,
+            IEdmTypeReference propertyTypeReference,
             string propertyName,
             bool isTopLevel,
             bool isWritingCollection,
             Action beforePropertyAction)
         {
-            WriterValidationUtils.ValidateNullPropertyValue(edmProperty, this.MessageWriterSettings.WriterBehavior, this.Model);
+            WriterValidationUtils.ValidateNullPropertyValue(propertyTypeReference, propertyName, this.MessageWriterSettings.WriterBehavior, this.Model);
 
             // <d:PropertyName
             this.WritePropertyStart(beforePropertyAction, propertyName, isWritingCollection, isTopLevel);
 
             // The default behavior is to not write type name for null values.
-            if (edmProperty != null && !this.UseDefaultFormatBehavior)
+            if (propertyTypeReference != null && !this.UseDefaultFormatBehavior)
             {
-                string typeName = edmProperty.Type.ODataFullName();
+                string typeName = propertyTypeReference.ODataFullName();
 
                 if (typeName != Metadata.EdmConstants.EdmStringTypeName)
                 {
                     // For WCF DS Client we write the type name on null values only for primitive types
                     // For WCF DS Server we write the type name on null values always
-                    if (edmProperty.Type.IsODataPrimitiveTypeKind() || this.UseServerFormatBehavior)
+                    if (propertyTypeReference.IsODataPrimitiveTypeKind() || this.UseServerFormatBehavior)
                     {
                         // m:type = 'type name'
                         this.WritePropertyTypeAttribute(typeName);
@@ -684,11 +853,16 @@ namespace Microsoft.Data.OData.Atom
 
             if (isTopLevel)
             {
-                this.WriteDefaultNamespaceAttributes(
-                    DefaultNamespaceFlags.OData | 
-                    DefaultNamespaceFlags.ODataMetadata |
-                    DefaultNamespaceFlags.Gml |
-                    DefaultNamespaceFlags.GeoRss);
+                DefaultNamespaceFlags namespaces = DefaultNamespaceFlags.ODataMetadata | DefaultNamespaceFlags.Gml | DefaultNamespaceFlags.GeoRss;
+                if (!this.MessageWriterSettings.AlwaysUseDefaultXmlNamespaceForRootElement)
+                {
+                    // DEVNOTE: no need to include the OData namespace here, because we already defined it above.
+                    // However, the order will change if we leave it to XmlWriter to add it. So, if the knob hasn't been flipped,
+                    // manually add it.
+                    namespaces |= DefaultNamespaceFlags.OData;
+                }
+
+                this.WriteDefaultNamespaceAttributes(namespaces);
             }
         }
 
@@ -698,6 +872,34 @@ namespace Microsoft.Data.OData.Atom
         private void WritePropertyEnd()
         {
             // </d:propertyname>
+            this.XmlWriter.WriteEndElement();
+        }
+
+        /// <summary>
+        /// Writes the instance annotation start element.
+        /// </summary>
+        /// <param name="instanceAnnotation">The the instance annotation to write.</param>
+        private void WriteInstanceAnnotationStart(AtomInstanceAnnotation instanceAnnotation)
+        {
+            // <m:annotation>
+            this.XmlWriter.WriteStartElement(AtomConstants.ODataAnnotationElementName, AtomConstants.ODataMetadataNamespace);
+
+            // <m:annotation term="instanceAnnotation.TermName">
+            this.XmlWriter.WriteAttributeString(AtomConstants.ODataAnnotationTermAttribute, string.Empty, instanceAnnotation.TermName);
+
+            if (!string.IsNullOrEmpty(instanceAnnotation.Target))
+            {
+                // <m:annotation term="termName" target="instanceAnnotation.Target">
+                this.XmlWriter.WriteAttributeString(AtomConstants.ODataAnnotationTargetAttribute, string.Empty, instanceAnnotation.Target);
+            }
+        }
+
+        /// <summary>
+        /// Writes the instance annotation end element.
+        /// </summary>
+        private void WriteInstanceAnnotationEnd()
+        {
+            // </m:annotation>
             this.XmlWriter.WriteEndElement();
         }
 

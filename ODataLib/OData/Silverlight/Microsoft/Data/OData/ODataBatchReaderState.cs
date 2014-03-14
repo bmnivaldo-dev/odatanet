@@ -14,9 +14,7 @@
 
 namespace Microsoft.Data.OData
 {
-    /// <summary>
-    /// Enumeration with all the states the batch reader can be in.
-    /// </summary>
+    /// <summary>Enumeration with all the states the batch reader can be in.</summary>
     public enum ODataBatchReaderState
     {
         /// <summary>The state the batch reader is in after having been created.</summary>

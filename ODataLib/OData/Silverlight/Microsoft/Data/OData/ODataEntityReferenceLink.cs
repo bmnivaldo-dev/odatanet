@@ -26,13 +26,35 @@ namespace Microsoft.Data.OData
     public sealed class ODataEntityReferenceLink : ODataItem
     {
         /// <summary>
-        /// URI representing the Unified Resource Locator (Url) of the referenced entity.
+        /// Provides additional serialization information to the <see cref="ODataMessageWriter"/> for this <see cref="ODataEntityReferenceLink"/>.
         /// </summary>
+        private ODataEntityReferenceLinkSerializationInfo serializationInfo;
+
+        /// <summary>Gets or sets the URI representing the URL of the referenced entity.</summary>
+        /// <returns>The URI representing the URL of the referenced entity.</returns>
         /// <remarks>This URL should be usable to retrieve or modify the referenced entity.</remarks>
         public Uri Url
         {
             get;
             set;
+        }
+        
+        /// <summary>
+        /// Provides additional serialization information to the <see cref="ODataMessageWriter"/> for this <see cref="ODataEntityReferenceLink"/>.
+        /// </summary>
+        internal ODataEntityReferenceLinkSerializationInfo SerializationInfo
+        {
+            get
+            {
+                DebugUtils.CheckNoExternalCallers();
+                return this.serializationInfo;
+            }
+
+            set
+            {
+                DebugUtils.CheckNoExternalCallers();
+                this.serializationInfo = ODataEntityReferenceLinkSerializationInfo.Validate(value);
+            }
         }
     }
 }

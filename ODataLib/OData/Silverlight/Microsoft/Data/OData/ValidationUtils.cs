@@ -22,6 +22,7 @@ namespace Microsoft.Data.OData
     using System.Linq;
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Csdl;
+    using Microsoft.Data.OData.JsonLight;
     using Microsoft.Data.OData.Metadata;
     #endregion Namespaces
 
@@ -59,52 +60,6 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Validates a type name to ensure that it's not an empty string and resolves it against the provided <paramref name="model"/>.
-        /// </summary>
-        /// <param name="model">The model to use.</param>
-        /// <param name="typeName">The type name to validate.</param>
-        /// <returns>The type with the given name and kind if a user model was available, otherwise null.</returns>
-        internal static IEdmType ValidateTypeName(IEdmModel model, string typeName)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(model != null, "model != null");
-            Debug.Assert(typeName != null, "typeName != null");
-
-            if (typeName.Length == 0)
-            {
-                throw new ODataException(Strings.ValidationUtils_TypeNameMustNotBeEmpty);
-            }
-
-            // If we do have metadata, lookup the type and translate it to a type.
-            IEdmType type = MetadataUtils.ResolveTypeNameForWrite(model, typeName);
-            if (model.IsUserModel() && type == null)
-            {
-                throw new ODataException(Strings.ValidationUtils_UnrecognizedTypeName(typeName));
-            }
-
-            return type;
-        }
-
-        /// <summary>
-        /// Validates an entity type name to ensure that it's not an empty string and resolves it if metadata is available.
-        /// </summary>
-        /// <param name="model">The model to use or null if no metadata is available.</param>
-        /// <param name="typeName">The type name to validate.</param>
-        /// <returns>The type with the given name and kind if the metadata was available, otherwise null.</returns>
-        internal static IEdmEntityType ValidateEntityTypeName(IEdmModel model, string typeName)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            IEdmType edmType = ValidateTypeName(model, typeName);
-
-            if (edmType != null)
-            {
-                ValidateTypeKind(edmType, EdmTypeKind.Entity);
-            }
-
-            return (IEdmEntityType)edmType;
-        }
-
-        /// <summary>
         /// Validates a type kind for a value type.
         /// </summary>
         /// <param name="typeKind">The type kind.</param>
@@ -118,29 +73,6 @@ namespace Microsoft.Data.OData
             {
                 throw new ODataException(Strings.ValidationUtils_IncorrectValueTypeKind(typeName, typeKind.ToString()));
             }
-        }
-
-        /// <summary>
-        /// Validates a type name to ensure that it's not an empty string and resolves it if metadata is available
-        /// and checks that it is a value type (non-Entity).
-        /// </summary>
-        /// <param name="model">The model to use.</param>
-        /// <param name="typeName">The type name to validate.</param>
-        /// <param name="typeKind">The expected type kind for the given type name.</param>
-        /// <returns>The  type with the given name if the metadata was available, otherwise null.</returns>
-        internal static IEdmType ValidateValueTypeName(IEdmModel model, string typeName, EdmTypeKind typeKind)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(model != null, "model != null");
-
-            IEdmType type = ValidateTypeName(model, typeName);
-
-            if (type != null)
-            {
-                ValidateTypeKind(type, typeKind);
-            }
-
-            return type;
         }
 
         /// <summary>
@@ -192,7 +124,7 @@ namespace Microsoft.Data.OData
 
             IEdmCollectionTypeReference collectionTypeReference = typeReference.AsCollectionOrNull();
 
-            if (collectionTypeReference != null && !typeReference.IsNonEntityODataCollectionTypeKind())
+            if (collectionTypeReference != null && !typeReference.IsNonEntityCollectionType())
             {
                 throw new ODataException(Strings.ValidationUtils_InvalidCollectionTypeReference(typeReference.TypeKind()));
             }
@@ -352,10 +284,10 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
-        /// Validates an <see cref="ODataOperation"/> to ensure all required information is specified and valid.
+        /// Validates an <see cref="ODataOperation"/> to ensure its metadata is specified and valid.
         /// </summary>
         /// <param name="operation">The operation to validate.</param>
-        internal static void ValidateOperation(ODataOperation operation)
+        internal static void ValidateOperationMetadataNotNull(ODataOperation operation)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(operation != null, "operation != null");
@@ -365,6 +297,16 @@ namespace Microsoft.Data.OData
             {
                 throw new ODataException(Strings.ValidationUtils_ActionsAndFunctionsMustSpecifyMetadata(operation.GetType().Name));
             }
+        }
+
+        /// <summary>
+        /// Validates an <see cref="ODataOperation"/> to ensure its target is specified and valid.
+        /// </summary>
+        /// <param name="operation">The operation to validate.</param>
+        internal static void ValidateOperationTargetNotNull(ODataOperation operation)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(operation != null, "operation != null");
 
             // ODataOperation must have a Target property.
             if (operation.Target == null)
@@ -381,7 +323,7 @@ namespace Microsoft.Data.OData
         /// <param name="model">Model containing the entity type.</param>
         /// <param name="validateMediaResource">true if the validation of the default MediaResource should be done; false otherwise.</param>
         /// <remarks>If the <paramref name="entityType"/> is available only entry-level tests are performed, properties and such are not validated.</remarks>
-        internal static void ValidateEntryMetadata(ODataEntry entry, IEdmEntityType entityType, IEdmModel model, bool validateMediaResource)
+        internal static void ValidateEntryMetadataResource(ODataEntry entry, IEdmEntityType entityType, IEdmModel model, bool validateMediaResource)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(entry != null, "entry != null");
@@ -434,7 +376,7 @@ namespace Microsoft.Data.OData
         /// Validates that a given primitive value is of the expected (primitive) type.
         /// </summary>
         /// <param name="value">The value to check.</param>
-        /// <param name="valuePrimitiveTypeReference">The primtive type reference for the value - some callers have this already, so we save the lookup here.</param>
+        /// <param name="valuePrimitiveTypeReference">The primitive type reference for the value - some callers have this already, so we save the lookup here.</param>
         /// <param name="expectedTypeReference">The expected type for the value.</param>
         /// <remarks>
         /// Some callers have the primitive type reference already resolved (from the value type)
@@ -444,8 +386,6 @@ namespace Microsoft.Data.OData
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(value != null, "value != null");
-            Debug.Assert(valuePrimitiveTypeReference != null, "valuePrimitiveTypeReference != null");
-            Debug.Assert(valuePrimitiveTypeReference.IsEquivalentTo(EdmLibraryExtensions.GetPrimitiveTypeReference(value.GetType())), "The value and valuePrimitiveTypeReference don't match.");
             Debug.Assert(expectedTypeReference != null, "expectedTypeReference != null");
 
             if (valuePrimitiveTypeReference == null)
@@ -453,6 +393,7 @@ namespace Microsoft.Data.OData
                 throw new ODataException(Strings.ValidationUtils_UnsupportedPrimitiveType(value.GetType().FullName));
             }
 
+            Debug.Assert(valuePrimitiveTypeReference.IsEquivalentTo(EdmLibraryExtensions.GetPrimitiveTypeReference(value.GetType())), "The value and valuePrimitiveTypeReference don't match.");
             if (!expectedTypeReference.IsODataPrimitiveTypeKind())
             {
                 // non-primitive type found for primitive value.
@@ -531,20 +472,6 @@ namespace Microsoft.Data.OData
             {
                 throw new ODataException(Strings.ValidationUtils_ResourceCollectionUrlMustNotBeNull);
             }
-        }
-
-        /// <summary>
-        /// Validates that the specified type is of the requested kind.
-        /// </summary>
-        /// <param name="actualType">The type to validate.</param>
-        /// <param name="expectedTypeKind">The type kind from the value.</param>
-        /// <remarks>This override of the method will not create the type name unless it fails.</remarks>
-        internal static void ValidateTypeKind(IEdmType actualType, EdmTypeKind expectedTypeKind)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(actualType != null, "actualType != null");
-
-            ValidationUtils.ValidateTypeKind(actualType.TypeKind, expectedTypeKind, actualType.ODataFullName());
         }
 
         /// <summary>

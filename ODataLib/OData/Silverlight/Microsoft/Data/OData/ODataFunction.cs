@@ -18,10 +18,8 @@ namespace Microsoft.Data.OData
     using System.Diagnostics;
     #endregion Namespaces
 
-    /// <summary>
-    /// Represents a function.
-    /// </summary>
-    [DebuggerDisplay("{Relation}")]
+    /// <summary>Represents an OData function.</summary>
+    [DebuggerDisplay("{Metadata}")]
     public sealed class ODataFunction : ODataOperation
     {
     }

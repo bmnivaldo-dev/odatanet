@@ -19,7 +19,7 @@ namespace Microsoft.Data.OData
 namespace System.Data.Services.Client
 #endif
 {
-    #region Namespaces
+#region Namespaces
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
@@ -35,7 +35,7 @@ namespace System.Data.Services.Client
     /// </summary>
     internal static class TaskUtils
     {
-        #region Completed task
+#region Completed task
         /// <summary>
         /// Already completed task.
         /// </summary>
@@ -48,8 +48,9 @@ namespace System.Data.Services.Client
         {
             get
             {
+#if ODATALIB
                 DebugUtils.CheckNoExternalCallers();
-
+#endif
                 // Note that in case of two threads competing here we would create two completed tasks, but only one 
                 // will be stored in the static variable. In any case, they are identical for all other purposes, 
                 // so it doesn't matter which one wins
@@ -74,7 +75,9 @@ namespace System.Data.Services.Client
         /// <returns>An already completed task with the specified result.</returns>
         internal static Task<T> GetCompletedTask<T>(T value)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             TaskCompletionSource<T> taskCompletionSource = new TaskCompletionSource<T>();
             taskCompletionSource.SetResult(value);
@@ -82,7 +85,7 @@ namespace System.Data.Services.Client
         }
         #endregion
 
-        #region Faulted task
+#region Faulted task
         /// <summary>
         /// Returns an already completed task instance with the specified error.
         /// </summary>
@@ -90,7 +93,9 @@ namespace System.Data.Services.Client
         /// <returns>An already completed task with the specified exception.</returns>
         internal static Task GetFaultedTask(Exception exception)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             // Since there's no non-generic version use a dummy object return value and cast to non-generic version.
             return GetFaultedTask<object>(exception);
@@ -104,15 +109,16 @@ namespace System.Data.Services.Client
         /// <returns>An already completed task with the specified exception.</returns>
         internal static Task<T> GetFaultedTask<T>(Exception exception)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
-
+#endif
             TaskCompletionSource<T> taskCompletionSource = new TaskCompletionSource<T>();
             taskCompletionSource.SetException(exception);
             return taskCompletionSource.Task;
         }
         #endregion
 
-        #region GetTaskForSynchronousOperation
+#region GetTaskForSynchronousOperation
         /// <summary>
         /// Returns an already completed task for the specified synchronous operation.
         /// </summary>
@@ -123,7 +129,9 @@ namespace System.Data.Services.Client
         /// this method returns a faulted task, instead of throwing exception.</remarks>
         internal static Task GetTaskForSynchronousOperation(Action synchronousOperation)
         {
+#if ODATALIB
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(synchronousOperation != null, "synchronousOperation != null");
 
             try
@@ -153,7 +161,9 @@ namespace System.Data.Services.Client
         /// this method returns a faulted task, instead of throwing exception.</remarks>
         internal static Task<T> GetTaskForSynchronousOperation<T>(Func<T> synchronousOperation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(synchronousOperation != null, "synchronousOperation != null");
             Debug.Assert(!(typeof(Task).IsAssignableFrom(typeof(T))), "This method doesn't support operations returning Task instances.");
 
@@ -182,7 +192,9 @@ namespace System.Data.Services.Client
         /// this method returns a faulted task, instead of throwing exception.</remarks>
         internal static Task GetTaskForSynchronousOperationReturningTask(Func<Task> synchronousOperation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             try
             {
@@ -198,9 +210,38 @@ namespace System.Data.Services.Client
                 return TaskUtils.GetFaultedTask(exception);
             }
         }
+
+        /// <summary>
+        /// Returns an already completed task for the specified synchronous operation which returns a task.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the task result.</typeparam>
+        /// <param name="synchronousOperation">The synchronous operation to perform.</param>
+        /// <returns>The task returned by the <paramref name="synchronousOperation"/> or a faulted task if the operation failed.</returns>
+        /// <remarks>The advantage of this method over direct call is that if the <paramref name="synchronousOperation"/> fails
+        /// this method returns a faulted task, instead of throwing exception.</remarks>
+        internal static Task<TResult> GetTaskForSynchronousOperationReturningTask<TResult>(Func<Task<TResult>> synchronousOperation)
+        {
+#if ODATALIB		
+            DebugUtils.CheckNoExternalCallers();
+#endif
+
+            try
+            {
+                return synchronousOperation();
+            }
+            catch (Exception exception)
+            {
+                if (!ExceptionUtils.IsCatchableExceptionType(exception))
+                {
+                    throw;
+                }
+
+                return TaskUtils.GetFaultedTask<TResult>(exception);
+            }
+        }
         #endregion
 
-        #region FollowOnSuccessWith
+#region FollowOnSuccessWith
         /// <summary>
         /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
         /// which will only be invoked if the antecendent task succeeded.
@@ -211,7 +252,9 @@ namespace System.Data.Services.Client
         /// <remarks>This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.</remarks>
         internal static Task FollowOnSuccessWith(this Task antecedentTask, Action<Task> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnSuccessWithImplementation<object>(antecedentTask, t => { operation(t); return null; });
         }
 
@@ -229,7 +272,9 @@ namespace System.Data.Services.Client
         /// </remarks>
         internal static Task<TFollowupTaskResult> FollowOnSuccessWith<TFollowupTaskResult>(this Task antecedentTask, Func<Task, TFollowupTaskResult> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnSuccessWithImplementation(antecedentTask, operation);
         }
 
@@ -244,7 +289,9 @@ namespace System.Data.Services.Client
         /// <remarks>This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.</remarks>
         internal static Task FollowOnSuccessWith<TAntecedentTaskResult>(this Task<TAntecedentTaskResult> antecedentTask, Action<Task<TAntecedentTaskResult>> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnSuccessWithImplementation<object>(antecedentTask, t => { operation((Task<TAntecedentTaskResult>)t); return null; });
         }
 
@@ -263,12 +310,14 @@ namespace System.Data.Services.Client
         /// </remarks>
         internal static Task<TFollowupTaskResult> FollowOnSuccessWith<TAntecedentTaskResult, TFollowupTaskResult>(this Task<TAntecedentTaskResult> antecedentTask, Func<Task<TAntecedentTaskResult>, TFollowupTaskResult> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnSuccessWithImplementation(antecedentTask, t => operation((Task<TAntecedentTaskResult>)t));
         }
         #endregion
 
-        #region FollowOnSuccessWithTask
+#region FollowOnSuccessWithTask
         /// <summary>
         /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
         /// which will only be invoked if the antecendent task succeeded.
@@ -283,11 +332,41 @@ namespace System.Data.Services.Client
         /// </remarks>
         internal static Task FollowOnSuccessWithTask(this Task antecedentTask, Func<Task, Task> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(antecedentTask != null, "antecedentTask != null");
             Debug.Assert(operation != null, "operation != null");
 
             TaskCompletionSource<Task> taskCompletionSource = new TaskCompletionSource<Task>();
+            antecedentTask.ContinueWith(
+                (taskToContinueOn) => FollowOnSuccessWithContinuation(taskToContinueOn, taskCompletionSource, operation),
+                TaskContinuationOptions.ExecuteSynchronously);
+            return taskCompletionSource.Task.Unwrap();
+        }
+
+        /// <summary>
+        /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
+        /// which will only be invoked if the antecendent task succeeded.
+        /// </summary>
+        /// <typeparam name="TFollowupTaskResult">The result type of the operation. This MUST NOT be a Task or a type derived from Task.</typeparam>
+        /// <param name="antecedentTask">The task to "append" the operation to.</param>
+        /// <param name="operation">The operation to execute if the <paramref name="antecedentTask"/> succeeded.</param>
+        /// <returns>A new task which represents the antecedent task followed by a conditional invoke to the operation.</returns>
+        /// <remarks>
+        /// This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.
+        /// This method handles operation which returns another task. The method will unwrap and return a task which finishes when both
+        /// the antecedent task, the operation as well as the task returned by that operation finished.
+        /// </remarks>
+        internal static Task<TFollowupTaskResult> FollowOnSuccessWithTask<TFollowupTaskResult>(this Task antecedentTask, Func<Task, Task<TFollowupTaskResult>> operation)
+        {
+#if ODATALIB
+            DebugUtils.CheckNoExternalCallers();
+#endif			
+            Debug.Assert(antecedentTask != null, "antecedentTask != null");
+            Debug.Assert(operation != null, "operation != null");
+
+            TaskCompletionSource<Task<TFollowupTaskResult>> taskCompletionSource = new TaskCompletionSource<Task<TFollowupTaskResult>>();
             antecedentTask.ContinueWith(
                 (taskToContinueOn) => FollowOnSuccessWithContinuation(taskToContinueOn, taskCompletionSource, operation),
                 TaskContinuationOptions.ExecuteSynchronously);
@@ -309,7 +388,9 @@ namespace System.Data.Services.Client
         /// </remarks>
         internal static Task FollowOnSuccessWithTask<TAntecedentTaskResult>(this Task<TAntecedentTaskResult> antecedentTask, Func<Task<TAntecedentTaskResult>, Task> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(antecedentTask != null, "antecedentTask != null");
             Debug.Assert(operation != null, "operation != null");
 
@@ -336,7 +417,9 @@ namespace System.Data.Services.Client
         /// </remarks>
         internal static Task<TFollowupTaskResult> FollowOnSuccessWithTask<TAntecedentTaskResult, TFollowupTaskResult>(this Task<TAntecedentTaskResult> antecedentTask, Func<Task<TAntecedentTaskResult>, Task<TFollowupTaskResult>> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(antecedentTask != null, "antecedentTask != null");
             Debug.Assert(operation != null, "operation != null");
 
@@ -348,7 +431,7 @@ namespace System.Data.Services.Client
         }
         #endregion
 
-        #region FollowOnFaultWith
+#region FollowOnFaultWith
         /// <summary>
         /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
         /// which will only be invoked if the antecendent task faulted.
@@ -359,7 +442,9 @@ namespace System.Data.Services.Client
         /// <remarks>This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.</remarks>
         internal static Task FollowOnFaultWith(this Task antecedentTask, Action<Task> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnFaultWithImplementation<object>(antecedentTask, t => null, operation);
         }
 
@@ -374,12 +459,38 @@ namespace System.Data.Services.Client
         /// <remarks>This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.</remarks>
         internal static Task<TResult> FollowOnFaultWith<TResult>(this Task<TResult> antecedentTask, Action<Task<TResult>> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             return FollowOnFaultWithImplementation(antecedentTask, t => ((Task<TResult>)t).Result, t => operation((Task<TResult>)t));
         }
         #endregion
 
-        #region FollowAlwaysWith
+#region FollowOnFaultAndCatchExceptionWith
+        /// <summary>
+        /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="catchBlock"/>
+        /// which will only be invoked if the antecendent task faulted and it failed with exception of type TExceptionType.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the result of the task.</typeparam>
+        /// <typeparam name="TExceptionType">The exception type to catch.</typeparam>
+        /// <param name="antecedentTask">The task to "append" the operation to.</param>
+        /// <param name="catchBlock">The operation to execute if the <paramref name="antecedentTask"/> faulted with an exception of type TExceptionType.</param>
+        /// <returns>A new task which represents the antecedent task followed by a conditional invoke to the operation.</returns>
+        /// <remarks>This method unlike ContinueWith will return a task which will fail if the antecedent task fails and the exception is not of the TExceptionType,
+        /// if the exception type matches, the task will return the value returned by the catchBlock.</remarks>
+        internal static Task<TResult> FollowOnFaultAndCatchExceptionWith<TResult, TExceptionType>(
+            this Task<TResult> antecedentTask,
+            Func<TExceptionType, TResult> catchBlock)
+            where TExceptionType : Exception
+        {
+#if ODATALIB		
+            DebugUtils.CheckNoExternalCallers();
+#endif			
+            return FollowOnFaultAndCatchExceptionWithImplementation<TResult, TExceptionType>(antecedentTask, t => ((Task<TResult>)t).Result, catchBlock);
+        }
+        #endregion
+
+#region FollowAlwaysWith
         /// <summary>
         /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
         /// which will get called no matter what the result of the antecedent task was.
@@ -393,75 +504,43 @@ namespace System.Data.Services.Client
         /// Also if the operation fails, the resulting task fails. If both tasks fail, the antecedent task failure is reported only.</remarks>
         internal static Task FollowAlwaysWith(this Task antecedentTask, Action<Task> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(antecedentTask != null, "antecedentTask != null");
-            Debug.Assert(operation != null, "operation != null");
+#endif			
+            return FollowAlwaysWithImplementation<object>(antecedentTask, t => null, operation);
+        }
 
-            TaskCompletionSource<object> taskCompletionSource = new TaskCompletionSource<object>();
-            antecedentTask.ContinueWith(
-                t =>
-                {
-                    Exception operationException = null;
-                    try
-                    {
-                        operation(t);
-                    }
-                    catch (Exception exception)
-                    {
-                        if (!ExceptionUtils.IsCatchableExceptionType(exception))
-                        {
-                            throw;
-                        }
-
-                        operationException = exception;
-                    }
-
-                    switch (t.Status)
-                    {
-                        case TaskStatus.RanToCompletion:
-                            if (operationException != null)
-                            {
-                                taskCompletionSource.TrySetException(operationException);
-                            }
-                            else
-                            {
-                                taskCompletionSource.TrySetResult(null);
-                            }
-
-                            break;
-                        case TaskStatus.Faulted:
-                            // If the parent task failed, use that exception instead of the follow up operation's exception (if there was one).
-                            taskCompletionSource.TrySetException(t.Exception);
-                            break;
-                        case TaskStatus.Canceled:
-                            if (operationException != null)
-                            {
-                                taskCompletionSource.TrySetException(operationException);
-                            }
-                            else
-                            {
-                                taskCompletionSource.TrySetCanceled();
-                            }
-
-                            break;
-                    }
-                },
-                TaskContinuationOptions.ExecuteSynchronously)
-
-                // This is only for the body of delegate in the .ContinueWith, the antecedent task failures are handles by the body itself.
-                .IgnoreExceptions();
-            return taskCompletionSource.Task;
+        /// <summary>
+        /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
+        /// which will get called no matter what the result of the antecedent task was.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the result of the task.</typeparam>
+        /// <param name="antecedentTask">The task to "append" the operation to.</param>
+        /// <param name="operation">The operation to execute after the <paramref name="antecedentTask"/> finished.</param>
+        /// <returns>A new task which represents the antecedent task followed by an invoke to the operation.</returns>
+        /// <remarks>
+        /// This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.
+        /// Note that the operation may not return any value, since the original result of the antecedent task will be used always.
+        /// Also if the operation fails, the resulting task fails. If both tasks fail, the antecedent task failure is reported only.</remarks>
+        internal static Task<TResult> FollowAlwaysWith<TResult>(this Task<TResult> antecedentTask, Action<Task<TResult>> operation)
+        {
+#if ODATALIB		
+            DebugUtils.CheckNoExternalCallers();
+#endif			
+            return FollowAlwaysWithImplementation(antecedentTask, t => ((Task<TResult>)t).Result, t => operation((Task<TResult>)t));
         }
         #endregion
 
-        #region Task.IgnoreExceptions - copied from Samples for Parallel Programming
+#region Task.IgnoreExceptions - copied from Samples for Parallel Programming
         /// <summary>Suppresses default exception handling of a Task that would otherwise reraise the exception on the finalizer thread.</summary>
         /// <param name="task">The Task to be monitored.</param>
         /// <returns>The original Task.</returns>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Performance", "CA1804:RemoveUnusedLocals", Justification = "Need to access t.Exception to invoke the getter which will mark the Task to not throw the exception.")]
         internal static Task IgnoreExceptions(this Task task)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             task.ContinueWith(
                 t => { var ignored = t.Exception; },
@@ -472,19 +551,21 @@ namespace System.Data.Services.Client
         }
         #endregion Task.IgnoreExceptions - copied from Samples for Parallel Programming
 
-        #region TaskFactory.GetTargetScheduler - copied from Samples for Parallel Programming
+#region TaskFactory.GetTargetScheduler - copied from Samples for Parallel Programming
         /// <summary>Gets the TaskScheduler instance that should be used to schedule tasks.</summary>
         /// <param name="factory">Factory to get the scheduler for.</param>
         /// <returns>The scheduler for the specified factory.</returns>
         internal static TaskScheduler GetTargetScheduler(this TaskFactory factory)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(factory != null, "factory != null");
             return factory.Scheduler ?? TaskScheduler.Current;
         }
         #endregion TaskFactory.GetTargetScheduler - copied from Samples for Parallel Programming
 
-        #region TaskFactory.Iterate - copied from Samples for Parallel Programming
+#region TaskFactory.Iterate - copied from Samples for Parallel Programming
         //// Note that if we would migrate to .NET 4.5 and could get dependency on the "await" keyword, all of this is not needed
         //// and we could use the await functionality instead.
 
@@ -497,7 +578,9 @@ namespace System.Data.Services.Client
             this TaskFactory factory,
             IEnumerable<Task> source)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             // Validate/update parameters
             Debug.Assert(factory != null, "factory != null");
@@ -578,7 +661,7 @@ namespace System.Data.Services.Client
         }
         #endregion TaskFactory.Iterate - copied from Samples for Parallel Programming
 
-        #region FollowOnSuccess helpers
+#region FollowOnSuccess helpers
         /// <summary>
         /// The func used as the continuation (the func in the ContinueWith) for FollowOnSuccess implementations.
         /// </summary>
@@ -624,7 +707,9 @@ namespace System.Data.Services.Client
         /// <returns>A new Task which wraps both the <paramref name="antecedentTask"/> and the conditional execution of <paramref name="operation"/>.</returns>
         private static Task<TResult> FollowOnSuccessWithImplementation<TResult>(Task antecedentTask, Func<Task, TResult> operation)
         {
+#if ODATALIB		
             DebugUtils.CheckNoExternalCallers();
+#endif			
             Debug.Assert(antecedentTask != null, "antecedentTask != null");
             Debug.Assert(operation != null, "operation != null");
             Debug.Assert(
@@ -642,7 +727,7 @@ namespace System.Data.Services.Client
         }
         #endregion
 
-        #region FollowOnFault helpers
+#region FollowOnFault helpers
         /// <summary>
         /// The implementation helper for FollowOnFault methods.
         /// </summary>
@@ -685,6 +770,166 @@ namespace System.Data.Services.Client
                             break;
                         case TaskStatus.Canceled:
                             taskCompletionSource.TrySetCanceled();
+                            break;
+                    }
+                },
+                TaskContinuationOptions.ExecuteSynchronously)
+
+                // This is only for the body of delegate in the .ContinueWith, the antecedent task failures are handles by the body itself.
+                .IgnoreExceptions();
+            return taskCompletionSource.Task;
+        }
+        #endregion
+
+#region FollowOnFaultAndCatchException helpers
+        /// <summary>
+        /// The implementation helper for FollowOnFaultAndCatchException methods.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the result of the task.</typeparam>
+        /// <typeparam name="TExceptionType">The type of the exception to catch.</typeparam>
+        /// <param name="antecedentTask">The task to follow with operation in case of fault.</param>
+        /// <param name="getTaskResult">Func which gets a task result value.</param>
+        /// <param name="catchBlock">The operation to follow up with.</param>
+        /// <returns>A new Task which wraps both the <paramref name="antecedentTask"/> and the conditional execution of <paramref name="catchBlock"/>.</returns>
+        private static Task<TResult> FollowOnFaultAndCatchExceptionWithImplementation<TResult, TExceptionType>(
+            Task antecedentTask,
+            Func<Task, TResult> getTaskResult,
+            Func<TExceptionType, TResult> catchBlock)
+            where TExceptionType : Exception
+        {
+            Debug.Assert(antecedentTask != null, "antecedentTask != null");
+            Debug.Assert(catchBlock != null, "catchBlock != null");
+
+            TaskCompletionSource<TResult> taskCompletionSource = new TaskCompletionSource<TResult>();
+            antecedentTask.ContinueWith(
+                t =>
+                {
+                    switch (t.Status)
+                    {
+                        case TaskStatus.RanToCompletion:
+                            taskCompletionSource.TrySetResult(getTaskResult(t));
+                            break;
+                        case TaskStatus.Faulted:
+                            Exception exception = t.Exception;
+                            AggregateException aggregateException = exception as AggregateException;
+                            if (aggregateException != null)
+                            {
+                                aggregateException = aggregateException.Flatten();
+                                if (aggregateException.InnerExceptions.Count == 1)
+                                {
+                                    exception = aggregateException.InnerExceptions[0];
+                                }
+                            }
+
+                            if (exception is TExceptionType)
+                            {
+                                try
+                                {
+                                    taskCompletionSource.TrySetResult(catchBlock((TExceptionType)exception));
+                                }
+                                catch (Exception secondException)
+                                {
+                                    if (!ExceptionUtils.IsCatchableExceptionType(secondException))
+                                    {
+                                        throw;
+                                    }
+
+                                    AggregateException secondAggregateException = new AggregateException(exception, secondException);
+                                    taskCompletionSource.TrySetException(secondAggregateException);
+                                }
+                            }
+                            else
+                            {
+                                taskCompletionSource.TrySetException(exception);
+                            }
+
+                            break;
+                        case TaskStatus.Canceled:
+                            taskCompletionSource.TrySetCanceled();
+                            break;
+                    }
+                },
+                TaskContinuationOptions.ExecuteSynchronously)
+
+                // This is only for the body of delegate in the .ContinueWith, the antecedent task failures are handles by the body itself.
+                .IgnoreExceptions();
+            return taskCompletionSource.Task;
+        }
+        #endregion
+
+#region FollowAlways helpers
+        /// <summary>
+        /// Returns a new task which will consist of the <paramref name="antecedentTask"/> followed by a call to the <paramref name="operation"/>
+        /// which will get called no matter what the result of the antecedent task was.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the result of the task.</typeparam>
+        /// <param name="antecedentTask">The task to "append" the operation to.</param>
+        /// <param name="getTaskResult">Function which gets a task result.</param>
+        /// <param name="operation">The operation to execute after the <paramref name="antecedentTask"/> finished.</param>
+        /// <returns>A new task which represents the antecedent task followed by an invoke to the operation.</returns>
+        /// <remarks>
+        /// This method unlike ContinueWith will return a task which will fail if the antecedent task fails, thus it propagates failures.
+        /// Note that the operation may not return any value, since the original result of the antecedent task will be used always.
+        /// Also if the operation fails, the resulting task fails. If both tasks fail, the antecedent task failure is reported only.</remarks>
+        private static Task<TResult> FollowAlwaysWithImplementation<TResult>(this Task antecedentTask, Func<Task, TResult> getTaskResult, Action<Task> operation)
+        {
+#if ODATALIB		
+            DebugUtils.CheckNoExternalCallers();
+#endif			
+            Debug.Assert(antecedentTask != null, "antecedentTask != null");
+            Debug.Assert(operation != null, "operation != null");
+
+            TaskCompletionSource<TResult> taskCompletionSource = new TaskCompletionSource<TResult>();
+            antecedentTask.ContinueWith(
+                t =>
+                {
+                    Exception operationException = null;
+                    try
+                    {
+                        operation(t);
+                    }
+                    catch (Exception exception)
+                    {
+                        if (!ExceptionUtils.IsCatchableExceptionType(exception))
+                        {
+                            throw;
+                        }
+
+                        operationException = exception;
+                    }
+
+                    switch (t.Status)
+                    {
+                        case TaskStatus.RanToCompletion:
+                            if (operationException != null)
+                            {
+                                taskCompletionSource.TrySetException(operationException);
+                            }
+                            else
+                            {
+                                taskCompletionSource.TrySetResult(getTaskResult(t));
+                            }
+
+                            break;
+                        case TaskStatus.Faulted:
+                            Exception exceptionToReport = t.Exception;
+                            if (operationException != null)
+                            {
+                                exceptionToReport = new AggregateException(exceptionToReport, operationException);
+                            }
+
+                            taskCompletionSource.TrySetException(exceptionToReport);
+                            break;
+                        case TaskStatus.Canceled:
+                            if (operationException != null)
+                            {
+                                taskCompletionSource.TrySetException(operationException);
+                            }
+                            else
+                            {
+                                taskCompletionSource.TrySetCanceled();
+                            }
+
                             break;
                     }
                 },

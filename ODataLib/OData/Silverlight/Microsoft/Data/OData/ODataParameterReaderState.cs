@@ -14,9 +14,7 @@
 
 namespace Microsoft.Data.OData
 {
-    /// <summary>
-    /// Enumeration of all possible states of an <see cref="ODataParameterReader" />.
-    /// </summary>
+    /// <summary> Enumeration of all possible states of an <see cref="T:Microsoft.Data.OData.ODataParameterReader" />. </summary>
     public enum ODataParameterReaderState
     {
         /// <summary>The reader is at the start; nothing has been read yet.</summary>

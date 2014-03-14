@@ -114,7 +114,7 @@ namespace Microsoft.Data.Edm.Csdl.Internal
 
         internal static string TimeAsXml(TimeSpan d)
         {
-#if ORCAS
+#if ORCAS || PORTABLELIB
             return d.Hours.ToString("00", CultureInfo.InvariantCulture) + ":" + 
              d.Minutes.ToString("00", CultureInfo.InvariantCulture) + ":" + 
              d.Seconds.ToString("00", CultureInfo.InvariantCulture) + "." + 

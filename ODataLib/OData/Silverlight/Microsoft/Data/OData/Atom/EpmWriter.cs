@@ -21,7 +21,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Spatial;
     using Microsoft.Data.Edm;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -144,21 +144,24 @@ namespace Microsoft.Data.OData.Atom
 
             IEdmStructuredType structuredType = structuredTypeReference.StructuredDefinition();
             IEdmProperty edmProperty = WriterValidationUtils.ValidatePropertyDefined(propertyName, structuredType);
+            IEdmTypeReference propertyTypeReference = null;
             if (edmProperty != null)
             {
+                propertyTypeReference = edmProperty.Type;
+
                 // If this is the last part of the path, then it has to be a primitive or atomic collection type otherwise should be a complex type
                 if (lastSegment)
                 {
-                    if (!edmProperty.Type.IsODataPrimitiveTypeKind() && !edmProperty.Type.IsNonEntityODataCollectionTypeKind())
+                    if (!propertyTypeReference.IsODataPrimitiveTypeKind() && !propertyTypeReference.IsNonEntityCollectionType())
                     {
-                        throw new ODataException(o.Strings.EpmSourceTree_EndsWithNonPrimitiveType(propertyName));
+                        throw new ODataException(ODataErrorStrings.EpmSourceTree_EndsWithNonPrimitiveType(propertyName));
                     }
                 }
                 else
                 {
-                    if (edmProperty.Type.TypeKind() != EdmTypeKind.Complex)
+                    if (propertyTypeReference.TypeKind() != EdmTypeKind.Complex)
                     {
-                        throw new ODataException(o.Strings.EpmSourceTree_TraversalOfNonComplexType(propertyName));
+                        throw new ODataException(ODataErrorStrings.EpmSourceTree_TraversalOfNonComplexType(propertyName));
                     }
                 }
             }
@@ -172,7 +175,7 @@ namespace Microsoft.Data.OData.Atom
             ODataProperty property = cachedProperties == null ? null : cachedProperties.FirstOrDefault(p => p.Name == propertyName);
             if (property == null)
             {
-                throw new ODataException(o.Strings.EpmSourceTree_MissingPropertyOnInstance(propertyName, structuredTypeReference.ODataFullName()));
+                throw new ODataException(ODataErrorStrings.EpmSourceTree_MissingPropertyOnInstance(propertyName, structuredTypeReference.ODataFullName()));
             }
 
             object propertyValue = property.Value;
@@ -181,14 +184,14 @@ namespace Microsoft.Data.OData.Atom
             {
                 if (propertyValue == null)
                 {
-                    WriterValidationUtils.ValidateNullPropertyValue(edmProperty, this.WriterBehavior, this.atomOutputContext.Model);
+                    WriterValidationUtils.ValidateNullPropertyValue(propertyTypeReference, propertyName, this.WriterBehavior, this.atomOutputContext.Model);
                 }
                 else
                 {
                     // If this property is the last one it has to be either a primitive or collection
                     if (propertyComplexValue != null)
                     {
-                        throw new ODataException(o.Strings.EpmSourceTree_EndsWithNonPrimitiveType(propertyName));
+                        throw new ODataException(ODataErrorStrings.EpmSourceTree_EndsWithNonPrimitiveType(propertyName));
                     }
                     else
                     {
@@ -196,13 +199,11 @@ namespace Microsoft.Data.OData.Atom
                         if (propertyCollectionValue != null)
                         {
                             // Validate the type name for the collection
-                            string typeName = propertyCollectionValue.TypeName;
-                            WriterValidationUtils.ResolveTypeNameForWriting(
+                            TypeNameOracle.ResolveAndValidateTypeNameForValue(
                                 this.atomOutputContext.Model,
-                                edmProperty == null ? null : edmProperty.Type,
-                                ref typeName,
-                                EdmTypeKind.Collection,
-                                edmProperty == null);
+                                propertyTypeReference,
+                                propertyCollectionValue,
+                                /*isOpenProperty*/ edmProperty == null);
                         }
                         else
                         {
@@ -210,15 +211,15 @@ namespace Microsoft.Data.OData.Atom
                             {
                                 // Stream properties should not come here, if it were an ODataEntry property it would have been 
                                 // filtered in ReadEntryPropertyValue() by "epmValueCache.EntryProperties" call.
-                                throw new ODataException(o.Strings.ODataWriter_StreamPropertiesMustBePropertiesOfODataEntry(propertyName));
+                                throw new ODataException(ODataErrorStrings.ODataWriter_StreamPropertiesMustBePropertiesOfODataEntry(propertyName));
                             }
                             else if (propertyValue is ISpatial)
                             {
-                                throw new ODataException(o.Strings.EpmSourceTree_OpenPropertySpatialTypeCannotBeMapped(propertyName, epmInfo.DefiningType.FullName()));
+                                throw new ODataException(ODataErrorStrings.EpmSourceTree_OpenPropertySpatialTypeCannotBeMapped(propertyName, epmInfo.DefiningType.FullName()));
                             }
-                            else if (edmProperty != null)
+                            else if (propertyTypeReference != null)
                             {
-                                ValidationUtils.ValidateIsExpectedPrimitiveType(propertyValue, edmProperty.Type);
+                                ValidationUtils.ValidateIsExpectedPrimitiveType(propertyValue, propertyTypeReference);
                             }
                         }
                     }
@@ -233,7 +234,7 @@ namespace Microsoft.Data.OData.Atom
                 if (propertyValue != null)
                 {
                     // It's not a complex value - fail.
-                    throw new ODataException(o.Strings.EpmSourceTree_TraversalOfNonComplexType(propertyName));
+                    throw new ODataException(ODataErrorStrings.EpmSourceTree_TraversalOfNonComplexType(propertyName));
                 }
                 else
                 {
@@ -246,13 +247,11 @@ namespace Microsoft.Data.OData.Atom
                 }
             }
 
-            string localTypeName = propertyComplexValue.TypeName;
-            IEdmComplexTypeReference complexValueType = WriterValidationUtils.ResolveTypeNameForWriting(
+            IEdmComplexTypeReference complexValueType = TypeNameOracle.ResolveAndValidateTypeNameForValue(
                 this.atomOutputContext.Model,
                 edmProperty == null ? null : edmProperty.Type,
-                ref localTypeName,
-                EdmTypeKind.Complex,
-                edmProperty == null).AsComplexOrNull();
+                propertyComplexValue,
+                /*isOpenProperty*/ edmProperty == null).AsComplexOrNull();
 
             return this.ReadComplexPropertyValue(
                 epmInfo,

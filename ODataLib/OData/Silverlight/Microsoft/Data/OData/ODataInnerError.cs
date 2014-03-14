@@ -23,22 +23,18 @@ namespace Microsoft.Data.OData
     /// Class representing implementation specific debugging information to help determine the cause of the error.
     /// </summary>
     [DebuggerDisplay("{Message}")]
-#if !WINDOWS_PHONE && !SILVERLIGHT
+#if !WINDOWS_PHONE && !SILVERLIGHT && !PORTABLELIB
     [Serializable]
 #endif
     public sealed class ODataInnerError
     {
-        /// <summary>
-        /// Constructor.
-        /// </summary>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataInnerError" /> class with default values.</summary>
         public ODataInnerError()
         {
         }
 
-        /// <summary>
-        /// Constructor.
-        /// </summary>
-        /// <param name="exception">The <see cref="Exception"/> to create the inner error for.</param>
+        /// <summary>Initializes a new instance of the <see cref="T:Microsoft.Data.OData.ODataInnerError" /> class with exception object.</summary>
+        /// <param name="exception">The <see cref="T:System.Exception" /> used to create the inner error.</param>
         public ODataInnerError(Exception exception)
         {
             ExceptionUtils.CheckArgumentNotNull(exception, "exception");
@@ -53,30 +49,32 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>The error message.</summary>
+        /// <summary>Gets or sets the error message.</summary>
+        /// <returns>The error message.</returns>
         public string Message
         {
             get;
             set;
         }
 
-        /// <summary>The type name of this error, e.g., the type name of an exception.</summary>
+        /// <summary>Gets or sets the type name of this error, for example, the type name of an exception.</summary>
+        /// <returns>The type name of this error.</returns>
         public string TypeName
         {
             get;
             set;
         }
 
-        /// <summary>The stack trace for this error.</summary>
+        /// <summary>Gets or sets the stack trace for this error.</summary>
+        /// <returns>The stack trace for this error.</returns>
         public string StackTrace
         {
             get;
             set;
         }
 
-        /// <summary>
-        /// Nested implementation specific debugging information.
-        /// </summary>
+        /// <summary>Gets or sets the nested implementation specific debugging information. </summary>
+        /// <returns>The nested implementation specific debugging information.</returns>
         public ODataInnerError InnerError
         {
             get;

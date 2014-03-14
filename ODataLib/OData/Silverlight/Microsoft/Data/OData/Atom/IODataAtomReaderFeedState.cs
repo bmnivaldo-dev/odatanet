@@ -51,5 +51,10 @@ namespace Microsoft.Data.OData.Atom
         /// Flag which indicates if a link[@rel='self'] element was found.
         /// </summary>
         bool HasReadLink { get; set; }
+
+        /// <summary>
+        /// Flag which indicates if a link[@rel='http://docs.oasis-open.org/odata/ns/delta'] element was found.
+        /// </summary>
+        bool HasDeltaLink { get; set; }
     }
 }

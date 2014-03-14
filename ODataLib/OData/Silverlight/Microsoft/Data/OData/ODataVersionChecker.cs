@@ -84,6 +84,20 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Check whether the delta link feature is supported in the specified version.
+        /// </summary>
+        /// <param name="version">The version to check.</param>
+        internal static void CheckDeltaLink(ODataVersion version)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (version < ODataVersion.V3)
+            {
+                throw new ODataException(Strings.ODataVersionChecker_DeltaLinkNotSupported(ODataUtils.ODataVersionToString(version)));
+            }
+        }
+
+        /// <summary>
         /// Check whether the named streams feature is supported in the specified version.
         /// </summary>
         /// <param name="version">The version to check.</param>

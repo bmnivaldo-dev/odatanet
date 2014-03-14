@@ -113,6 +113,7 @@ namespace Microsoft.Data.OData.Json
             }
         }
 
+#if !PORTABLELIB
         /// <summary>
         /// Closes the underlying writer.
         /// </summary>
@@ -120,6 +121,7 @@ namespace Microsoft.Data.OData.Json
         {
             InternalCloseOrDispose();
         }
+#endif
 
         /// <summary>
         /// Clears the buffer of the current writer.
@@ -161,7 +163,6 @@ namespace Microsoft.Data.OData.Json
 
             this.indentationPending = true;
         }
-
 
         /// <summary>
         /// Closes or disposes the underlying writer.

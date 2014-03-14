@@ -64,7 +64,6 @@ namespace Microsoft.Data.OData.Atom
             bool isCollectionElementEmpty;
 
             ODataCollectionStart collectionStart = this.atomCollectionDeserializer.ReadCollectionStart(out isCollectionElementEmpty);
-            Debug.Assert(collectionStart != null, "collection != null");
 
             this.EnterScope(ODataCollectionReaderState.CollectionStart, collectionStart, isCollectionElementEmpty);
 

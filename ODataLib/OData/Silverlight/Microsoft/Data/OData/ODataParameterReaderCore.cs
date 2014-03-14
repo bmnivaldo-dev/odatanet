@@ -247,7 +247,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <param name="parameterName">Name of the parameter in question.</param>
         /// <returns>Returns the type reference of the parameter in question.</returns>
-        protected IEdmTypeReference GetParameterTypeReference(string parameterName)
+        protected internal IEdmTypeReference GetParameterTypeReference(string parameterName)
         {
             Debug.Assert(!string.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
             IEdmFunctionParameter parameter = this.FunctionImport.FindParameter(parameterName);
@@ -256,7 +256,94 @@ namespace Microsoft.Data.OData
                 throw new ODataException(Strings.ODataParameterReaderCore_ParameterNameNotInMetadata(parameterName, this.FunctionImport.Name));
             }
 
-            return parameter.Type;
+            return this.inputContext.EdmTypeResolver.GetParameterType(parameter);
+        }
+
+        /// <summary>
+        /// Creates a new <see cref="Scope"/> for the specified <paramref name="state"/> with the provided
+        /// <paramref name="name"/> and <paramref name="value"/> and pushes it on the stack of scopes.
+        /// </summary>
+        /// <param name="state">The <see cref="ODataParameterReaderState"/> to use for the new scope.</param>
+        /// <param name="name">The paramter name to attach with the state in the new scope.</param>
+        /// <param name="value">The paramter value to attach with the state in the new scope.</param>
+        protected internal void EnterScope(ODataParameterReaderState state, string name, object value)
+        {
+            if (state == ODataParameterReaderState.Value)
+            {
+                if (value != null && !(value is ODataComplexValue) && !EdmLibraryExtensions.IsPrimitiveType(value.GetType()))
+                {
+                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReaderCore_ValueMustBePrimitiveOrComplexOrNull));
+                }
+            }
+
+            Debug.Assert(this.scopes.Count == 0 || this.State != ODataParameterReaderState.Exception || state == ODataParameterReaderState.Exception, "If the reader is already in Exception state, we shouldn't call EnterScope() except for another Exception.");
+
+            // We only need to enter the exception state once.
+            if (this.scopes.Count == 0 || this.State != ODataParameterReaderState.Exception)
+            {
+                Debug.Assert(
+                    state == ODataParameterReaderState.Exception ||
+                    state == ODataParameterReaderState.Start && this.scopes.Count == 0 ||
+                    state == ODataParameterReaderState.Completed && this.scopes.Count == 0 ||
+                    this.scopes.Count == 1 && this.scopes.Peek().State == ODataParameterReaderState.Start,
+                    "Unexpected state in the scopes stack.");
+
+                // Make sure there aren't any missing parameter in the payload.
+                if (state == ODataParameterReaderState.Completed)
+                {
+                    List<string> missingParameters = new List<string>();
+
+                    // Note that the binding parameter will be specified on the Uri rather than the payload, skip the binding parameter.
+                    foreach (IEdmFunctionParameter parameter in this.FunctionImport.Parameters.Skip(this.FunctionImport.IsBindable ? 1 : 0))
+                    {
+                        if (!this.parametersRead.Contains(parameter.Name) && !this.inputContext.EdmTypeResolver.GetParameterType(parameter).IsNullable)
+                        {
+                            missingParameters.Add(parameter.Name);
+                        }
+                    }
+
+                    if (missingParameters.Count > 0)
+                    {
+                        this.scopes.Push(new Scope(ODataParameterReaderState.Exception, null, null));
+                        throw new ODataException(Strings.ODataParameterReaderCore_ParametersMissingInPayload(this.FunctionImport.Name, string.Join(",", missingParameters.ToArray())));
+                    }
+                }
+                else if (name != null)
+                {
+                    // Record the parameter names we read and check for duplicates.
+                    if (this.parametersRead.Contains(name))
+                    {
+                        throw new ODataException(Strings.ODataParameterReaderCore_DuplicateParametersInPayload(name));
+                    }
+
+                    this.parametersRead.Add(name);
+                }
+
+                this.scopes.Push(new Scope(state, name, value));
+            }
+        }
+
+        /// <summary>
+        /// Removes the current scope from the stack of all scopes.
+        /// </summary>
+        /// <param name="state">The expected state of the current scope (to be popped).</param>
+        [SuppressMessage("Microsoft.Usage", "CA1801:ReviewUnusedParameters", MessageId = "state", Justification = "Used in debug builds in assertions.")]
+        [SuppressMessage("Microsoft.Performance", "CA1804:RemoveUnusedLocals", MessageId = "scope", Justification = "Used in debug builds in assertions.")]
+        protected internal void PopScope(ODataParameterReaderState state)
+        {
+            Debug.Assert(this.scopes.Count > 0, "Stack must have more than 1 items in order to pop an item.");
+
+            Scope scope = this.scopes.Pop();
+            Debug.Assert(scope.State == state, "scope.State == state");
+        }
+
+        /// <summary>
+        /// Called when the a parameter was completed.
+        /// </summary>
+        protected void OnParameterCompleted()
+        {
+            Debug.Assert(this.State == ODataParameterReaderState.Value || this.subReaderState == SubReaderState.Completed, "this.State == ODataParameterReaderState.Value || this.subReaderState == SubReaderState.Completed");
+            this.subReaderState = SubReaderState.None;
         }
 
         /// <summary>
@@ -278,17 +365,16 @@ namespace Microsoft.Data.OData
 #endif
                         this.State == ODataParameterReaderState.Collection ||
                         this.State == ODataParameterReaderState.Completed,
-                        "ReadAtParameterStartImplementation should transition the state to ODataParameterReaderState.Value, ODataParameterReaderState.Entry, ODataParameterReaderState.Feed, ODataParameterReaderState.Collection or ODataParameterReaderState.Completed. The current state is: " + this.State);
+                        "ReadAtStartImplementation should transition the state to ODataParameterReaderState.Value, ODataParameterReaderState.Entry, ODataParameterReaderState.Feed, ODataParameterReaderState.Collection or ODataParameterReaderState.Completed. The current state is: " + this.State);
                     break;
 
-                case ODataParameterReaderState.Value:
+                case ODataParameterReaderState.Value:   // fall through
 #if SUPPORT_ENTITY_PARAMETER
                 case ODataParameterReaderState.Entry:
                 case ODataParameterReaderState.Feed:
 #endif
                 case ODataParameterReaderState.Collection:
-                    Debug.Assert(this.State == ODataParameterReaderState.Value || this.subReaderState == SubReaderState.Completed, "this.State == ODataParameterReaderState.Value || this.subReaderState == SubReaderState.Completed");
-                    this.subReaderState = SubReaderState.None;
+                    this.OnParameterCompleted();
                     result = this.ReadNextParameterImplementation();
                     Debug.Assert(
                         this.State == ODataParameterReaderState.Value ||
@@ -298,28 +384,17 @@ namespace Microsoft.Data.OData
 #endif
                         this.State == ODataParameterReaderState.Collection ||
                         this.State == ODataParameterReaderState.Completed,
-                        "ReadAtParameterStartImplementation should transition the state to ODataParameterReaderState.Value, ODataParameterReaderState.Entry, ODataParameterReaderState.Feed, ODataParameterReaderState.Collection or ODataParameterReaderState.Completed. The current state is: " + this.State);
+                        "ReadNextParameterImplementation should transition the state to ODataParameterReaderState.Value, ODataParameterReaderState.Entry, ODataParameterReaderState.Feed, ODataParameterReaderState.Collection or ODataParameterReaderState.Completed. The current state is: " + this.State);
                     break;
 
                 case ODataParameterReaderState.Exception:    // fall through
                 case ODataParameterReaderState.Completed:
                     Debug.Assert(false, "This case should have been caught earlier.");
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReader_ReadImplementation));
+                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReaderCore_ReadImplementation));
 
                 default:
                     Debug.Assert(false, "Unsupported parameter reader state " + this.State + " detected.");
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReader_ReadImplementation));
-            }
-
-            if (this.State != ODataParameterReaderState.Completed)
-            {
-                Debug.Assert(!string.IsNullOrEmpty(this.Name), "!string.IsNullOrEmpty(this.Name)");
-                if (this.parametersRead.Contains(this.Name))
-                {
-                    throw new ODataException(Strings.ODataParameterReaderCore_DuplicateParametersInPayload(this.Name));
-                }
-
-                this.parametersRead.Add(this.Name);
+                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReaderCore_ReadImplementation));
             }
 
             return result;
@@ -375,7 +450,7 @@ namespace Microsoft.Data.OData
         /// </summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
-        protected Task<bool> ReadAsynchronously()
+        protected virtual Task<bool> ReadAsynchronously()
         {
             // We are reading from the fully buffered read stream here; thus it is ok
             // to use synchronous reads and then return a completed task
@@ -383,74 +458,6 @@ namespace Microsoft.Data.OData
             return TaskUtils.GetTaskForSynchronousOperation<bool>(this.ReadImplementation);
         }
 #endif
-
-        /// <summary>
-        /// Creates a new <see cref="Scope"/> for the specified <paramref name="state"/> with the provided
-        /// <paramref name="name"/> and <paramref name="value"/> and pushes it on the stack of scopes.
-        /// </summary>
-        /// <param name="state">The <see cref="ODataParameterReaderState"/> to use for the new scope.</param>
-        /// <param name="name">The paramter name to attach with the state in the new scope.</param>
-        /// <param name="value">The paramter value to attach with the state in the new scope.</param>
-        protected void EnterScope(ODataParameterReaderState state, string name, object value)
-        {
-            if (state == ODataParameterReaderState.Value)
-            {
-                if (value != null && !(value is ODataComplexValue) && !EdmLibraryExtensions.IsPrimitiveType(value.GetType()))
-                {
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ODataParameterReaderCore_ValueMustBePrimitiveOrComplexOrNull));
-                }
-            }
-
-            Debug.Assert(this.scopes.Count == 0 || this.State != ODataParameterReaderState.Exception || state == ODataParameterReaderState.Exception, "If the reader is already in Exception state, we shouldn't call EnterScope() except for another Exception.");
-
-            // We only need to enter the exception state once.
-            if (this.scopes.Count == 0 || this.State != ODataParameterReaderState.Exception)
-            {
-                Debug.Assert(
-                    state == ODataParameterReaderState.Exception ||
-                    state == ODataParameterReaderState.Start && this.scopes.Count == 0 ||
-                    state == ODataParameterReaderState.Completed && this.scopes.Count == 0 ||
-                    this.scopes.Count == 1 && this.scopes.Peek().State == ODataParameterReaderState.Start,
-                    "Unexpected state in the scopes stack.");
-
-                // Make sure there aren't any missing parameter in the payload.
-                if (state == ODataParameterReaderState.Completed)
-                {
-                    List<string> missingParameters = new List<string>();
-
-                    // Note that the binding parameter will be specified on the Uri rather than the payload, skip the binding parameter.
-                    foreach (IEdmFunctionParameter parameter in this.FunctionImport.Parameters.Skip(this.FunctionImport.IsBindable ? 1 : 0))
-                    {
-                        if (!this.parametersRead.Contains(parameter.Name) && !parameter.Type.IsNullable)
-                        {
-                            missingParameters.Add(parameter.Name);
-                        }
-                    }
-
-                    if (missingParameters.Count > 0)
-                    {
-                        this.scopes.Push(new Scope(ODataParameterReaderState.Exception, null, null));
-                        throw new ODataException(Strings.ODataParameterReaderCore_ParametersMissingInPayload(this.FunctionImport.Name, string.Join(",", missingParameters.ToArray())));
-                    }
-                }
-
-                this.scopes.Push(new Scope(state, name, value));
-            }
-        }
-
-        /// <summary>
-        /// Removes the current scope from the stack of all scopes.
-        /// </summary>
-        /// <param name="state">The expected state of the current scope (to be popped).</param>
-        [SuppressMessage("Microsoft.Usage", "CA1801:ReviewUnusedParameters", MessageId = "state", Justification = "Used in debug builds in assertions.")]
-        [SuppressMessage("Microsoft.Performance", "CA1804:RemoveUnusedLocals", MessageId = "scope", Justification = "Used in debug builds in assertions.")]
-        protected void PopScope(ODataParameterReaderState state)
-        {
-            Debug.Assert(this.scopes.Count > 0, "Stack must have more than 1 items in order to pop an item.");
-
-            Scope scope = this.scopes.Pop();
-            Debug.Assert(scope.State == state, "scope.State == state");
-        }
 
         /// <summary>
         /// Gets the corresponding create reader method name for the given state.

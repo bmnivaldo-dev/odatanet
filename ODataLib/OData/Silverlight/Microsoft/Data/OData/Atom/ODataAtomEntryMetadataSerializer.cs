@@ -21,7 +21,7 @@ namespace Microsoft.Data.OData.Atom
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
     using System.Xml;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -148,7 +148,7 @@ namespace Microsoft.Data.OData.Atom
                     {
                         if (author == null)
                         {
-                            throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_AuthorMetadataMustNotContainNull);
+                            throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_AuthorMetadataMustNotContainNull);
                         }
 
                         // <atom:author>author data</atom:author>
@@ -172,7 +172,7 @@ namespace Microsoft.Data.OData.Atom
                     {
                         if (contributor == null)
                         {
-                            throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_ContributorMetadataMustNotContainNull);
+                            throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_ContributorMetadataMustNotContainNull);
                         }
 
                         // <atom:contributor>contributor data</atom:contributor>
@@ -189,7 +189,7 @@ namespace Microsoft.Data.OData.Atom
                     {
                         if (link == null)
                         {
-                            throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_LinkMetadataMustNotContainNull);
+                            throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_LinkMetadataMustNotContainNull);
                         }
 
                         // <atom:link>...</atom:link>
@@ -204,7 +204,7 @@ namespace Microsoft.Data.OData.Atom
                     {
                         if (category == null)
                         {
-                            throw new ODataException(o.Strings.ODataAtomWriterMetadataUtils_CategoryMetadataMustNotContainNull);
+                            throw new ODataException(ODataErrorStrings.ODataAtomWriterMetadataUtils_CategoryMetadataMustNotContainNull);
                         }
 
                         // <atom:category term="..." scheme="..." label="..."></atom:category>

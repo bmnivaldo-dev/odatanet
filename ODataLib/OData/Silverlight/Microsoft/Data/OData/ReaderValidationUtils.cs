@@ -16,10 +16,12 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Globalization;
     using System.Text;
     using Microsoft.Data.Edm;
-    using Microsoft.Data.Edm.Library;
+    using Microsoft.Data.OData.JsonLight;
     using Microsoft.Data.OData.Metadata;
     #endregion Namespaces
 
@@ -80,7 +82,8 @@ namespace Microsoft.Data.OData
         /// <param name="streamProperty">The stream property to check.</param>
         /// <param name="structuredType">The owning type of the stream property or null if no metadata is available.</param>
         /// <param name="streamEdmProperty">The stream property defined by the model.</param>
-        internal static void ValidateStreamReferenceProperty(ODataProperty streamProperty, IEdmStructuredType structuredType, IEdmProperty streamEdmProperty)
+        /// <param name="messageReaderSettings">The message reader settings being used.</param>
+        internal static void ValidateStreamReferenceProperty(ODataProperty streamProperty, IEdmStructuredType structuredType, IEdmProperty streamEdmProperty, ODataMessageReaderSettings messageReaderSettings)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(streamProperty != null, "streamProperty != null");
@@ -91,7 +94,7 @@ namespace Microsoft.Data.OData
             {
                 // If no property match was found in the metadata and an error wasn't raised, 
                 // it is an open property (which is not supported for streams).
-                if (streamEdmProperty == null)
+                if (streamEdmProperty == null && !messageReaderSettings.ReportUndeclaredLinkProperties)
                 {
                     // Fails with the correct error message.
                     ValidationUtils.ValidateOpenPropertyValue(streamProperty.Name, streamProperty.Value);
@@ -107,12 +110,14 @@ namespace Microsoft.Data.OData
         /// <param name="messageReaderSettings">The message reader settings.</param>
         /// <param name="validateNullValue">true to validate the the null value; false to only check whether the type is supported.</param>
         /// <param name="version">The version used to read the payload.</param>
+        /// <param name="propertyName">The name of the property whose value is being read, if applicable (used for error reporting).</param>
         internal static void ValidateNullValue(
-            IEdmModel model, 
-            IEdmTypeReference expectedTypeReference, 
+            IEdmModel model,
+            IEdmTypeReference expectedTypeReference,
             ODataMessageReaderSettings messageReaderSettings,
-            bool validateNullValue, 
-            ODataVersion version)
+            bool validateNullValue,
+            ODataVersion version,
+            string propertyName)
         {
             DebugUtils.CheckNoExternalCallers();
 
@@ -123,11 +128,11 @@ namespace Microsoft.Data.OData
             //   - we simply return null (treat it is as primitive null value)
             if (expectedTypeReference != null)
             {
-                ReaderValidationUtils.ValidateTypeSupported(expectedTypeReference, version);
+                ValidateTypeSupported(expectedTypeReference, version);
 
                 if (!messageReaderSettings.DisablePrimitiveTypeConversion || expectedTypeReference.TypeKind() != EdmTypeKind.Primitive)
                 {
-                    ReaderValidationUtils.ValidateNullValueAllowed(expectedTypeReference, validateNullValue, model);
+                    ValidateNullValueAllowed(expectedTypeReference, validateNullValue, model, propertyName);
                 }
             }
         }
@@ -156,14 +161,12 @@ namespace Microsoft.Data.OData
         /// <param name="propertyName">The name of the property to find.</param>
         /// <param name="owningStructuredType">The owning type of the property with name <paramref name="propertyName"/> 
         /// or null if no metadata is available.</param>
-        /// <param name="messageReaderSettings">The message reader settings being used.</param>
         /// <returns>The <see cref="IEdmProperty"/> instance representing the property with name <paramref name="propertyName"/> 
         /// or null if no metadata is available.</returns>
-        internal static IEdmProperty FindDefinedProperty(string propertyName, IEdmStructuredType owningStructuredType, ODataMessageReaderSettings messageReaderSettings)
+        internal static IEdmProperty FindDefinedProperty(string propertyName, IEdmStructuredType owningStructuredType)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
-            Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
 
             if (owningStructuredType == null)
             {
@@ -171,15 +174,6 @@ namespace Microsoft.Data.OData
             }
 
             IEdmProperty property = owningStructuredType.FindProperty(propertyName);
-
-            if (property == null && owningStructuredType.IsOpen)
-            {
-                if (messageReaderSettings.UndeclaredPropertyBehaviorKinds != ODataUndeclaredPropertyBehaviorKinds.None)
-                {
-                    throw new ODataException(Strings.ReaderValidationUtils_UndeclaredPropertyBehaviorKindSpecifiedForOpenType(propertyName, owningStructuredType.ODataFullName()));
-                }
-            }
-
             return property;
         }
 
@@ -208,10 +202,10 @@ namespace Microsoft.Data.OData
                 return null;
             }
 
-            IEdmProperty property = FindDefinedProperty(propertyName, owningStructuredType, messageReaderSettings);
+            IEdmProperty property = FindDefinedProperty(propertyName, owningStructuredType);
             if (property == null && !owningStructuredType.IsOpen)
             {
-                if (messageReaderSettings.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.IgnoreUndeclaredValueProperty))
+                if (messageReaderSettings.IgnoreUndeclaredValueProperties)
                 {
                     ignoreProperty = true;
                 }
@@ -224,6 +218,21 @@ namespace Microsoft.Data.OData
             return property;
         }
 
+        /// <summary>
+        /// Validates that the expected property name matches the property name read from the payload.
+        /// </summary>
+        /// <param name="expectedPropertyName">The expected property name.</param>
+        /// <param name="payloadPropertyName">The property name read from the payload.</param>
+        internal static void ValidateExpectedPropertyName(string expectedPropertyName, string payloadPropertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (expectedPropertyName != null && string.CompareOrdinal(expectedPropertyName, payloadPropertyName) != 0)
+            {
+                throw new ODataException(Strings.ReaderValidationUtils_NonMatchingPropertyNames(payloadPropertyName, expectedPropertyName));
+            }
+        }
+        
         /// <summary>
         /// Validates that a property with the specified name exists on a given structured type.
         /// The structured type can be null if no metadata is available.
@@ -245,10 +254,10 @@ namespace Microsoft.Data.OData
                 return null;
             }
 
-            IEdmProperty property = FindDefinedProperty(propertyName, owningStructuredType, messageReaderSettings);
+            IEdmProperty property = FindDefinedProperty(propertyName, owningStructuredType);
             if (property == null && !owningStructuredType.IsOpen)
             {
-                if (!messageReaderSettings.UndeclaredPropertyBehaviorKinds.HasFlag(ODataUndeclaredPropertyBehaviorKinds.ReportUndeclaredLinkProperty))
+                if (!messageReaderSettings.ReportUndeclaredLinkProperties)
                 {
                     throw new ODataException(Strings.ValidationUtils_PropertyDoesNotExistOnType(propertyName, owningStructuredType.ODataFullName()));
                 }
@@ -283,7 +292,7 @@ namespace Microsoft.Data.OData
             IEdmProperty property = ValidateLinkPropertyDefined(propertyName, owningEntityType, messageReaderSettings);
             if (property == null)
             {
-                if (owningEntityType.IsOpen)
+                if (owningEntityType.IsOpen && !messageReaderSettings.ReportUndeclaredLinkProperties)
                 {
                     // We don't support open navigation properties
                     throw new ODataException(Strings.ValidationUtils_OpenNavigationProperty(propertyName, owningEntityType.ODataFullName()));
@@ -451,8 +460,12 @@ namespace Microsoft.Data.OData
                     payloadTypeName,
                     model,
                     messageReaderSettings,
-                    version,
-                    out serializationTypeNameAnnotation);
+                    version);
+
+                if (targetTypeReference != null)
+                {
+                    serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, targetTypeReference);
+                }
             }
 
             if (expectedTypeKind != EdmTypeKind.None && targetTypeReference != null)
@@ -519,7 +532,7 @@ namespace Microsoft.Data.OData
                 // If there's no model, it means we should not have the expected type either, and that there's no type to use,
                 // no metadata validation to perform.
                 Debug.Assert(expectedTypeReference == null, "If we don't have a model, we must not have expected type either.");
-                return GetNullablePayloadTypeReference(payloadType ?? defaultPayloadType);
+                return MetadataUtils.GetNullablePayloadTypeReference(payloadType ?? defaultPayloadType);
             }
 
             // If the primitive type conversion is off, use the payload type always.
@@ -529,7 +542,7 @@ namespace Microsoft.Data.OData
                 // If there's no payload type, use the default payload type.
                 // Note that in collections the items without type should inherit the type name from the collection, in that case the expectedTypeReference
                 // is never null (assuming we do have a model), so we won't get here.
-                return GetNullablePayloadTypeReference(payloadType ?? defaultPayloadType);
+                return MetadataUtils.GetNullablePayloadTypeReference(payloadType ?? defaultPayloadType);
             }
 
             if (messageReaderSettings.DisableStrictMetadataValidation)
@@ -569,7 +582,6 @@ namespace Microsoft.Data.OData
         /// <param name="model">The model to use.</param>
         /// <param name="messageReaderSettings">The message reader settings to use.</param>
         /// <param name="version">The version of the payload being read.</param>
-        /// <param name="serializationTypeNameAnnotation">Potentially non-null instance of an annotation to put on the value reported from the reader.</param>
         /// <returns>
         /// The target type reference to use for parsing the value.
         /// If there is no user specified model, this will return null.
@@ -586,8 +598,7 @@ namespace Microsoft.Data.OData
             string payloadTypeName,
             IEdmModel model,
             ODataMessageReaderSettings messageReaderSettings,
-            ODataVersion version,
-            out SerializationTypeNameAnnotation serializationTypeNameAnnotation)
+            ODataVersion version)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(messageReaderSettings != null, "messageReaderSettings != null");
@@ -635,8 +646,6 @@ namespace Microsoft.Data.OData
                 ValidationUtils.ValidateTypeKind(payloadTypeKind, expectedTypeKind, payloadTypeName);
             }
 
-            serializationTypeNameAnnotation = null;
-
             if (!model.IsUserModel())
             {
                 // If there's no model, it means we should not have the expected type either, and that there's no type to use,
@@ -644,14 +653,13 @@ namespace Microsoft.Data.OData
                 Debug.Assert(expectedTypeReference == null, "If we don't have a model, we must not have expected type either.");
                 return null;
             }
-
+            
             if (expectedTypeReference == null || useExpectedTypeOnlyForTypeResolution)
             {
+                Debug.Assert(payloadTypeName == null || payloadType != null, "The payload type must have resolved before we get here.");
                 return ResolveAndValidateTargetTypeWithNoExpectedType(
                     expectedTypeKind,
-                    payloadType,
-                    payloadTypeName,
-                    out serializationTypeNameAnnotation);
+                    payloadType);
             }
 
             if (messageReaderSettings.DisableStrictMetadataValidation)
@@ -659,17 +667,14 @@ namespace Microsoft.Data.OData
                 return ResolveAndValidateTargetTypeStrictValidationDisabled(
                     expectedTypeKind,
                     expectedTypeReference,
-                    payloadType,
-                    payloadTypeName,
-                    out serializationTypeNameAnnotation);
+                    payloadType);
             }
 
+            Debug.Assert(payloadTypeName == null || payloadType != null, "The payload type must have resolved before we get here.");
             return ResolveAndValidateTargetTypeStrictValidationEnabled(
                 expectedTypeKind,
                 expectedTypeReference,
-                payloadType,
-                payloadTypeName,
-                out serializationTypeNameAnnotation);
+                payloadType);
         }
 
         /// <summary>
@@ -681,7 +686,7 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(encoding != null, "encoding != null");
 
-#if SILVERLIGHT || WINDOWS_PHONE
+#if SILVERLIGHT || WINDOWS_PHONE || PORTABLELIB
             if (string.CompareOrdinal(Encoding.UTF8.WebName, encoding.WebName) != 0)
 #else
             if (!encoding.IsSingleByte && Encoding.UTF8.CodePage != encoding.CodePage)
@@ -702,7 +707,7 @@ namespace Microsoft.Data.OData
 
             if (typeReference != null)
             {
-                if (typeReference.IsNonEntityODataCollectionTypeKind())
+                if (typeReference.IsNonEntityCollectionType())
                 {
                     ODataVersionChecker.CheckCollectionValue(version);
                 }
@@ -714,22 +719,163 @@ namespace Microsoft.Data.OData
         }
 
         /// <summary>
+        /// Validates that the parsed metadata URI from the payload is consistent with the expected
+        /// entity set and entity type when reading a feed or entry payload. This method updates 
+        /// the <paramref name="scope"/> if the metadata URI specifies more derived information.
+        /// </summary>
+        /// <param name="metadataUriParseResult">The parse result of the metadata URI from the payload.</param>
+        /// <param name="scope">The top-level scope representing the reader state.</param>
+        internal static void ValidateFeedOrEntryMetadataUri(ODataJsonLightMetadataUriParseResult metadataUriParseResult, ODataReaderCore.Scope scope)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(metadataUriParseResult != null, "metadataUriParseResult != null");
+            Debug.Assert(
+                metadataUriParseResult.EntitySet != null && metadataUriParseResult.EdmType != null,
+                "metadataUriParseResult.EntitySet != null && metadataUriParseResult.StructuredType != null");
+            Debug.Assert(metadataUriParseResult.EdmType is IEdmEntityType, "metadataUriParseResult.StructuredType is IEdmEntityType");
+
+            // Set the entity set name or make sure the entity set names match.
+            if (scope.EntitySet == null)
+            {
+                scope.EntitySet = metadataUriParseResult.EntitySet;
+            }
+            else if (string.CompareOrdinal(scope.EntitySet.FullName(), metadataUriParseResult.EntitySet.FullName()) != 0)
+            {
+                throw new ODataException(Strings.ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntitySet(
+                    UriUtilsCommon.UriToString(metadataUriParseResult.MetadataUri), 
+                    metadataUriParseResult.EntitySet.FullName(), 
+                    scope.EntitySet.FullName()));
+            }
+
+            // Set the entity type or make sure the entity types are assignable.
+            IEdmEntityType payloadEntityType = (IEdmEntityType)metadataUriParseResult.EdmType;
+            if (scope.EntityType == null)
+            {
+                scope.EntityType = payloadEntityType;
+            }
+            else 
+            {
+                if (scope.EntityType.IsAssignableFrom(payloadEntityType))
+                {
+                    scope.EntityType = payloadEntityType;
+                }
+                else if (!payloadEntityType.IsAssignableFrom(scope.EntityType))
+                {
+                    throw new ODataException(Strings.ReaderValidationUtils_MetadataUriValidationInvalidExpectedEntityType(
+                        UriUtilsCommon.UriToString(metadataUriParseResult.MetadataUri),
+                        metadataUriParseResult.EdmType.ODataFullName(),
+                        scope.EntityType.FullName()));
+                }
+            }
+        }
+        
+        /// <summary>
+        /// Validates that the parsed metadata URI from the payload is consistent with the expected
+        /// navigation property.
+        /// </summary>
+        /// <param name="metadataUriParseResult">The parse result of the metadata URI from the payload.</param>
+        /// <param name="navigationProperty">The expected navigation property.</param>
+        /// <remarks>This method is used to validate metadata URIs for both singleton entity reference links
+        /// and collections of entity reference links.</remarks>
+        internal static void ValidateEntityReferenceLinkMetadataUri(ODataJsonLightMetadataUriParseResult metadataUriParseResult, IEdmNavigationProperty navigationProperty)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(metadataUriParseResult != null, "metadataUriParseResult != null");
+
+            if (navigationProperty == null)
+            {
+                return;
+            }
+
+            IEdmNavigationProperty payloadNavigationProperty = metadataUriParseResult.NavigationProperty;
+            Debug.Assert(payloadNavigationProperty != null, "payloadNavigationProperty != null");
+
+            if (string.CompareOrdinal(navigationProperty.Name, payloadNavigationProperty.Name) != 0)
+            {
+                throw new ODataException(Strings.ReaderValidationUtils_MetadataUriValidationNonMatchingPropertyNames(
+                    UriUtilsCommon.UriToString(metadataUriParseResult.MetadataUri),
+                    payloadNavigationProperty.Name,
+                    payloadNavigationProperty.DeclaringEntityType().FullName(),
+                    navigationProperty.Name));
+            }
+
+            if (!navigationProperty.DeclaringType.IsEquivalentTo(payloadNavigationProperty.DeclaringType))
+            {
+                throw new ODataException(Strings.ReaderValidationUtils_MetadataUriValidationNonMatchingDeclaringTypes(
+                    UriUtilsCommon.UriToString(metadataUriParseResult.MetadataUri),
+                    payloadNavigationProperty.Name,
+                    payloadNavigationProperty.DeclaringEntityType().FullName(),
+                    navigationProperty.DeclaringEntityType().FullName()));
+            }
+        }
+
+        /// <summary>
+        /// Validates that the parsed metadata URI from the payload is consistent with the expected
+        /// collection item type when reading collection payloads.
+        /// </summary>
+        /// <param name="metadataUriParseResult">The parse result of the metadata URI from the payload.</param>
+        /// <param name="expectedItemTypeReference">The expected item type of the collection items.</param>
+        /// <returns>The actual item type of the collection items.</returns>
+        internal static IEdmTypeReference ValidateCollectionMetadataUriAndGetPayloadItemTypeReference(
+            ODataJsonLightMetadataUriParseResult metadataUriParseResult,
+            IEdmTypeReference expectedItemTypeReference)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            if (metadataUriParseResult == null)
+            {
+                return expectedItemTypeReference;
+            }
+
+            Debug.Assert(metadataUriParseResult.EdmType != null, "metadataUriParseResult.EdmType != null");
+            Debug.Assert(metadataUriParseResult.EdmType is IEdmCollectionType, "metadataUriParseResult.EdmType is IEdmCollectionType");
+            IEdmCollectionType actualCollectionType = (IEdmCollectionType)metadataUriParseResult.EdmType;
+            if (expectedItemTypeReference != null)
+            {
+                // We allow co-variance in collection types (e.g., expecting the item type of Geography from a payload of Collection(GeographyPoint).
+                if (!expectedItemTypeReference.IsAssignableFrom(actualCollectionType.ElementType))
+                {
+                    throw new ODataException(OData.Strings.ReaderValidationUtils_MetadataUriDoesNotReferTypeAssignableToExpectedType(
+                        UriUtilsCommon.UriToString(metadataUriParseResult.MetadataUri),
+                        actualCollectionType.ElementType.ODataFullName(),
+                        expectedItemTypeReference.ODataFullName()));
+                }
+            }
+
+            return actualCollectionType.ElementType;
+        }
+
+        /// <summary>
+        /// Validates that the property in an operation (an action or a function) is valid.
+        /// </summary>
+        /// <param name="propertyValue">The value of the property.</param>
+        /// <param name="propertyName">The name of the property (used for error reporting).</param>
+        /// <param name="metadata">The metadata value for the operation (used for error reporting).</param>
+        /// <param name="operationsHeader">The header for the operation, either 'actions' or 'functions'.</param>
+        internal static void ValidateOperationProperty(object propertyValue, string propertyName, string metadata, string operationsHeader)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!String.IsNullOrEmpty(metadata), "!string.IsNullOrEmpty(metadata)");
+            Debug.Assert(!String.IsNullOrEmpty(operationsHeader), "!string.IsNullOrEmpty(operationsHeader)");
+
+            if (propertyValue == null)
+            {
+                throw new ODataException(OData.Strings.ODataJsonOperationsDeserializerUtils_OperationPropertyCannotBeNull(
+                    propertyName,
+                    metadata,
+                    operationsHeader));
+            }
+        }
+
+        /// <summary>
         /// Resolves the payload type if there's no expected type.
         /// </summary>
         /// <param name="expectedTypeKind">The expected type kind for the value.</param>
         /// <param name="payloadType">The payload type, or null if the payload type was not specified, or it didn't resolve against the model.</param>
-        /// <param name="payloadTypeName">The payload type name, or null if no payload type was specified.</param>
-        /// <param name="serializationTypeNameAnnotation">Potentially non-null instance of an annotation to put on the value reported from the reader.</param>
         /// <returns>The target type reference to use for parsing the value.</returns>
         private static IEdmTypeReference ResolveAndValidateTargetTypeWithNoExpectedType(
             EdmTypeKind expectedTypeKind,
-            IEdmType payloadType,
-            string payloadTypeName,
-            out SerializationTypeNameAnnotation serializationTypeNameAnnotation)
+            IEdmType payloadType)
         {
-            Debug.Assert(payloadTypeName == null || payloadType != null, "The payload type must have resolved before we get here.");
-            serializationTypeNameAnnotation = null;
-
             // No expected type (for example an open property, but other scenarios are possible)
             // We need some type to go on. We do have a model, so we must perform metadata validation and for that we need a type.
             if (payloadType == null)
@@ -744,7 +890,6 @@ namespace Microsoft.Data.OData
 
             // Payload types are always nullable.
             IEdmTypeReference payloadTypeReference = payloadType.ToTypeReference(/*nullable*/ true);
-            serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, payloadTypeReference);
 
             // Use the payload type (since we don't have any other).
             return payloadTypeReference;
@@ -756,15 +901,11 @@ namespace Microsoft.Data.OData
         /// <param name="expectedTypeKind">The expected type kind for the value.</param>
         /// <param name="expectedTypeReference">The expected type reference, or null if no expected type is available.</param>
         /// <param name="payloadType">The payload type, or null if the payload type was not specified, or it didn't resolve against the model.</param>
-        /// <param name="payloadTypeName">The payload type name, or null if no payload type was specified.</param>
-        /// <param name="serializationTypeNameAnnotation">Potentially non-null instance of an annotation to put on the value reported from the reader.</param>
         /// <returns>The target type reference to use for parsing the value.</returns>
         private static IEdmTypeReference ResolveAndValidateTargetTypeStrictValidationDisabled(
             EdmTypeKind expectedTypeKind,
             IEdmTypeReference expectedTypeReference,
-            IEdmType payloadType,
-            string payloadTypeName,
-            out SerializationTypeNameAnnotation serializationTypeNameAnnotation)
+            IEdmType payloadType)
         {
             // Lax validation logic
             switch (expectedTypeKind)
@@ -788,7 +929,6 @@ namespace Microsoft.Data.OData
                         if (EdmLibraryExtensions.IsAssignableFrom(expectedTypeReference.AsEntity().EntityDefinition(), (IEdmEntityType)payloadType))
                         {
                             IEdmTypeReference payloadTypeReference = payloadType.ToTypeReference(/*nullable*/ true);
-                            serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, payloadTypeReference);
                             return payloadTypeReference;
                         }
                     }
@@ -807,8 +947,6 @@ namespace Microsoft.Data.OData
                     throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ReaderValidationUtils_ResolveAndValidateTypeName_Strict_TypeKind));
             }
 
-            serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, expectedTypeReference);
-
             // Either there's no payload type, in which case use the expected one, or the payload one and the expected one are equal.
             return expectedTypeReference;
         }
@@ -819,18 +957,12 @@ namespace Microsoft.Data.OData
         /// <param name="expectedTypeKind">The expected type kind for the value.</param>
         /// <param name="expectedTypeReference">The expected type reference, or null if no expected type is available.</param>
         /// <param name="payloadType">The payload type, or null if the payload type was not specified, or it didn't resolve against the model.</param>
-        /// <param name="payloadTypeName">The payload type name, or null if no payload type was specified.</param>
-        /// <param name="serializationTypeNameAnnotation">Potentially non-null instance of an annotation to put on the value reported from the reader.</param>
         /// <returns>The target type reference to use for parsing the value.</returns>
         private static IEdmTypeReference ResolveAndValidateTargetTypeStrictValidationEnabled(
             EdmTypeKind expectedTypeKind,
             IEdmTypeReference expectedTypeReference,
-            IEdmType payloadType,
-            string payloadTypeName,
-            out SerializationTypeNameAnnotation serializationTypeNameAnnotation)
+            IEdmType payloadType)
         {
-            Debug.Assert(payloadTypeName == null || payloadType != null, "The payload type must have resolved before we get here.");
-
             // Strict validation logic
             switch (expectedTypeKind)
             {
@@ -847,7 +979,6 @@ namespace Microsoft.Data.OData
                         // The payload type must be assignable to the expected type.
                         IEdmTypeReference payloadTypeReference = payloadType.ToTypeReference(/*nullable*/ true);
                         ValidationUtils.ValidateEntityTypeIsAssignable((IEdmEntityTypeReference)expectedTypeReference, (IEdmEntityTypeReference)payloadTypeReference);
-                        serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, payloadTypeReference);
 
                         // Use the payload type
                         return payloadTypeReference;
@@ -869,20 +1000,8 @@ namespace Microsoft.Data.OData
                     throw new ODataException(Strings.General_InternalError(InternalErrorCodes.ReaderValidationUtils_ResolveAndValidateTypeName_Strict_TypeKind));
             }
 
-            serializationTypeNameAnnotation = CreateSerializationTypeNameAnnotation(payloadTypeName, expectedTypeReference);
-
             // Either there's no payload type, in which case use the expected one, or the payload one and the expected one are equal.
             return expectedTypeReference;
-        }
-
-        /// <summary>
-        /// Gets the nullable type reference for a payload type; if the payload type is null, uses Edm.String.
-        /// </summary>
-        /// <param name="payloadType">The payload type to get the type reference for.</param>
-        /// <returns>The nullable <see cref="IEdmTypeReference"/> for the <paramref name="payloadType"/>.</returns>
-        private static IEdmTypeReference GetNullablePayloadTypeReference(IEdmType payloadType)
-        {
-            return payloadType == null ? null : payloadType.ToTypeReference(true);
         }
 
         /// <summary>
@@ -946,8 +1065,8 @@ namespace Microsoft.Data.OData
         {
             Debug.Assert(expectedTypeReference != null, "expectedTypeReference != null");
             Debug.Assert(payloadType != null, "payloadType != null");
-            Debug.Assert(expectedTypeReference.IsNonEntityODataCollectionTypeKind(), "This method only works on atomic collections.");
-            Debug.Assert(payloadType.IsNonEntityODataCollectionTypeKind(), "This method only works on atomic collections.");
+            Debug.Assert(expectedTypeReference.IsNonEntityCollectionType(), "This method only works on atomic collections.");
+            Debug.Assert(payloadType.IsNonEntityCollectionType(), "This method only works on atomic collections.");
 
             IEdmCollectionTypeReference collectionTypeReference = ValidationUtils.ValidateCollectionType(expectedTypeReference);
             IEdmTypeReference expectedItemTypeReference = collectionTypeReference.GetCollectionItemType();
@@ -1020,34 +1139,41 @@ namespace Microsoft.Data.OData
             // If the DisablePrimitiveTypeConversion is on, we must not infer the type kind from the expected type
             // but instead we need to read it from the payload.
             // This is necessary to correctly fail on complex/collection as well as to correctly read spatial values.
+            EdmTypeKind expectedTypeKind = EdmTypeKind.None;
+            if (!useExpectedTypeOnlyForTypeResolution)
+            {
+                expectedTypeKind = GetExpectedTypeKind(expectedTypeReference, messageReaderSettings);
+            }
+
             EdmTypeKind targetTypeKind;
-            if (expectedTypeReference != null &&
-                !useExpectedTypeOnlyForTypeResolution &&
-                (!expectedTypeReference.IsODataPrimitiveTypeKind() || !messageReaderSettings.DisablePrimitiveTypeConversion))
+            if (expectedTypeKind != EdmTypeKind.None)
             {
                 // If we have an expected type, use that.
-                targetTypeKind = expectedTypeReference.TypeKind();
-            }
-            else if (payloadTypeKind != EdmTypeKind.None)
-            {
-                Debug.Assert(
-                    messageReaderSettings.ReaderBehavior.TypeResolver == null || 
-                    messageReaderSettings.ReaderBehavior.FormatBehaviorKind == ODataBehaviorKind.WcfDataServicesClient,
-                    "A custom type resolver is only supported in the client format behavior.");
-
-                // If we have a type kind based on the type name, use it.
-                if (!forEntityValue)
-                {
-                    ValidationUtils.ValidateValueTypeKind(payloadTypeKind, payloadTypeName);
-                }
-
-                targetTypeKind = payloadTypeKind;
+                targetTypeKind = expectedTypeKind;
             }
             else
             {
-                // If payloadTypeKind == EdmTypeKind.None, we could not determine the payload type kind
-                // because there was no type name in the payload; detect the type kind from the shape of the payload.
-                targetTypeKind = typeKindFromPayloadFunc();
+                if (payloadTypeKind != EdmTypeKind.None)
+                {
+                    Debug.Assert(
+                        messageReaderSettings.ReaderBehavior.TypeResolver == null 
+                        || messageReaderSettings.ReaderBehavior.FormatBehaviorKind == ODataBehaviorKind.WcfDataServicesClient, 
+                        "A custom type resolver is only supported in the client format behavior.");
+
+                    // If we have a type kind based on the type name, use it.
+                    if (!forEntityValue)
+                    {
+                        ValidationUtils.ValidateValueTypeKind(payloadTypeKind, payloadTypeName);
+                    }
+
+                    targetTypeKind = payloadTypeKind;
+                }
+                else
+                {
+                    // If payloadTypeKind == EdmTypeKind.None, we could not determine the payload type kind
+                    // because there was no type name in the payload; detect the type kind from the shape of the payload.
+                    targetTypeKind = typeKindFromPayloadFunc();
+                }
             }
 
             Debug.Assert(targetTypeKind != EdmTypeKind.None, "We should have determined the target type kind by now.");
@@ -1058,6 +1184,33 @@ namespace Microsoft.Data.OData
             }
 
             return targetTypeKind;
+        }
+
+        /// <summary>
+        /// Gets the expected type kind based on the given <see cref="IEdmTypeReference"/>, or EdmTypeKind.None if no specific type should be expected.
+        /// </summary>
+        /// <param name="expectedTypeReference">The expected type reference.</param>
+        /// <param name="messageReaderSettings">The message reader settings.</param>
+        /// <returns>The expected type kind based on the settings and type reference, or EdmTypeKind.None if no specific type should be expected.</returns>
+        private static EdmTypeKind GetExpectedTypeKind(IEdmTypeReference expectedTypeReference, ODataMessageReaderSettings messageReaderSettings)
+        {
+            IEdmType expectedTypeDefinition;
+            if (expectedTypeReference == null || (expectedTypeDefinition = expectedTypeReference.Definition) == null)
+            {
+                return EdmTypeKind.None;
+            }
+
+            // If the DisablePrimitiveTypeConversion is on, we must not infer the type kind from the expected type
+            // but instead we need to read it from the payload.
+            // This is necessary to correctly fail on complex/collection as well as to correctly read spatial values.
+            EdmTypeKind expectedTypeKind = expectedTypeDefinition.TypeKind;
+            if (messageReaderSettings.DisablePrimitiveTypeConversion && (expectedTypeKind == EdmTypeKind.Primitive && !expectedTypeDefinition.IsStream()))
+            {
+                return EdmTypeKind.None;
+            }
+
+            // Otherwise, if we have an expected type, use that.
+            return expectedTypeKind;
         }
 
         /// <summary>
@@ -1093,7 +1246,8 @@ namespace Microsoft.Data.OData
         /// <param name="expectedValueTypeReference">The expected type for the value, or null if no such type is available.</param>
         /// <param name="validateNullValue">true to validate the null value; otherwise false.</param>
         /// <param name="model">The model to use to get the data service version.</param>
-        private static void ValidateNullValueAllowed(IEdmTypeReference expectedValueTypeReference, bool validateNullValue, IEdmModel model)
+        /// <param name="propertyName">The name of the property whose value is being read, if applicable (used for error reporting).</param>
+        private static void ValidateNullValueAllowed(IEdmTypeReference expectedValueTypeReference, bool validateNullValue, IEdmModel model, string propertyName)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(model != null, "For null validation, model is required.");
@@ -1103,19 +1257,19 @@ namespace Microsoft.Data.OData
                 Debug.Assert(
                     expectedValueTypeReference.IsODataPrimitiveTypeKind() ||
                     expectedValueTypeReference.IsODataComplexTypeKind() ||
-                    expectedValueTypeReference.IsNonEntityODataCollectionTypeKind(),
+                    expectedValueTypeReference.IsNonEntityCollectionType(),
                     "Only primitive, complex and collection types are supported by this method.");
 
                 if (expectedValueTypeReference.IsODataPrimitiveTypeKind())
                 {
                     if (!expectedValueTypeReference.IsNullable)
                     {
-                        throw new ODataException(Strings.ReaderValidationUtils_NullValueForNonNullableType(expectedValueTypeReference.ODataFullName()));
+                        ThrowNullValueForNonNullableTypeException(expectedValueTypeReference, propertyName);
                     }
                 }
-                else if (expectedValueTypeReference.IsNonEntityODataCollectionTypeKind())
+                else if (expectedValueTypeReference.IsNonEntityCollectionType())
                 {
-                    throw new ODataException(Strings.ReaderValidationUtils_NullValueForNonNullableType(expectedValueTypeReference.ODataFullName()));
+                    ThrowNullValueForNonNullableTypeException(expectedValueTypeReference, propertyName);
                 }
                 else if (expectedValueTypeReference.IsODataComplexTypeKind())
                 {
@@ -1124,11 +1278,26 @@ namespace Microsoft.Data.OData
                         IEdmComplexTypeReference complexTypeReference = expectedValueTypeReference.AsComplex();
                         if (!complexTypeReference.IsNullable)
                         {
-                            throw new ODataException(Strings.ReaderValidationUtils_NullValueForNonNullableType(expectedValueTypeReference.ODataFullName()));
+                            ThrowNullValueForNonNullableTypeException(expectedValueTypeReference, propertyName);
                         }
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Create and throw exception that a null value was found when the expected type is non-nullable.
+        /// </summary>
+        /// <param name="expectedValueTypeReference">The expected type for this value.</param>
+        /// <param name="propertyName">The name of the property whose value is being read, if applicable.</param>
+        private static void ThrowNullValueForNonNullableTypeException(IEdmTypeReference expectedValueTypeReference, string propertyName)
+        {
+            if (string.IsNullOrEmpty(propertyName))
+            {
+                throw new ODataException(Strings.ReaderValidationUtils_NullValueForNonNullableType(expectedValueTypeReference.ODataFullName()));
+            }
+
+            throw new ODataException(Strings.ReaderValidationUtils_NullNamedValueForNonNullableType(propertyName, expectedValueTypeReference.ODataFullName()));
         }
     }
 }

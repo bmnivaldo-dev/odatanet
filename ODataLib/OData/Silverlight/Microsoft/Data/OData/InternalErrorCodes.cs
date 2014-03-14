@@ -31,7 +31,7 @@ namespace Microsoft.Data.OData
         /// <summary>Unreachable codepath in ODataWriterCore.DuplicatePropertyNamesChecker.</summary>
         ODataWriterCore_DuplicatePropertyNamesChecker,
 
-        /// <summary>Unreachable codepath in ODataWriterCore.GetParentNavigationLinkScope.</summary>
+        /// <summary>Unreachable codepath in ODataWriterCore.ParentNavigationLinkScope.</summary>
         ODataWriterCore_ParentNavigationLinkScope,
 
         /// <summary>Unreachable codepath in ODataUtils.VersionString</summary>
@@ -163,41 +163,35 @@ namespace Microsoft.Data.OData
         /// <summary>Unreachable codepath in ODataReaderCore.ReadImplementation.</summary>
         ODataReaderCore_ReadImplementation,
 
-        /// <summary>Unreachable codepath in ODataJsonEntryAndFeedDeserializer.ReadFeedProperty.</summary>
-        ODataJsonEntryAndFeedDeserializer_ReadFeedProperty,
+        /// <summary>Unreachable codepath in ODataReaderCoreAsync.ReadAsynchronously.</summary>
+        ODataReaderCoreAsync_ReadAsynchronously,
 
-        /// <summary>Unreachable codepath in ODataJsonReader.ReadEntryStart.</summary>
-        ODataJsonReader_ReadEntryStart,
+        /// <summary>Unreachable codepath in ODataVerboseJsonEntryAndFeedDeserializer.ReadFeedProperty.</summary>
+        ODataVerboseJsonEntryAndFeedDeserializer_ReadFeedProperty,
 
-        /// <summary>Unreachable codepath in ODataJsonReaderUtils.GetPayloadTypeName.</summary>
-        ODataJsonReaderUtils_GetPayloadTypeName,
+        /// <summary>Unreachable codepath in ODataVerboseJsonReader.ReadEntryStart.</summary>
+        ODataVerboseJsonReader_ReadEntryStart,
 
-        /// <summary>Unreachable codepath in ODataJsonEntryAndFeedDeserializer.ReadEntryProperty.</summary>
-        ODataJsonEntryAndFeedDeserializer_ReadEntryProperty,
-
-        /// <summary>Unreachable codepath in ODataJsonReader.ReadAtNavigationLinkStartImplementation.</summary>
-        ODataJsonReader_ReadAtNavigationLinkStartImplementation,
-
-        /// <summary>Unreachable codepath in ODataJsonPropertyAndValueDeserializer.ReadPropertyValue.</summary>
-        ODataJsonPropertyAndValueDeserializer_ReadPropertyValue,
+        /// <summary>Unreachable codepath in ODataVerboseJsonPropertyAndValueDeserializer.ReadPropertyValue.</summary>
+        ODataVerboseJsonPropertyAndValueDeserializer_ReadPropertyValue,
 
         /// <summary>Unreachable codepath in ODataCollectionReader.CreateReader.</summary>
         ODataCollectionReader_CreateReader_UnreachableCodePath,
 
-        /// <summary>Unreachable codepath in ODataCollectionReader.ReadImplementation.</summary>
-        ODataCollectionReader_ReadImplementation,
+        /// <summary>Unreachable codepath in ODataCollectionReaderCore.ReadImplementation.</summary>
+        ODataCollectionReaderCore_ReadImplementation,
 
-        /// <summary>Unreachable codepath in ODataParameterReader.ReadImplementation.</summary>
-        ODataParameterReader_ReadImplementation,
+        /// <summary>Unreachable codepath in ODataCollectionReaderCoreAsync.ReadAsynchronously.</summary>
+        ODataCollectionReaderCoreAsync_ReadAsynchronously,
+
+        /// <summary>Unreachable codepath in ODataParameterReaderCore.ReadImplementation.</summary>
+        ODataParameterReaderCore_ReadImplementation,
+
+        /// <summary>Unreachable codepath in ODataParameterReaderCoreAsync.ReadAsynchronously.</summary>
+        ODataParameterReaderCoreAsync_ReadAsynchronously,
 
         /// <summary>The value from the parameter reader must be a primitive value, an ODataComplexValue or null</summary>
         ODataParameterReaderCore_ValueMustBePrimitiveOrComplexOrNull,
-
-        /// <summary>Unrecognized format in ODataInputContext.CreateInputContext.</summary>
-        ODataInputContext_CreateInputContext_UnrecognizedFormat,
-
-        /// <summary>Unrecognized format in ODataOutputContext.CreateInputContext.</summary>
-        ODataOutputContext_CreateOutputContext_UnrecognizedFormat,
 
         /// <summary>Unreachable codepath in ODataAtomReader.ReadAtNavigationLinkStartImplementation.</summary>
         ODataAtomReader_ReadAtNavigationLinkStartImplementation,
@@ -234,5 +228,59 @@ namespace Microsoft.Data.OData
 
         /// <summary>Unreachable codepath in EpmExtensionMethods.ToAttributeValue(ODataSyndicationItemProperty) when found unexpected type syndication item property kind.</summary>
         EpmExtensionMethods_ToAttributeValue_SyndicationItemProperty,
+
+        /// <summary>The ODataMetadataFormat.CreateOutputContextAsync was called, but this method is not yet supported.</summary>
+        ODataMetadataFormat_CreateOutputContextAsync,
+
+        /// <summary>The ODataMetadataFormat.CreateInputContextAsync was called, but this method is not yet supported.</summary>
+        ODataMetadataFormat_CreateInputContextAsync,
+
+        /// <summary>An unsupported method or property has been called on the IDictionary implementation of the ODataModelFunctions.</summary>
+        ODataModelFunctions_UnsupportedMethodOrProperty,
+
+        /// <summary>Unreachable codepath in ODataJsonLightPropertyAndValueDeserializer.ReadPropertyValue.</summary>
+        ODataJsonLightPropertyAndValueDeserializer_ReadPropertyValue,
+
+        /// <summary>Unreachable codepath in ODataJsonLightPropertyAndValueDeserializer.GetNonEntityValueKind.</summary>
+        ODataJsonLightPropertyAndValueDeserializer_GetNonEntityValueKind,
+
+        /// <summary>Unreachable codepath in ODataJsonLightEntryAndFeedDeserializer.ReadFeedProperty.</summary>
+        ODataJsonLightEntryAndFeedDeserializer_ReadFeedProperty,
+
+        /// <summary>Unreachable codepath in ODataJsonLightReader.ReadEntryStart.</summary>
+        ODataJsonLightReader_ReadEntryStart,
+
+        /// <summary>Unreachable codepath in ODataJsonLightEntryAndFeedDeserializer_ReadTopLevelFeedAnnotations.ReadTopLevelFeedAnnotations.</summary>
+        ODataJsonLightEntryAndFeedDeserializer_ReadTopLevelFeedAnnotations,
+
+        /// <summary>Unreachable codepath in ODataJsonLightReader.ReadFeedEnd.</summary>
+        ODataJsonLightReader_ReadFeedEnd,
+
+        /// <summary>Unreachable codepath in ODataJsonLightCollectionDeserializer.ReadCollectionStart.</summary>
+        ODataJsonLightCollectionDeserializer_ReadCollectionStart,
+
+        /// <summary>Unreachable codepath in ODataJsonLightCollectionDeserializer.ReadCollectionStart.TypeKindFromPayloadFunc.</summary>
+        ODataJsonLightCollectionDeserializer_ReadCollectionStart_TypeKindFromPayloadFunc,
+
+        /// <summary>Unreachable codepath in ODataJsonLightCollectionDeserializer.ReadCollectionEnd.</summary>
+        ODataJsonLightCollectionDeserializer_ReadCollectionEnd,
+
+        /// <summary>Unreachable codepath in ODataJsonLightEntityReferenceLinkDeserializer.ReadSingleEntityReferenceLink.</summary>
+        ODataJsonLightEntityReferenceLinkDeserializer_ReadSingleEntityReferenceLink,
+
+        /// <summary>Unreachable codepath in ODataJsonLightEntityReferenceLinkDeserializer.ReadEntityReferenceLinksAnnotations.</summary>
+        ODataJsonLightEntityReferenceLinkDeserializer_ReadEntityReferenceLinksAnnotations,
+
+        /// <summary>Unreachable codepath in ODataJsonLightParameterDeserializer.ReadNextParameter.</summary>
+        ODataJsonLightParameterDeserializer_ReadNextParameter,
+
+        /// <summary>Unreachable codepath in ODataJsonLightAnnotationGroupDeserializer.ReadAnnotationGroupDeclaration.</summary>
+        ODataJsonLightAnnotationGroupDeserializer_ReadAnnotationGroupDeclaration,
+
+        /// <summary>Unreachable codepath in EdmTypeWriterResolver.GetReturnType for function import group.</summary>
+        EdmTypeWriterResolver_GetReturnTypeForFunctionImportGroup,
+
+        /// <summary>Unreachable codepath in the indexer of ODataVersionCache for unknown versions.</summary>
+        ODataVersionCache_UnknownVersion,
     }
 }

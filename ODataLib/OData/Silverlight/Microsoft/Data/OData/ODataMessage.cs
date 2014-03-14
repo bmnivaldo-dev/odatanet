@@ -131,6 +131,15 @@ namespace Microsoft.Data.OData
 #endif
 
         /// <summary>
+        /// Queries the message for the specified interface type.
+        /// </summary>
+        /// <typeparam name="TInterface">The type of the interface to query for.</typeparam>
+        /// <returns>The instance of the interface asked for or null if it was not implemented by the message.</returns>
+        /// <remarks>We need this method since the input contexts don't get access to the actual instance of the message given to us by the user
+        /// instead they get this class, and thus they can't just cast to get to the interface they want.</remarks>
+        internal abstract TInterface QueryInterface<TInterface>() where TInterface : class;
+
+        /// <summary>
         /// Synchronously get the stream backing this message.
         /// </summary>
         /// <param name="messageStreamFunc">A function that returns the stream backing the message.</param>

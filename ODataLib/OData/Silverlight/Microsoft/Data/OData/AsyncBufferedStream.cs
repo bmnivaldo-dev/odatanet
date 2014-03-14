@@ -185,9 +185,6 @@ namespace Microsoft.Data.OData
             }
         }
 
-#if ODATALIB_ASYNC
-#endif
-
         /// <summary>
         /// Clears any internal buffers without writing them to the underlying stream.
         /// </summary>
@@ -220,6 +217,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
+
         /// <summary>
         /// Asynchronous flush operation. This will flush all buffered bytes to the underlying stream through asynchronous writes.
         /// </summary>
@@ -229,6 +227,7 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
             return this.FlushAsyncInternal();   
         }
+
 
         /// <summary>
         /// Asynchronous flush operation. This will flush all buffered bytes to the underlying stream through asynchronous writes.

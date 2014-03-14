@@ -99,9 +99,8 @@ namespace Microsoft.Data.OData
             StreamDisposed,
         }
 
-        /// <summary>
-        /// The current state of the batch reader.
-        /// </summary>
+        /// <summary>Gets the current state of the batch reader.</summary>
+        /// <returns>The current state of the batch reader.</returns>
         public ODataBatchReaderState State
         {
             get
@@ -116,10 +115,8 @@ namespace Microsoft.Data.OData
             }
         }
 
-        /// <summary>
-        /// Reads the next part from the batch message payload.
-        /// </summary>
-        /// <returns>true if more items were read; otherwise false.</returns>
+        /// <summary> Reads the next part from the batch message payload. </summary>
+        /// <returns>True if more items were read; otherwise false.</returns>
         public bool Read()
         {
             this.VerifyCanRead(true);
@@ -127,9 +124,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously reads the next part from the batch message payload.
-        /// </summary>
+        /// <summary>Asynchronously reads the next part from the batch message payload.</summary>
         /// <returns>A task that when completed indicates whether more items were read.</returns>
         [SuppressMessage("Microsoft.MSInternal", "CA908:AvoidTypesThatRequireJitCompilationInPrecompiledAssemblies", Justification = "API design calls for a bool being returned from the task here.")]
         public Task<bool> ReadAsync()
@@ -139,9 +134,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Returns an <see cref="ODataBatchOperationRequestMessage"/> for reading the content of a batch operation.
-        /// </summary>
+        /// <summary>Returns an <see cref="T:Microsoft.Data.OData.ODataBatchOperationRequestMessage" /> for reading the content of a batch operation.</summary>
         /// <returns>A request message for reading the content of a batch operation.</returns>
         public ODataBatchOperationRequestMessage CreateOperationRequestMessage()
         {
@@ -150,9 +143,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously returns an <see cref="ODataBatchOperationRequestMessage"/> for reading the content of a batch operation.
-        /// </summary>
+        /// <summary>Asynchronously returns an <see cref="T:Microsoft.Data.OData.ODataBatchOperationRequestMessage" /> for reading the content of a batch operation.</summary>
         /// <returns>A task that when completed returns a request message for reading the content of a batch operation.</returns>
         public Task<ODataBatchOperationRequestMessage> CreateOperationRequestMessageAsync()
         {
@@ -163,9 +154,7 @@ namespace Microsoft.Data.OData
         }
 #endif
 
-        /// <summary>
-        /// Returns an <see cref="ODataBatchOperationResponseMessage"/> for reading the content of a batch operation.
-        /// </summary>
+        /// <summary>Returns an <see cref="T:Microsoft.Data.OData.ODataBatchOperationResponseMessage" /> for reading the content of a batch operation.</summary>
         /// <returns>A response message for reading the content of a batch operation.</returns>
         public ODataBatchOperationResponseMessage CreateOperationResponseMessage()
         {
@@ -174,9 +163,7 @@ namespace Microsoft.Data.OData
         }
 
 #if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously returns an <see cref="ODataBatchOperationResponseMessage"/> for reading the content of a batch operation.
-        /// </summary>
+        /// <summary>Asynchronously returns an <see cref="T:Microsoft.Data.OData.ODataBatchOperationResponseMessage" /> for reading the content of a batch operation.</summary>
         /// <returns>A task that when completed returns a response message for reading the content of a batch operation.</returns>
         public Task<ODataBatchOperationResponseMessage> CreateOperationResponseMessageAsync()
         {
@@ -436,12 +423,7 @@ namespace Microsoft.Data.OData
         {
             this.operationState = OperationState.MessageCreated;
 
-            // Read and parse the request line (skip all empty lines)
-            string requestLine = this.batchStream.ReadLine();
-            while (requestLine.Length == 0)
-            {
-                requestLine = this.batchStream.ReadLine();
-            }
+            string requestLine = this.batchStream.ReadFirstNonEmptyLine();
 
             string httpMethod;
             Uri requestUri;
@@ -484,12 +466,7 @@ namespace Microsoft.Data.OData
         {
             this.operationState = OperationState.MessageCreated;
 
-            // Read and parse the response line (skip all empty lines)
-            string responseLine = this.batchStream.ReadLine();
-            while (responseLine.Length == 0)
-            {
-                responseLine = this.batchStream.ReadLine();
-            }
+            string responseLine = this.batchStream.ReadFirstNonEmptyLine();
 
             int statusCode = this.ParseResponseLine(responseLine);
 
@@ -560,7 +537,7 @@ namespace Microsoft.Data.OData
             if (this.batchStream.ChangeSetBoundary == null)
             {
                 // only allow GET requests for query operations
-                if (string.CompareOrdinal(httpMethod, ODataConstants.MethodGet) != 0)
+                if (!HttpUtils.IsQueryMethod(httpMethod))
                 {
                     throw new ODataException(Strings.ODataBatch_InvalidHttpMethodForQueryOperation(httpMethod));
                 }
@@ -568,7 +545,7 @@ namespace Microsoft.Data.OData
             else
             {
                 // allow all methods except for GET
-                if (string.CompareOrdinal(httpMethod, ODataConstants.MethodGet) == 0)
+                if (HttpUtils.IsQueryMethod(httpMethod))
                 {
                     throw new ODataException(Strings.ODataBatch_InvalidHttpMethodForChangeSetRequest(httpMethod));
                 }

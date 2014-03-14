@@ -56,7 +56,7 @@ namespace Microsoft.Data.OData.Json
         /// <summary>
         /// Maximum number of characters to move in the buffer. If the current token size is bigger than this, we will allocate a larger buffer.
         /// </summary>
-        /// <remarks>This treshhold is copied from the XmlReader implementation.</remarks>
+        /// <remarks>This threshold is copied from the XmlReader implementation.</remarks>
         private const int MaxCharacterCountToMove = 128 / 2;
 
         /// <summary>
@@ -86,6 +86,14 @@ namespace Microsoft.Data.OData.Json
         /// The Object and Array scopes are popped when their end is found.
         /// </remarks>
         private readonly Stack<Scope> scopes;
+
+        /// <summary>true if annotations are allowed and thus the reader has to 
+        /// accept more characters in property names than we do normally; otherwise false.</summary>
+        private readonly bool allowAnnotations;
+
+        /// <summary>true if the reader should recognize ASP.NET JSON DateTime and DateTimeOffset format "\/Date(...)\/".
+        /// false if the reader should not recognize such strings and read them as arbitrary string.</summary>
+        private readonly bool supportAspNetDateTimeFormat;
 
         /// <summary>
         /// End of input from the reader was already reached.
@@ -134,10 +142,12 @@ namespace Microsoft.Data.OData.Json
         /// Constructor.
         /// </summary>
         /// <param name="reader">The text reader to read input characters from.</param>
-        public JsonReader(TextReader reader)
+        /// <param name="jsonFormat">The specific JSON-based format expected by the reader.</param>
+        public JsonReader(TextReader reader, ODataFormat jsonFormat)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(reader != null, "reader != null");
+            Debug.Assert(jsonFormat == ODataFormat.Json || jsonFormat == ODataFormat.VerboseJson, "Expected a json-based format to create a JsonReader");
 
             this.nodeType = JsonNodeType.None;
             this.nodeValue = null;
@@ -146,6 +156,8 @@ namespace Microsoft.Data.OData.Json
             this.storedCharacterCount = 0;
             this.tokenStartIndex = 0;
             this.endOfInputReached = false;
+            this.allowAnnotations = jsonFormat == ODataFormat.Json;
+            this.supportAspNetDateTimeFormat = jsonFormat == ODataFormat.VerboseJson;
             this.scopes = new Stack<Scope>();
             this.scopes.Push(new Scope(ScopeType.Root));
         }
@@ -225,7 +237,7 @@ namespace Microsoft.Data.OData.Json
         /// Reads the next node from the input.
         /// </summary>
         /// <returns>true if a new node was found, or false if end of input was reached.</returns>
-        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Not realy feasible to extract code to methods without introducing unnecessary complexity.")]
+        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Not really feasible to extract code to methods without introducing unnecessary complexity.")]
         public virtual bool Read()
         {
             DebugUtils.CheckNoExternalCallers();
@@ -484,7 +496,7 @@ namespace Microsoft.Data.OData.Json
                     this.nodeValue = this.ParseStringPrimitiveValue(out hasLeadingBackslash);
 
                     // If the value started with \ then try to parse it as a date time value.
-                    if (hasLeadingBackslash)
+                    if (hasLeadingBackslash && this.supportAspNetDateTimeFormat)
                     {
                         object dateTimeValue = TryParseDateTimePrimitiveValue((string)this.nodeValue);
                         if (dateTimeValue != null)
@@ -838,9 +850,10 @@ namespace Microsoft.Data.OData.Json
 
                 char character = this.characterBuffer[this.tokenStartIndex + currentCharacterTokenRelativeIndex];
 
-                if ((character == '_') ||
+                if (character == '_' ||
                     Char.IsLetterOrDigit(character) ||
-                    (character == '$'))
+                    character == '$' ||
+                    (this.allowAnnotations && (character == '.' || character == '@')))
                 {
                     currentCharacterTokenRelativeIndex++;
                 }

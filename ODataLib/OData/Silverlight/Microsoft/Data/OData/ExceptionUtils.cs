@@ -12,11 +12,19 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+#if ODATALIB_QUERY
+namespace Microsoft.Data.Experimental.OData
+#else
 namespace Microsoft.Data.OData
+#endif
 {
     #region Namespaces
     using System;
+    using System.Collections;
+    using System.Collections.Generic;
     using System.Diagnostics;
+    using Microsoft.Data.Edm;
+
     #endregion Namespaces
 
     /// <summary>
@@ -27,11 +35,13 @@ namespace Microsoft.Data.OData
         /// <summary>Type of OutOfMemoryException.</summary>
         private static readonly Type OutOfMemoryType = typeof(System.OutOfMemoryException);
 
+#if !PORTABLELIB
         /// <summary>Type of StackOverflowException.</summary>
         private static readonly Type StackOverflowType = typeof(System.StackOverflowException);
 
         /// <summary>Type of ThreadAbortException.</summary>
         private static readonly Type ThreadAbortType = typeof(System.Threading.ThreadAbortException);
+#endif
 
         /// <summary>
         /// Determines whether the specified exception can be caught and 
@@ -51,8 +61,10 @@ namespace Microsoft.Data.OData
 
             // a 'catchable' exception is defined by what it is not.
             return 
+#if !PORTABLELIB
                     type != ThreadAbortType &&
                     type != StackOverflowType &&
+#endif
                     type != OutOfMemoryType;
         }
 
@@ -72,6 +84,24 @@ namespace Microsoft.Data.OData
                 throw Error.ArgumentNull(parameterName);
             }
         }
+
+#if !ODATALIB_QUERY
+        /// <summary>
+        /// Checks the argument string value empty string and throws <see cref="ArgumentNullException"/> if it is empty. The value can be null though.
+        /// </summary>
+        /// <param name="value">Argument whose value needs to be checked.</param>
+        /// <param name="parameterName">Name of the argument, used for exception message.</param>
+        internal static void CheckArgumentStringNotEmpty(string value, string parameterName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
+
+            if (value != null && value.Length == 0)
+            {
+                throw new ArgumentException(Strings.ExceptionUtils_ArgumentStringEmpty, parameterName);
+            }
+        }
+#endif
 
         /// <summary>
         /// Checks the argument string value for null or empty string and throws <see cref="ArgumentNullException"/> if it is null or empty.
@@ -136,6 +166,30 @@ namespace Microsoft.Data.OData
                 throw new ArgumentOutOfRangeException(parameterName, Strings.ExceptionUtils_CheckLongPositive(value));
             }
         }
+
+#if !ODATALIB_QUERY
+        /// <summary>
+        /// Checks the <paramref name="value"/> for not being empty.
+        /// </summary>
+        /// <param name="value">Argument whose value needs to be checked.</param>
+        /// <param name="parameterName">Name of the argument, used for exception message.</param>
+        /// <typeparam name="T">Type of the collection. It does not matter.</typeparam>
+        internal static void CheckArgumentCollectionNotNullOrEmpty<T>(ICollection<T> value, string parameterName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(parameterName), "!string.IsNullOrEmpty(parameterName)");
+
+            if (value == null)
+            {
+                throw Error.ArgumentNull(parameterName);
+            }
+            else if (value.Count == 0)
+            {
+                // TODO STRINGS The string is fine; just rename it to just ArgumentEmpty
+                throw new ArgumentException(Strings.ExceptionUtils_ArgumentStringEmpty, parameterName);
+            }
+        }
+#endif
 
         /// <summary>
         /// A workaround to a problem with FxCop which does not recognize the CheckArgumentNotNull method

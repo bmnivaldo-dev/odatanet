@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Collections.ObjectModel;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// Geography Multi-Polygon
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeographyMultiPolygonImplementation : GeographyMultiPolygon
     {
         /// <summary>
@@ -67,7 +72,7 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<Geography> Geographies
         {
-            get { return this.polygons.AsReadOnly<Geography>(); }
+            get { return new ReadOnlyCollection<Geography>(this.polygons); }
         }
 
         /// <summary>
@@ -75,9 +80,21 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override ReadOnlyCollection<GeographyPolygon> Polygons
         {
-            get { return this.polygons.AsReadOnly(); }
+            get { return new ReadOnlyCollection<GeographyPolygon>(this.polygons); }
         }
+        
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal GeographyPolygon array property to support serializing and de-serializing this instance.
+        /// </summary>
+        [DataMember]
+        internal GeographyPolygon[] PolygonsArray
+        {
+            get { return this.polygons; }
 
+            set { this.polygons = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given sink
         /// </summary>

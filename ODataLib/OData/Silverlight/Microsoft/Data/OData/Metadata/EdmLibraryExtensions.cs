@@ -23,6 +23,7 @@ namespace Microsoft.Data.OData.Metadata
 #endif
     using System.Diagnostics;
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Spatial;
@@ -30,10 +31,15 @@ namespace Microsoft.Data.OData.Metadata
     using Microsoft.Data.Edm.Library;
     using Microsoft.Data.Edm.Validation;
 #if ASTORIA_SERVER
-    using Strings = System.Data.Services.Strings;
-#else
+    using ErrorStrings = System.Data.Services.Strings;
+#endif
+#if ASTORIA_CLIENT
+    using ErrorStrings = System.Data.Services.Client.Strings;
+#endif
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT
+    using Microsoft.Data.OData.JsonLight;
+    using ErrorStrings = Microsoft.Data.OData.Strings;
     using PlatformHelper = Microsoft.Data.OData.PlatformHelper;
-    using Strings = Microsoft.Data.OData.Strings;
 #endif
     #endregion Namespaces
 
@@ -50,46 +56,92 @@ namespace Microsoft.Data.OData.Metadata
         /// </summary>
         private static readonly Dictionary<Type, IEdmPrimitiveTypeReference> PrimitiveTypeReferenceMap = new Dictionary<Type, IEdmPrimitiveTypeReference>(EqualityComparer<Type>.Default);
 
+        /// <summary>Type reference for Edm.Boolean.</summary>
+        private static readonly EdmPrimitiveTypeReference BooleanTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Boolean), false);
+
+        /// <summary>Type reference for Edm.Byte.</summary>
+        private static readonly EdmPrimitiveTypeReference ByteTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Byte), false);
+
+        /// <summary>Type reference for Edm.DateTime.</summary>
+        private static readonly EdmPrimitiveTypeReference DateTimeTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTime), false);
+
+        /// <summary>Type reference for Edm.Decimal.</summary>
+        private static readonly EdmPrimitiveTypeReference DecimalTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Decimal), false);
+        
+        /// <summary>Type reference for Edm.Double.</summary>
+        private static readonly EdmPrimitiveTypeReference DoubleTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Double), false);
+
+        /// <summary>Type reference for Edm.Int16.</summary>
+        private static readonly EdmPrimitiveTypeReference Int16TypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int16), false);
+
+        /// <summary>Type reference for Edm.Int32.</summary>
+        private static readonly EdmPrimitiveTypeReference Int32TypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int32), false);
+
+        /// <summary>Type reference for Edm.Int64.</summary>
+        private static readonly EdmPrimitiveTypeReference Int64TypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int64), false);
+
+        /// <summary>Type reference for Edm.SByte.</summary>
+        private static readonly EdmPrimitiveTypeReference SByteTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.SByte), false);
+
+        /// <summary>Type reference for Edm.String.</summary>
+        private static readonly EdmPrimitiveTypeReference StringTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.String), true);
+
+        /// <summary>Type reference for Edm.Float.</summary>
+        private static readonly EdmPrimitiveTypeReference SingleTypeReference = ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Single), false);
+
+        #region Edm Collection constants
+
+        /// <summary>The qualifier to turn a type name into a Collection type name.</summary>
+        private const string CollectionTypeQualifier = "Collection";
+
+        /// <summary>Format string to describe a Collection of a given type.</summary>
+        private const string CollectionTypeFormat = CollectionTypeQualifier + "({0})";
+
+        #endregion Edm Collection constants
+
         /// <summary>
         /// Constructor.
         /// </summary>
         [SuppressMessage("Microsoft.Performance", "CA1810:InitializeReferenceTypeStaticFieldsInline", Justification = "Need to use the static constructor for the phone platform.")]
         static EdmLibraryExtensions()
         {
-            PrimitiveTypeReferenceMap.Add(typeof(Boolean), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Boolean), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Boolean?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Boolean), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Byte), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Byte), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Byte?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Byte), true));
-            PrimitiveTypeReferenceMap.Add(typeof(DateTime), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTime), false));
-            PrimitiveTypeReferenceMap.Add(typeof(DateTime?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTime), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Boolean), BooleanTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Byte), ByteTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(DateTime), DateTimeTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Decimal), DecimalTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Double), DoubleTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Int16), Int16TypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Int32), Int32TypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Int64), Int64TypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(SByte), SByteTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(String), StringTypeReference);
+            PrimitiveTypeReferenceMap.Add(typeof(Single), SingleTypeReference);
+
             PrimitiveTypeReferenceMap.Add(typeof(DateTimeOffset), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTimeOffset), false));
-            PrimitiveTypeReferenceMap.Add(typeof(DateTimeOffset?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTimeOffset), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Decimal), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Decimal), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Decimal?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Decimal), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Double), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Double), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Double?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Double), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Int16), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int16), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Int16?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int16), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Int32), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int32), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Int32?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int32), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Int64), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int64), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Int64?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int64), true));
-            PrimitiveTypeReferenceMap.Add(typeof(SByte), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.SByte), false));
-            PrimitiveTypeReferenceMap.Add(typeof(SByte?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.SByte), true));
-            PrimitiveTypeReferenceMap.Add(typeof(String), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.String), true));
-            PrimitiveTypeReferenceMap.Add(typeof(Single), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Single), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Single?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Single), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Guid), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Guid), false));
+            PrimitiveTypeReferenceMap.Add(typeof(TimeSpan), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Time), false));
             PrimitiveTypeReferenceMap.Add(typeof(byte[]), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Binary), true));
             PrimitiveTypeReferenceMap.Add(typeof(Stream), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Stream), false));
-            PrimitiveTypeReferenceMap.Add(typeof(Guid), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Guid), false));
+
+            PrimitiveTypeReferenceMap.Add(typeof(Boolean?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Boolean), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Byte?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Byte), true));
+            PrimitiveTypeReferenceMap.Add(typeof(DateTime?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTime), true));
+            PrimitiveTypeReferenceMap.Add(typeof(DateTimeOffset?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.DateTimeOffset), true));
+            
+            PrimitiveTypeReferenceMap.Add(typeof(Decimal?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Decimal), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Double?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Double), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Int16?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int16), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Int32?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int32), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Int64?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Int64), true));
+            PrimitiveTypeReferenceMap.Add(typeof(SByte?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.SByte), true));
+            PrimitiveTypeReferenceMap.Add(typeof(Single?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Single), true));
             PrimitiveTypeReferenceMap.Add(typeof(Guid?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Guid), true));
-            PrimitiveTypeReferenceMap.Add(typeof(TimeSpan), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Time), false));
             PrimitiveTypeReferenceMap.Add(typeof(TimeSpan?), ToTypeReference(EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.Time), true));
         }
         
         #region Internal methods
         #region ODataLib only
-#if !ODATALIB_QUERY && !ASTORIA_SERVER
+#if !ODATALIB_QUERY && !ASTORIA_SERVER && !ASTORIA_CLIENT
         /// <summary>
         /// A method that determines whether a given model is a user model or one of the built-in core models
         /// that can only used for primitive type resolution.
@@ -114,7 +166,25 @@ namespace Microsoft.Data.OData.Metadata
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(clrType != null, "clrType != null");
 
-            return PrimitiveTypeReferenceMap.ContainsKey(clrType) || typeof(ISpatial).IsAssignableFrom(clrType);
+            // PERF
+            switch (Type.GetTypeCode(clrType))
+            {
+                case TypeCode.Boolean:
+                case TypeCode.Byte:
+                case TypeCode.DateTime:
+                case TypeCode.Decimal:
+                case TypeCode.Double:
+                case TypeCode.Int16:
+                case TypeCode.Int32:
+                case TypeCode.Int64:
+                case TypeCode.SByte:
+                case TypeCode.String:
+                case TypeCode.Single:
+                    return true;
+
+                default:
+                    return PrimitiveTypeReferenceMap.ContainsKey(clrType) || typeof(ISpatial).IsAssignableFrom(clrType);
+            }
         }
 
         /// <summary>
@@ -165,130 +235,61 @@ namespace Microsoft.Data.OData.Metadata
         }
 
         /// <summary>
-        /// Try to determine the primitive type of the <paramref name="value"/> argument and return the name of the primitive type.
-        /// </summary>
-        /// <param name="value">The value to determine the type for.</param>
-        /// <param name="typeName">The name of the primitive type of the <paramref name="value"/>.</param>
-        /// <returns>True if the value is of a known primitive type; otherwise false.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Maintainability", "CA1502", Justification = "cyclomatic complexity")]
-        internal static bool TryGetPrimitiveTypeName(object value, out string typeName)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(value != null, "value != null");
-
-            IEdmPrimitiveTypeReference primitiveType = EdmLibraryExtensions.GetPrimitiveTypeReference(value.GetType());
-            if (primitiveType == null)
-            {
-                typeName = null;
-                return false;
-            }
-
-            typeName = primitiveType.FullName();
-            Debug.Assert(typeName != null, "typeName != null");
-            return true;
-        }
-
-        /// <summary>
-        /// Checks if the <paramref name="baseType"/> primitive type is assignable to <paramref name="subtype"/> primitive type.
+        /// Checks if the <paramref name="baseType"/> type reference is assignable from the <paramref name="subtype"/> type reference.
         /// In other words, if <paramref name="subtype"/> is a subtype of <paramref name="baseType"/> or not.
         /// </summary>
         /// <param name="baseType">Type of the base type.</param>
         /// <param name="subtype">Type of the sub type.</param>
         /// <returns>true, if the <paramref name="baseType"/> is assignable to <paramref name="subtype"/>. Otherwise returns false.</returns>
-        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Need to keep code together.")]
-        internal static bool IsAssignableFrom(this IEdmPrimitiveType baseType, IEdmPrimitiveType subtype)
+        /// <remarks>Note that this method only checks the type definition for assignability; it does not consider nullability
+        /// or any other facets of the type reference.</remarks>
+        internal static bool IsAssignableFrom(this IEdmTypeReference baseType, IEdmTypeReference subtype)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(baseType != null, "baseType != null");
             Debug.Assert(subtype != null, "subtype != null");
 
-            if (baseType.IsEquivalentTo(subtype))
-            {
-                return true;
-            }
+            // We only consider the type definition but no facets (incl. nullability) here.
+            return baseType.Definition.IsAssignableFrom(subtype.Definition);
+        }
 
-            // Only spatial types are assignable
-            if (!baseType.IsSpatialType() || !subtype.IsSpatialType())
+        /// <summary>
+        /// Checks if the <paramref name="baseType"/> type is assignable from the <paramref name="subtype"/> type.
+        /// In other words, if <paramref name="subtype"/> is a subtype of <paramref name="baseType"/> or not.
+        /// </summary>
+        /// <param name="baseType">Type of the base type.</param>
+        /// <param name="subtype">Type of the sub type.</param>
+        /// <returns>true, if the <paramref name="baseType"/> is assignable to <paramref name="subtype"/>. Otherwise returns false.</returns>
+        internal static bool IsAssignableFrom(this IEdmType baseType, IEdmType subtype)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(baseType != null, "baseType != null");
+            Debug.Assert(subtype != null, "subtype != null");
+
+            EdmTypeKind baseTypeKind = baseType.TypeKind;
+            EdmTypeKind subTypeKind = subtype.TypeKind;
+
+            // If the type kinds don't match, the types are not assignable.
+            if (baseTypeKind != subTypeKind)
             {
                 return false;
             }
 
-            // For two spatial types, test for assignability
-            EdmPrimitiveTypeKind baseTypeKind = baseType.PrimitiveKind;
-            EdmPrimitiveTypeKind subTypeKind = subtype.PrimitiveKind;
-
             switch (baseTypeKind)
             {
-                case EdmPrimitiveTypeKind.Geography:
-                    return subTypeKind == EdmPrimitiveTypeKind.Geography ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyCollection ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyPolygon;
+                case EdmTypeKind.Primitive:
+                    return ((IEdmPrimitiveType)baseType).IsAssignableFrom((IEdmPrimitiveType)subtype);
 
-                case EdmPrimitiveTypeKind.GeographyPoint:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyPoint;
+                case EdmTypeKind.Entity:    // fall through
+                case EdmTypeKind.Complex:
+                    return ((IEdmStructuredType)baseType).IsAssignableFrom((IEdmStructuredType)subtype);
 
-                case EdmPrimitiveTypeKind.GeographyLineString:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyLineString;
-
-                case EdmPrimitiveTypeKind.GeographyPolygon:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyPolygon;
-
-                case EdmPrimitiveTypeKind.GeographyCollection:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyCollection ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon;
-
-                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon;
-
-                case EdmPrimitiveTypeKind.GeographyMultiLineString:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString;
-
-                case EdmPrimitiveTypeKind.GeographyMultiPoint:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint;
-
-                case EdmPrimitiveTypeKind.Geometry:
-                    return subTypeKind == EdmPrimitiveTypeKind.Geometry ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryCollection ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryPolygon;
-
-                case EdmPrimitiveTypeKind.GeometryPoint:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryPoint;
-
-                case EdmPrimitiveTypeKind.GeometryLineString:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryLineString;
-
-                case EdmPrimitiveTypeKind.GeometryPolygon:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryPolygon;
-
-                case EdmPrimitiveTypeKind.GeometryCollection:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryCollection ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint ||
-                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon;
-
-                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon;
-
-                case EdmPrimitiveTypeKind.GeometryMultiLineString:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString;
-
-                case EdmPrimitiveTypeKind.GeometryMultiPoint:
-                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint;
+                case EdmTypeKind.Collection:
+                    // NOTE: we do allow inheritance (or co-/contra-variance) in collection types.
+                    return ((IEdmCollectionType)baseType).ElementType.Definition.IsAssignableFrom(((IEdmCollectionType)subtype).ElementType.Definition);
 
                 default:
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_IsAssignableFrom));
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_IsAssignableFrom_Type));
             }
         }
 
@@ -456,59 +457,7 @@ namespace Microsoft.Data.OData.Metadata
                     return EdmCoreModel.Instance.GetPrimitiveType(EdmPrimitiveTypeKind.GeometryCollection);
 
                 default:
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_BaseType));
-            }
-        }
-
-        /// <summary>
-        /// Checks if the primitive type is a geography or geometry type.
-        /// </summary>
-        /// <param name="primitiveType">The type to check.</param>
-        /// <returns>true, if the <paramref name="primitiveType"/> is a geography or geometry type.</returns>
-        internal static bool IsSpatialType(this IEdmPrimitiveType primitiveType)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(primitiveType != null, "primitiveType != null");
-
-            switch (primitiveType.PrimitiveKind)
-            {
-                case EdmPrimitiveTypeKind.Geography:
-                case EdmPrimitiveTypeKind.GeographyPoint:
-                case EdmPrimitiveTypeKind.GeographyLineString:
-                case EdmPrimitiveTypeKind.GeographyPolygon:
-                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
-                case EdmPrimitiveTypeKind.GeographyMultiLineString:
-                case EdmPrimitiveTypeKind.GeographyMultiPoint:
-                case EdmPrimitiveTypeKind.GeographyCollection:
-                case EdmPrimitiveTypeKind.Geometry:
-                case EdmPrimitiveTypeKind.GeometryPoint:
-                case EdmPrimitiveTypeKind.GeometryLineString:
-                case EdmPrimitiveTypeKind.GeometryPolygon:
-                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
-                case EdmPrimitiveTypeKind.GeometryMultiLineString:
-                case EdmPrimitiveTypeKind.GeometryMultiPoint:
-                case EdmPrimitiveTypeKind.GeometryCollection:
-                    return true;
-
-                case EdmPrimitiveTypeKind.None:
-                case EdmPrimitiveTypeKind.Binary:
-                case EdmPrimitiveTypeKind.Boolean:
-                case EdmPrimitiveTypeKind.Byte:
-                case EdmPrimitiveTypeKind.DateTime:
-                case EdmPrimitiveTypeKind.DateTimeOffset:
-                case EdmPrimitiveTypeKind.Decimal:
-                case EdmPrimitiveTypeKind.Double:
-                case EdmPrimitiveTypeKind.Guid:
-                case EdmPrimitiveTypeKind.Int16:
-                case EdmPrimitiveTypeKind.Int32:
-                case EdmPrimitiveTypeKind.Int64:
-                case EdmPrimitiveTypeKind.SByte:
-                case EdmPrimitiveTypeKind.Single:
-                case EdmPrimitiveTypeKind.String:
-                case EdmPrimitiveTypeKind.Stream:
-                case EdmPrimitiveTypeKind.Time:
-                default:
-                    return false;
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_BaseType));
             }
         }
 
@@ -549,7 +498,7 @@ namespace Microsoft.Data.OData.Metadata
             }
 
             IEdmCollectionTypeReference collectionTypeReference = typeReference.AsCollection();
-            if (!collectionTypeReference.IsNonEntityODataCollectionTypeKind())
+            if (!collectionTypeReference.IsNonEntityCollectionType())
             {
                 return null;
             }
@@ -583,23 +532,32 @@ namespace Microsoft.Data.OData.Metadata
         }
 
         /// <summary>
-        /// Returns the IEdmCollectionType implementation with the given IEdmTypeReference as element type.
+        /// Returns the IEdmCollectionType implementation with the given IEdmType as element type.
         /// </summary>
-        /// <param name="itemType">IEdmTypeReference instance which is the element type.</param>
+        /// <param name="itemType">IEdmType instance which is the element type.</param>
         /// <returns>An <see cref="IEdmCollectionType"/> instance using the <paramref name="itemType"/> as Collection item type.</returns>
         internal static IEdmCollectionType GetCollectionType(IEdmType itemType)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(itemType != null, "itemType != null");
 
-            IEdmTypeReference itemTypeReference;
-            if (itemType.IsODataPrimitiveTypeKind() || itemType.IsODataComplexTypeKind())
+            IEdmTypeReference itemTypeReference = itemType.ToTypeReference();
+            return GetCollectionType(itemTypeReference);
+        }
+
+        /// <summary>
+        /// Returns the IEdmCollectionType implementation with the given IEdmTypeReference as element type.
+        /// </summary>
+        /// <param name="itemTypeReference">IEdmTypeReference instance which is the element type.</param>
+        /// <returns>An <see cref="IEdmCollectionType"/> instance using the <paramref name="itemTypeReference"/> as Collection item type.</returns>
+        internal static IEdmCollectionType GetCollectionType(IEdmTypeReference itemTypeReference)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(itemTypeReference != null, "itemTypeReference != null");
+
+            if (!itemTypeReference.IsODataPrimitiveTypeKind() && !itemTypeReference.IsODataComplexTypeKind())
             {
-                itemTypeReference = itemType.ToTypeReference();
-            }
-            else
-            {
-                throw new ODataException(Strings.EdmLibraryExtensions_CollectionItemCanBeOnlyPrimitiveOrComplex);
+                throw new ODataException(ErrorStrings.EdmLibraryExtensions_CollectionItemCanBeOnlyPrimitiveOrComplex);
             }
 
             return new EdmCollectionType(itemTypeReference);
@@ -675,15 +633,137 @@ namespace Microsoft.Data.OData.Metadata
         internal static string GetCollectionItemTypeName(string typeName)
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(typeName != null, "typeName != null");
 
             return GetCollectionItemTypeName(typeName, false);
+        }
+        
+        /// <summary>
+        /// Gets the name of a function import group.
+        /// </summary>
+        /// <param name="functionImportGroup">The function import group in question.</param>
+        /// <returns>The name of the function import group.</returns>
+        internal static string FunctionImportGroupName(this IEnumerable<IEdmFunctionImport> functionImportGroup)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(functionImportGroup != null && functionImportGroup.Any(), "functionImportGroup != null && functionImportGroup.Any()");
+
+            string name = functionImportGroup.First().Name;
+            Debug.Assert(functionImportGroup.All(f => f.Name == name), "functionImportGroup.All(f => f.Name == name)");
+            return name;
+        }
+
+        /// <summary>
+        /// Gets the full name of a function import group.
+        /// </summary>
+        /// <param name="functionImportGroup">The function import group in question.</param>
+        /// <returns>The full name of the function import group.</returns>
+        internal static string FunctionImportGroupFullName(this IEnumerable<IEdmFunctionImport> functionImportGroup)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(functionImportGroup != null && functionImportGroup.Any(), "functionImportGroup != null && functionImportGroup.Any()");
+
+            string fullName = functionImportGroup.First().FullName();
+            Debug.Assert(functionImportGroup.All(f => f.FullName() == fullName), "functionImportGroup.All(f => f.FullName() == fullName)");
+            return fullName;
+        }
+
+        /// <summary>
+        /// Name of the function import with parameters.
+        /// </summary>
+        /// <param name="functionImport">Function import in question.</param>
+        /// <returns>Name of the function import with parameters.</returns>
+        internal static string NameWithParameters(this IEdmFunctionImport functionImport)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(functionImport != null, "functionImport != null");
+
+            return functionImport.Name + functionImport.ParameterTypesToString();
+        }
+
+        /// <summary>
+        /// Full name of the function import with parameters.
+        /// </summary>
+        /// <param name="functionImport">Function import in question.</param>
+        /// <returns>Full name of the function import with parameters.</returns>
+        internal static string FullNameWithParameters(this IEdmFunctionImport functionImport)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(functionImport != null, "functionImport != null");
+
+            return functionImport.FullName() + functionImport.ParameterTypesToString();
+        }
+
+        /// <summary>
+        /// Determines whether operations bound to this type must be qualified with the operation they belong to when appearing in a $select clause.
+        /// </summary>
+        /// <param name="entityType">The entity type the operations are bound to.</param>
+        /// <returns>True if the operations must be container qualified, otherwise false.</returns>
+        internal static bool OperationsBoundToEntityTypeMustBeContainerQualified(this IEdmEntityType entityType)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(entityType != null, "entityType != null");
+            return entityType.IsOpen;
         }
 #endif
         #endregion
 
         #region ODataLib and WCF DS Server
-#if !ODATALIB_QUERY
+#if !ODATALIB_QUERY && !ASTORIA_CLIENT
+        /// <summary>
+        /// Gets the full name of the definition referred to by the type reference.
+        /// </summary>
+        /// <param name="typeReference">The type reference to get the full name for.</param>
+        /// <returns>The full name of this <paramref name="typeReference"/>.</returns>
+        /// <remarks>
+        /// Note that this method is different from the EdmLib FullName extension method in that it also returns
+        /// names for collection types. For EdmLib, collection types are functions and thus don't have a full name.
+        /// The name/string they use in CSDL is just shorthand for them.
+        /// </remarks>
+        internal static string ODataFullName(this IEdmTypeReference typeReference)
+        {
+#if !ASTORIA_SERVER
+            DebugUtils.CheckNoExternalCallers();
+#endif
+            Debug.Assert(typeReference != null, "typeReference != null");
+            Debug.Assert(typeReference.Definition != null, "typeReference.Definition != null");
+            return typeReference.Definition.ODataFullName();
+        }
+
+        /// <summary>
+        /// Gets the full name of the type.
+        /// </summary>
+        /// <param name="type">The type to get the full name for.</param>
+        /// <returns>The full name of the <paramref name="type"/>.</returns>
+        /// <remarks>
+        /// Note that this method is different from the EdmLib FullName extension method in that it also returns
+        /// names for collection types. For EdmLib, collection types are functions and thus don't have a full name.
+        /// The name/string they use in CSDL is just shorthand for them.
+        /// </remarks>
+        internal static string ODataFullName(this IEdmType type)
+        {
+#if !ASTORIA_SERVER
+            DebugUtils.CheckNoExternalCallers();
+#endif
+            Debug.Assert(type != null, "type != null");
+
+            // Handle collection type names here since for EdmLib collection values are functions
+            // that do not have a full name
+            IEdmCollectionType collectionType = type as IEdmCollectionType;
+            if (collectionType != null)
+            {
+                string elementTypeName = collectionType.ElementType.ODataFullName();
+                if (elementTypeName == null)
+                {
+                    return null;
+                }
+
+                return GetCollectionTypeName(elementTypeName);
+            }
+
+            var namedDefinition = type as IEdmSchemaElement;
+            return namedDefinition != null ? namedDefinition.FullName() : null;
+        }
+
         /// <summary>
         /// Clones the specified type reference.
         /// </summary>
@@ -769,7 +849,7 @@ namespace Microsoft.Data.OData.Metadata
                             return new EdmSpatialTypeReference(primitiveType, nullable, spatialTypeReference.SpatialReferenceIdentifier);
 
                         default:
-                            throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_Clone_PrimitiveTypeKind));
+                            throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_Clone_PrimitiveTypeKind));
                     }
 
                 case EdmTypeKind.Entity:
@@ -792,14 +872,42 @@ namespace Microsoft.Data.OData.Metadata
 
                 case EdmTypeKind.None:  // fall through
                 default:
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_Clone_TypeKind));
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_Clone_TypeKind));
             }
         }
 #endif
         #endregion
 
+        #region ODataLib Contrib only (stuff that is not yet released)
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT
+
+        /// <summary>
+        /// Gets the multiplicity of a navigation property.
+        /// </summary>
+        /// <param name="property">Reference to the calling object.</param>
+        /// <returns>The multiplicity of the navigation property in question.</returns>
+        /// <remarks>This has been added to EdmLib, but EdmLib won't be released for a while.
+        /// If you need to use this functionality before we release EdmLib, then use this method. Change your calls
+        /// to use the real method whenever we release EdmLib again.</remarks>
+        internal static EdmMultiplicity TargetMultiplicityTemporary(this IEdmNavigationProperty property)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(property != null, "property != null");
+
+            IEdmTypeReference type = property.Type;
+            if (type.IsCollection())
+            {
+                return EdmMultiplicity.Many;
+            }
+
+            return type.IsNullable ? EdmMultiplicity.ZeroOrOne : EdmMultiplicity.One;
+        }
+
+#endif
+        #endregion
+
         #region ODataLib and Query project
-#if !ASTORIA_SERVER
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT
         /// <summary>
         /// Checks if the <paramref name="baseType"/> is assignable to <paramref name="subtype"/>.
         /// In other words, if <paramref name="subtype"/> is a subtype of <paramref name="baseType"/> or not.
@@ -838,88 +946,160 @@ namespace Microsoft.Data.OData.Metadata
 
             return false;
         }
-
+        
         /// <summary>
-        /// Returns the primitive CLR type for the specified primitive type reference.
+        /// Checks if the primitive type is a geography or geometry type.
         /// </summary>
-        /// <param name="primitiveType">The primitive type to resolve.</param>
-        /// <param name="isNullable">Whether the returned type should be a nullable variant or not.</param>
-        /// <returns>The CLR type for the primitive type reference.</returns>
-        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Not too complex for what this method does.")]
-        [SuppressMessage("Microsoft.Maintainability", "CA1506:AvoidExcessiveClassCoupling", Justification = "Class coupling is with all the primitive Clr types only.")]
-        internal static Type GetPrimitiveClrType(IEdmPrimitiveType primitiveType, bool isNullable)
+        /// <param name="primitiveType">The type to check.</param>
+        /// <returns>true, if the <paramref name="primitiveType"/> is a geography or geometry type.</returns>
+        internal static bool IsSpatialType(this IEdmPrimitiveType primitiveType)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(primitiveType != null, "primitiveType != null");
 
             switch (primitiveType.PrimitiveKind)
             {
-                case EdmPrimitiveTypeKind.Binary:
-                    return typeof(byte[]);
-                case EdmPrimitiveTypeKind.Boolean:
-                    return isNullable ? typeof(Boolean?) : typeof(Boolean);
-                case EdmPrimitiveTypeKind.Byte:
-                    return isNullable ? typeof(Byte?) : typeof(Byte);
-                case EdmPrimitiveTypeKind.DateTime:
-                    return isNullable ? typeof(DateTime?) : typeof(DateTime);
-                case EdmPrimitiveTypeKind.DateTimeOffset:
-                    return isNullable ? typeof(DateTimeOffset?) : typeof(DateTimeOffset);
-                case EdmPrimitiveTypeKind.Decimal:
-                    return isNullable ? typeof(Decimal?) : typeof(Decimal);
-                case EdmPrimitiveTypeKind.Double:
-                    return isNullable ? typeof(Double?) : typeof(Double);
                 case EdmPrimitiveTypeKind.Geography:
-                    return typeof(Geography);
-                case EdmPrimitiveTypeKind.GeographyCollection:
-                    return typeof(GeographyCollection);
-                case EdmPrimitiveTypeKind.GeographyLineString:
-                    return typeof(GeographyLineString);
-                case EdmPrimitiveTypeKind.GeographyMultiLineString:
-                    return typeof(GeographyMultiLineString);
-                case EdmPrimitiveTypeKind.GeographyMultiPoint:
-                    return typeof(GeographyMultiPoint);
-                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
-                    return typeof(GeographyMultiPolygon);
                 case EdmPrimitiveTypeKind.GeographyPoint:
-                    return typeof(GeographyPoint);
+                case EdmPrimitiveTypeKind.GeographyLineString:
                 case EdmPrimitiveTypeKind.GeographyPolygon:
-                    return typeof(GeographyPolygon);
+                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
+                case EdmPrimitiveTypeKind.GeographyMultiLineString:
+                case EdmPrimitiveTypeKind.GeographyMultiPoint:
+                case EdmPrimitiveTypeKind.GeographyCollection:
                 case EdmPrimitiveTypeKind.Geometry:
-                    return typeof(Geometry);
-                case EdmPrimitiveTypeKind.GeometryCollection:
-                    return typeof(GeometryCollection);
-                case EdmPrimitiveTypeKind.GeometryLineString:
-                    return typeof(GeometryLineString);
-                case EdmPrimitiveTypeKind.GeometryMultiLineString:
-                    return typeof(GeometryMultiLineString);
-                case EdmPrimitiveTypeKind.GeometryMultiPoint:
-                    return typeof(GeometryMultiPoint);
-                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
-                    return typeof(GeometryMultiPolygon);
                 case EdmPrimitiveTypeKind.GeometryPoint:
-                    return typeof(GeometryPoint);
+                case EdmPrimitiveTypeKind.GeometryLineString:
                 case EdmPrimitiveTypeKind.GeometryPolygon:
-                    return typeof(GeometryPolygon);
+                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
+                case EdmPrimitiveTypeKind.GeometryMultiLineString:
+                case EdmPrimitiveTypeKind.GeometryMultiPoint:
+                case EdmPrimitiveTypeKind.GeometryCollection:
+                    return true;
+
+                case EdmPrimitiveTypeKind.None:
+                case EdmPrimitiveTypeKind.Binary:
+                case EdmPrimitiveTypeKind.Boolean:
+                case EdmPrimitiveTypeKind.Byte:
+                case EdmPrimitiveTypeKind.DateTime:
+                case EdmPrimitiveTypeKind.DateTimeOffset:
+                case EdmPrimitiveTypeKind.Decimal:
+                case EdmPrimitiveTypeKind.Double:
                 case EdmPrimitiveTypeKind.Guid:
-                    return isNullable ? typeof(Guid?) : typeof(Guid);
                 case EdmPrimitiveTypeKind.Int16:
-                    return isNullable ? typeof(Int16?) : typeof(Int16);
                 case EdmPrimitiveTypeKind.Int32:
-                    return isNullable ? typeof(Int32?) : typeof(Int32);
                 case EdmPrimitiveTypeKind.Int64:
-                    return isNullable ? typeof(Int64?) : typeof(Int64);
                 case EdmPrimitiveTypeKind.SByte:
-                    return isNullable ? typeof(SByte?) : typeof(SByte);
                 case EdmPrimitiveTypeKind.Single:
-                    return isNullable ? typeof(Single?) : typeof(Single);
-                case EdmPrimitiveTypeKind.Stream:
-                    return typeof(Stream);
                 case EdmPrimitiveTypeKind.String:
-                    return typeof(String);
+                case EdmPrimitiveTypeKind.Stream:
                 case EdmPrimitiveTypeKind.Time:
-                    return isNullable ? typeof(TimeSpan?) : typeof(TimeSpan);
                 default:
-                    return null;
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Checks if the <paramref name="baseType"/> primitive type is assignable to <paramref name="subtype"/> primitive type.
+        /// In other words, if <paramref name="subtype"/> is a subtype of <paramref name="baseType"/> or not.
+        /// </summary>
+        /// <param name="baseType">Type of the base type.</param>
+        /// <param name="subtype">Type of the sub type.</param>
+        /// <returns>true, if the <paramref name="baseType"/> is assignable to <paramref name="subtype"/>. Otherwise returns false.</returns>
+        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Need to keep code together.")]
+        internal static bool IsAssignableFrom(this IEdmPrimitiveType baseType, IEdmPrimitiveType subtype)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(baseType != null, "baseType != null");
+            Debug.Assert(subtype != null, "subtype != null");
+
+            if (baseType.IsEquivalentTo(subtype))
+            {
+                return true;
+            }
+
+            // Only spatial types are assignable
+            if (!baseType.IsSpatialType() || !subtype.IsSpatialType())
+            {
+                return false;
+            }
+
+            // For two spatial types, test for assignability
+            EdmPrimitiveTypeKind baseTypeKind = baseType.PrimitiveKind;
+            EdmPrimitiveTypeKind subTypeKind = subtype.PrimitiveKind;
+
+            switch (baseTypeKind)
+            {
+                case EdmPrimitiveTypeKind.Geography:
+                    return subTypeKind == EdmPrimitiveTypeKind.Geography ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyCollection ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyPolygon;
+
+                case EdmPrimitiveTypeKind.GeographyPoint:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyPoint;
+
+                case EdmPrimitiveTypeKind.GeographyLineString:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyLineString;
+
+                case EdmPrimitiveTypeKind.GeographyPolygon:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyPolygon;
+
+                case EdmPrimitiveTypeKind.GeographyCollection:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyCollection ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon;
+
+                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPolygon;
+
+                case EdmPrimitiveTypeKind.GeographyMultiLineString:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiLineString;
+
+                case EdmPrimitiveTypeKind.GeographyMultiPoint:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeographyMultiPoint;
+
+                case EdmPrimitiveTypeKind.Geometry:
+                    return subTypeKind == EdmPrimitiveTypeKind.Geometry ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryCollection ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryPolygon;
+
+                case EdmPrimitiveTypeKind.GeometryPoint:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryPoint;
+
+                case EdmPrimitiveTypeKind.GeometryLineString:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryLineString;
+
+                case EdmPrimitiveTypeKind.GeometryPolygon:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryPolygon;
+
+                case EdmPrimitiveTypeKind.GeometryCollection:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryCollection ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint ||
+                        subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon;
+
+                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPolygon;
+
+                case EdmPrimitiveTypeKind.GeometryMultiLineString:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiLineString;
+
+                case EdmPrimitiveTypeKind.GeometryMultiPoint:
+                    return subTypeKind == EdmPrimitiveTypeKind.GeometryMultiPoint;
+
+                default:
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_IsAssignableFrom_Primitive));
             }
         }
 
@@ -1045,15 +1225,71 @@ namespace Microsoft.Data.OData.Metadata
 
         #region Everyone
         /// <summary>
+        /// Returns the fully qualified name of an entity container element.
+        /// </summary>
+        /// <param name="containerElement">The container element to get the full name for.</param>
+        /// <returns>The full name of the owning entity container, slash, name of the container element.</returns>
+#if ASTORIA_CLIENT || ODATALIB_QUERY
+        [SuppressMessage("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode", Justification = "Will be used in a later change")]
+#endif
+        internal static string FullName(this IEdmEntityContainerElement containerElement)
+        {
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT
+            DebugUtils.CheckNoExternalCallers();
+#endif
+            Debug.Assert(containerElement != null, "containerElement != null");
+
+            return containerElement.Container.Name + "." + containerElement.Name;
+        }
+
+#if !ASTORIA_CLIENT
+        /// <summary>
         /// Returns the primitive type reference for the given Clr type.
         /// </summary>
         /// <param name="clrType">The Clr type to resolve.</param>
         /// <returns>The primitive type reference for the given Clr type.</returns>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Maintainability", "CA1502", Justification = "cyclomatic complexity")]
+        [SuppressMessage("Microsoft.Maintainability", "CA1502", Justification = "cyclomatic complexity")]
         internal static IEdmPrimitiveTypeReference GetPrimitiveTypeReference(Type clrType)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(clrType != null, "clrType != null");
+
+            TypeCode typeCode = Type.GetTypeCode(clrType);
+            switch (typeCode)
+            {
+                case TypeCode.Boolean:
+                    return BooleanTypeReference;
+
+                case TypeCode.Byte:
+                    return ByteTypeReference;
+
+                case TypeCode.DateTime:
+                    return DateTimeTypeReference;
+
+                case TypeCode.Decimal:
+                    return DecimalTypeReference;
+
+                case TypeCode.Double:
+                    return DoubleTypeReference;
+
+                case TypeCode.Int16:
+                    return Int16TypeReference;
+
+                case TypeCode.Int32:
+                    return Int32TypeReference;
+
+                case TypeCode.Int64:
+                    return Int64TypeReference;
+
+                case TypeCode.SByte:
+                    return SByteTypeReference;
+
+                case TypeCode.String:
+                    return StringTypeReference;
+
+                case TypeCode.Single:
+                    return SingleTypeReference;
+            }
 
             // Try to lookup the type in our map.
             IEdmPrimitiveTypeReference primitiveTypeReference;
@@ -1137,6 +1373,7 @@ namespace Microsoft.Data.OData.Metadata
             // All spatial CLR types are inherently nullable
             return ToTypeReference(primitiveType, true);
         }
+#endif
 
         /// <summary>
         /// Turns a <see cref="IEdmType"/> into the corresponding <see cref="IEdmTypeReference"/>.
@@ -1146,7 +1383,9 @@ namespace Microsoft.Data.OData.Metadata
         /// <returns>A type reference for the <paramref name="type"/>.</returns>
         internal static IEdmTypeReference ToTypeReference(this IEdmType type, bool nullable)
         {
+#if !ASTORIA_CLIENT
             DebugUtils.CheckNoExternalCallers();
+#endif
 
             if (type == null)
             {
@@ -1169,15 +1408,273 @@ namespace Microsoft.Data.OData.Metadata
                     return new EdmEntityReferenceTypeReference((IEdmEntityReferenceType)type, nullable);
                 case EdmTypeKind.None:
                 default:
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_ToTypeReference));
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_ToTypeReference));
             }
         }
+        
+        /// <summary>
+        /// Creates the EDM type name for a collection of the specified item type name. E.g. Collection(Edm.String)
+        /// </summary>
+        /// <param name="itemTypeName">Type name of the items in the collection.</param>
+        /// <returns>Type name for a collection of the specified item type name.</returns>
+        internal static string GetCollectionTypeName(string itemTypeName)
+        {
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT
+            DebugUtils.CheckNoExternalCallers();
+#endif
+            return string.Format(CultureInfo.InvariantCulture, CollectionTypeFormat, itemTypeName);
+        }
+
+        /// <summary>
+        /// Finds the entity set with the specified container and name.
+        /// </summary>
+        /// <param name="model">The model to find the entity set in.</param>
+        /// <param name="containerQualifiedEntitySetName">The container qualified name of the entity set.</param>
+        /// <returns>The <see cref="IEdmEntitySet"/> with the specified name or null if no such entity set exists.</returns>
+        internal static IEdmEntitySet ResolveEntitySet(this IEdmModel model, string containerQualifiedEntitySetName)
+        {
+#if !ASTORIA_CLIENT
+            DebugUtils.CheckNoExternalCallers();
+#endif
+
+            return ResolveContainerQualifiedElementName(
+                model,
+                containerQualifiedEntitySetName,
+                (container, entitySetName) =>
+                {
+                    IEdmEntitySet entitySet = container.FindEntitySet(entitySetName);
+                    return entitySet == null ? Enumerable.Empty<IEdmEntityContainerElement>() : new[] { entitySet };
+                })
+                .Cast<IEdmEntitySet>().SingleOrDefault();
+        }
+
+#if !ASTORIA_CLIENT
+        /// <summary>
+        /// Finds the function import group with the specified container and name. If the name contains the function parameters, this
+        /// method will return the function import with matching parameters.
+        /// </summary>
+        /// <param name="model">The model to find the function import in.</param>
+        /// <param name="containerQualifiedFunctionImportName">The container qualified name of the function import.</param>
+        /// <returns>The <see cref="IEdmFunctionImport"/> group with the specified name or null if no such function import exists.</returns>
+        internal static IEnumerable<IEdmFunctionImport> ResolveFunctionImports(this IEdmModel model, string containerQualifiedFunctionImportName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return ResolveFunctionImports(model, containerQualifiedFunctionImportName, true);
+        }
+
+        /// <summary>
+        /// Finds the function import group with the specified container and name. If the name contains the function parameters, this
+        /// method will return the function import with matching parameters.
+        /// </summary>
+        /// <param name="model">The model to find the function import in.</param>
+        /// <param name="containerQualifiedFunctionImportName">The container qualified name of the function import. May contain parameter type names, e.g. Function1(P1Type,P2Type) only if <paramref name="allowParameterTypeNames"/> is true.</param>
+        /// <param name="allowParameterTypeNames">Whether parameter type names are allowed to appear in the function import name to resolve.</param>
+        /// <returns>The <see cref="IEdmFunctionImport"/> group with the specified name or null if no such function import exists.</returns>
+        internal static IEnumerable<IEdmFunctionImport> ResolveFunctionImports(this IEdmModel model, string containerQualifiedFunctionImportName, bool allowParameterTypeNames)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            return ResolveContainerQualifiedElementName(
+                model,
+                containerQualifiedFunctionImportName,
+                /*Silverlight and pre-DotNet40 doesn't support covariance and contravariance. We need to explicitly cast for those platforms to compile.*/
+                (container, functionImportName) => ResolveFunctionImports(container, functionImportName, allowParameterTypeNames).Cast<IEdmEntityContainerElement>())
+                .Cast<IEdmFunctionImport>();
+        }
+
+        /// <summary>
+        /// Resolves a function import or function import group.
+        /// </summary>
+        /// <param name="container">The entity container.</param>
+        /// <param name="functionImportName">The function import name to resolve. May contain parameter type names, e.g. Function1(P1Type,P2Type)</param>
+        /// <returns>The resolved function import or function import group.</returns>
+        internal static IEnumerable<IEdmFunctionImport> ResolveFunctionImports(this IEdmEntityContainer container, string functionImportName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return ResolveFunctionImports(container, functionImportName, true);
+        }
+
+        /// <summary>
+        /// Resolves a function import or function import group.
+        /// </summary>
+        /// <param name="container">The entity container.</param>
+        /// <param name="functionImportName">The function import name to resolve. May contain parameter type names, e.g. Function1(P1Type,P2Type) only if <paramref name="allowParameterTypeNames"/> is true.</param>
+        /// <param name="allowParameterTypeNames">Whether parameter type names are allowed to appear in the function import name to resolve.</param>
+        /// <returns>The resolved function import or function import group.</returns>
+        [SuppressMessage("Microsoft.Usage", "CA1801:ReviewUnusedParameters", MessageId = "allowParameterTypeNames", Justification = "Used in the ODL version of the method.")]
+        internal static IEnumerable<IEdmFunctionImport> ResolveFunctionImports(this IEdmEntityContainer container, string functionImportName, bool allowParameterTypeNames)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(container != null, "container != null");
+
+            if (string.IsNullOrEmpty(functionImportName))
+            {
+                return Enumerable.Empty<IEdmFunctionImport>();
+            }
+
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT && !ODATALIB_QUERY
+            int indexOfParameterStart = functionImportName.IndexOf(JsonLightConstants.FunctionParameterStart);
+            string functionImportNameWithoutParameterTypes;
+            if (indexOfParameterStart > 0)
+            {
+                if (!allowParameterTypeNames)
+                {
+                    return Enumerable.Empty<IEdmFunctionImport>();
+                }
+
+                functionImportNameWithoutParameterTypes = functionImportName.Substring(0, indexOfParameterStart);
+            }
+            else
+            {
+                functionImportNameWithoutParameterTypes = functionImportName;
+            }
+#else
+            Debug.Assert(!allowParameterTypeNames, "Parameter type names not supported in the server version of this method.");
+            string functionImportNameWithoutParameterTypes = functionImportName;
+#endif
+
+            IEnumerable<IEdmFunctionImport> functionImports = container.FindFunctionImports(functionImportNameWithoutParameterTypes);
+            Debug.Assert(functionImports != null, "functionImports != null");
+#if !ASTORIA_SERVER && !ASTORIA_CLIENT && !ODATALIB_QUERY
+            if (indexOfParameterStart > 0)
+            {
+                return functionImports.Where(f => f.NameWithParameters().Equals(functionImportName, StringComparison.Ordinal));
+            }
+#endif
+
+            return functionImports;
+        }
+
+        /// <summary>
+        /// Finds all function imports with the given name which are bindable to an instance of the giving binding type or a more derived type.
+        /// </summary>
+        /// <param name="model">The model to find the function import in.</param>
+        /// <param name="bindingType">The binding entity type.</param>
+        /// <param name="functionImportName">The name of the function imports to find. May be qualified with an entity container name.</param>
+        /// <returns>The function imports that match the search criteria.</returns>
+        [SuppressMessage("DataWeb.Usage", "AC0003:MethodCallNotAllowed",
+            Justification = "This method is used during URI parsing to resolve operations in either the path or $select. It does not need to use the resolver.")]
+        internal static IEnumerable<IEdmFunctionImport> FindFunctionImportsByBindingParameterTypeHierarchy(this IEdmModel model, IEdmEntityType bindingType, string functionImportName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            return model.ResolveFunctionImports(functionImportName, false /*allowParameterTypeNames*/)
+                        .Where(f => f.IsBindable
+                                    && f.Parameters.Any()
+                                    && f.Parameters.First().Type.Definition.IsOrInheritsFrom(bindingType));
+        }
+
+        /// <summary>
+        /// Finds all function imports with the given name which are bindable to an instance of the giving binding type or a more derived type.
+        /// </summary>
+        /// <param name="model">The model to find the function import in.</param>
+        /// <param name="bindingType">The binding entity type.</param>
+        /// <param name="functionImportName">The name of the function imports to find. May be qualified with an entity container name.</param>
+        /// <returns>The function imports that match the search criteria.</returns>
+        [SuppressMessage("DataWeb.Usage", "AC0003:MethodCallNotAllowed",
+            Justification = "This method is used during URI parsing to resolve operations in either the path or $select. It does not need to use the resolver.")]
+        internal static IEnumerable<IEdmFunctionImport> FindFunctionImportsBySpecificBindingParameterType(this IEdmModel model, IEdmType bindingType, string functionImportName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            // TODO: throw on collision.
+            if (bindingType != null)
+            {
+                return model.ResolveFunctionImports(functionImportName, false /*allowParameterTypeNames*/).Where(f => f.IsBindable && f.Parameters.Any() && f.Parameters.First().Type.Definition.ODataFullName() == bindingType.ODataFullName());
+            }
+
+            return model.ResolveFunctionImports(functionImportName, false /*allowParameterTypeNames*/).Where(f => !f.IsBindable);
+        }
+
+        /// <summary>
+        /// Returns the primitive CLR type for the specified primitive type reference.
+        /// </summary>
+        /// <param name="primitiveType">The primitive type to resolve.</param>
+        /// <param name="isNullable">Whether the returned type should be a nullable variant or not.</param>
+        /// <returns>The CLR type for the primitive type reference.</returns>
+        [SuppressMessage("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity", Justification = "Not too complex for what this method does.")]
+        [SuppressMessage("Microsoft.Maintainability", "CA1506:AvoidExcessiveClassCoupling", Justification = "Class coupling is with all the primitive Clr types only.")]
+        internal static Type GetPrimitiveClrType(IEdmPrimitiveType primitiveType, bool isNullable)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(primitiveType != null, "primitiveType != null");
+
+            switch (primitiveType.PrimitiveKind)
+            {
+                case EdmPrimitiveTypeKind.Binary:
+                    return typeof(byte[]);
+                case EdmPrimitiveTypeKind.Boolean:
+                    return isNullable ? typeof(Boolean?) : typeof(Boolean);
+                case EdmPrimitiveTypeKind.Byte:
+                    return isNullable ? typeof(Byte?) : typeof(Byte);
+                case EdmPrimitiveTypeKind.DateTime:
+                    return isNullable ? typeof(DateTime?) : typeof(DateTime);
+                case EdmPrimitiveTypeKind.DateTimeOffset:
+                    return isNullable ? typeof(DateTimeOffset?) : typeof(DateTimeOffset);
+                case EdmPrimitiveTypeKind.Decimal:
+                    return isNullable ? typeof(Decimal?) : typeof(Decimal);
+                case EdmPrimitiveTypeKind.Double:
+                    return isNullable ? typeof(Double?) : typeof(Double);
+                case EdmPrimitiveTypeKind.Geography:
+                    return typeof(Geography);
+                case EdmPrimitiveTypeKind.GeographyCollection:
+                    return typeof(GeographyCollection);
+                case EdmPrimitiveTypeKind.GeographyLineString:
+                    return typeof(GeographyLineString);
+                case EdmPrimitiveTypeKind.GeographyMultiLineString:
+                    return typeof(GeographyMultiLineString);
+                case EdmPrimitiveTypeKind.GeographyMultiPoint:
+                    return typeof(GeographyMultiPoint);
+                case EdmPrimitiveTypeKind.GeographyMultiPolygon:
+                    return typeof(GeographyMultiPolygon);
+                case EdmPrimitiveTypeKind.GeographyPoint:
+                    return typeof(GeographyPoint);
+                case EdmPrimitiveTypeKind.GeographyPolygon:
+                    return typeof(GeographyPolygon);
+                case EdmPrimitiveTypeKind.Geometry:
+                    return typeof(Geometry);
+                case EdmPrimitiveTypeKind.GeometryCollection:
+                    return typeof(GeometryCollection);
+                case EdmPrimitiveTypeKind.GeometryLineString:
+                    return typeof(GeometryLineString);
+                case EdmPrimitiveTypeKind.GeometryMultiLineString:
+                    return typeof(GeometryMultiLineString);
+                case EdmPrimitiveTypeKind.GeometryMultiPoint:
+                    return typeof(GeometryMultiPoint);
+                case EdmPrimitiveTypeKind.GeometryMultiPolygon:
+                    return typeof(GeometryMultiPolygon);
+                case EdmPrimitiveTypeKind.GeometryPoint:
+                    return typeof(GeometryPoint);
+                case EdmPrimitiveTypeKind.GeometryPolygon:
+                    return typeof(GeometryPolygon);
+                case EdmPrimitiveTypeKind.Guid:
+                    return isNullable ? typeof(Guid?) : typeof(Guid);
+                case EdmPrimitiveTypeKind.Int16:
+                    return isNullable ? typeof(Int16?) : typeof(Int16);
+                case EdmPrimitiveTypeKind.Int32:
+                    return isNullable ? typeof(Int32?) : typeof(Int32);
+                case EdmPrimitiveTypeKind.Int64:
+                    return isNullable ? typeof(Int64?) : typeof(Int64);
+                case EdmPrimitiveTypeKind.SByte:
+                    return isNullable ? typeof(SByte?) : typeof(SByte);
+                case EdmPrimitiveTypeKind.Single:
+                    return isNullable ? typeof(Single?) : typeof(Single);
+                case EdmPrimitiveTypeKind.Stream:
+                    return typeof(Stream);
+                case EdmPrimitiveTypeKind.String:
+                    return typeof(String);
+                case EdmPrimitiveTypeKind.Time:
+                    return isNullable ? typeof(TimeSpan?) : typeof(TimeSpan);
+                default:
+                    return null;
+            }
+        }
+#endif
         #endregion
         #endregion
 
         #region Private methods
         #region ODataLib only
-#if !ODATALIB_QUERY && !ASTORIA_SERVER
+#if ODATALIB
         /// <summary>
         /// Returns Collection item type name or null if the provided type name is not a collection.
         /// </summary>
@@ -1198,17 +1695,17 @@ namespace Microsoft.Data.OData.Metadata
         /// </remarks>
         private static string GetCollectionItemTypeName(string typeName, bool isNested)
         {
-            int collectionTypeQualifierLength = EdmConstants.CollectionTypeQualifier.Length;
+            int collectionTypeQualifierLength = CollectionTypeQualifier.Length;
 
             // to be recognized as a collection wireTypeName must not be null, has to start with "Collection(" and end with ")" and must not be "Collection()"
             if (typeName != null &&
-                typeName.StartsWith(EdmConstants.CollectionTypeQualifier + "(", StringComparison.Ordinal) &&
+                typeName.StartsWith(CollectionTypeQualifier + "(", StringComparison.Ordinal) &&
                 typeName[typeName.Length - 1] == ')' &&
                 typeName.Length != collectionTypeQualifierLength + 2)
             {
                 if (isNested)
                 {
-                    throw new ODataException(Strings.ValidationUtils_NestedCollectionsAreNotSupported);
+                    throw new ODataException(ErrorStrings.ValidationUtils_NestedCollectionsAreNotSupported);
                 }
 
                 string innerTypeName = typeName.Substring(collectionTypeQualifierLength + 1, typeName.Length - (collectionTypeQualifierLength + 2));
@@ -1221,6 +1718,21 @@ namespace Microsoft.Data.OData.Metadata
 
             return null;
         }
+
+        /// <summary>
+        /// Gets the function import parameter types in string.
+        /// </summary>
+        /// <param name="functionImport">Function import in question.</param>
+        /// <returns>Comma separated function import parameter types enclosed in parantheses.</returns>
+        [SuppressMessage("DataWeb.Usage", "AC0003:MethodCallNotAllowed",
+            Justification = "This method is used for matching the name of the function import to something written by the server. So using the name is safe without resolving the type from the client.")]
+        private static string ParameterTypesToString(this IEdmFunctionImport functionImport)
+        {
+            return JsonLightConstants.FunctionParameterStart +
+                string.Join(JsonLightConstants.FunctionParameterSeparator, functionImport.Parameters.Select(p => p.Type.ODataFullName()).ToArray()) +
+                JsonLightConstants.FunctionParameterEnd;
+        }
+
 #endif
         #endregion
 
@@ -1275,8 +1787,104 @@ namespace Microsoft.Data.OData.Metadata
                 case EdmPrimitiveTypeKind.GeometryCollection:
                     return new EdmSpatialTypeReference(primitiveType, nullable);
                 default:
-                    throw new ODataException(Strings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_PrimitiveTypeReference));
+                    throw new ODataException(ErrorStrings.General_InternalError(InternalErrorCodesCommon.EdmLibraryExtensions_PrimitiveTypeReference));
             }
+        }
+
+        /// <summary>
+        /// Gets the single entity container or the default one if there are multiple containers.
+        /// </summary>
+        /// <param name="model">Model to find entity containers in.</param>
+        /// <param name="foundContainer">Single container that was found.</param>
+        /// <returns>Entity Container found in the model</returns>
+        private static bool TryGetSingleOrDefaultEntityContainer(this IEdmModel model, out IEdmEntityContainer foundContainer)
+        {
+            IEdmEntityContainer[] entityContainers = model.EntityContainers().ToArray();
+            foundContainer = null;
+
+            Debug.Assert(entityContainers.Length != 0, "Can't get an entity container from a model that has none");
+
+            if (entityContainers.Length > 1)
+            {
+                // Get the default entity container if there are more than one
+                IEdmEntityContainer defaultContainer = entityContainers.SingleOrDefault(model.IsDefaultEntityContainer);
+                if (defaultContainer != null)
+                {
+                    foundContainer = defaultContainer;
+                }
+            }
+            else if (entityContainers.Length == 1)
+            {
+                foundContainer = entityContainers[0];
+            }
+
+            return foundContainer != null;
+        }
+
+        /// <summary>
+        /// Finds the container elements with the specified container and name.
+        /// </summary>
+        /// <param name="model">The model to find the element in.</param>
+        /// <param name="containerQualifiedElementName">The container qualified name of the elements.</param>
+        /// <param name="resolver">The resolver method to resolve the elements.</param>
+        /// <returns>The enumeration of <see cref="IEdmEntityContainerElement"/> with the specified name or null if no such element exists.</returns>
+        private static IEnumerable<IEdmEntityContainerElement> ResolveContainerQualifiedElementName(IEdmModel model, string containerQualifiedElementName, Func<IEdmEntityContainer, string, IEnumerable<IEdmEntityContainerElement>> resolver)
+        {
+            Debug.Assert(model != null, "model != null");
+            Debug.Assert(resolver != null, "resolver != null");
+
+            if (string.IsNullOrEmpty(containerQualifiedElementName))
+            {
+                return Enumerable.Empty<IEdmEntityContainerElement>();
+            }
+
+            IEdmEntityContainer container = null;
+            string elementName = null;
+
+            // If there is no namespace or . in the name this may just be an entitySet in the default container, hand back the default container
+            if (containerQualifiedElementName.IndexOf('.') < 0)
+            {
+                if (TryGetSingleOrDefaultEntityContainer(model, out container))
+                {
+                    elementName = containerQualifiedElementName;
+                }
+                else
+                {
+                    return Enumerable.Empty<IEdmEntityContainerElement>();
+                }
+            }
+            else
+            {
+                // Find the last index of '.' before '('
+#if !ASTORIA_CLIENT && !ASTORIA_SERVER && !ODATALIB_QUERY
+                const char FunctionParameterStart = JsonLightConstants.FunctionParameterStart;
+#else
+                const char FunctionParameterStart = '(';
+#endif
+
+                int indexOfParameterStart = containerQualifiedElementName.IndexOf(FunctionParameterStart);
+                string nameBeforeParameterStart = indexOfParameterStart < 0 ? containerQualifiedElementName : containerQualifiedElementName.Substring(0, indexOfParameterStart);
+                int indexOfContainerNameAndElementNameSeparator = nameBeforeParameterStart.LastIndexOf('.');
+                if (indexOfContainerNameAndElementNameSeparator < 0)
+                {
+                    return Enumerable.Empty<IEdmEntityContainerElement>();
+                }
+
+                string containerName = containerQualifiedElementName.Substring(0, indexOfContainerNameAndElementNameSeparator);
+                elementName = containerQualifiedElementName.Substring(indexOfContainerNameAndElementNameSeparator + 1);
+                if (string.IsNullOrEmpty(containerName) || string.IsNullOrEmpty(elementName))
+                {
+                    return Enumerable.Empty<IEdmEntityContainerElement>();
+                }
+
+                container = model.FindEntityContainer(containerName);
+                if (container == null)
+                {
+                    return Enumerable.Empty<IEdmEntityContainerElement>();
+                }
+            }
+
+            return resolver(container, elementName);
         }
         #endregion
         #endregion

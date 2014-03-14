@@ -16,12 +16,17 @@ namespace Microsoft.Data.Spatial
 {
     using System;
     using System.Linq;
+#if WINDOWS_PHONE
     using System.Runtime.Serialization;
+#endif
     using System.Spatial;
 
     /// <summary>
     /// This class is an implementation of Geography point.
     /// </summary>
+#if WINDOWS_PHONE
+    [DataContract]
+#endif
     internal class GeographyPointImplementation : GeographyPoint
     {
         /// <summary>
@@ -55,7 +60,7 @@ namespace Microsoft.Data.Spatial
         /// <param name="longitude">longitude</param>
         /// <param name="zvalue">Z</param>
         /// <param name="mvalue">M</param>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1704", Justification = "zvalue and mvalue are spelled correctly")] 
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1704", Justification = "zvalue and mvalue are spelled correctly")]
         internal GeographyPointImplementation(CoordinateSystem coordinateSystem, SpatialImplementation creator, double latitude, double longitude, double? zvalue, double? mvalue)
             : base(coordinateSystem, creator)
         {
@@ -94,14 +99,14 @@ namespace Microsoft.Data.Spatial
         /// </summary>
         public override double Latitude
         {
-            get 
+            get
             {
                 if (this.IsEmpty)
                 {
                     throw new NotSupportedException(Strings.Point_AccessCoordinateWhenEmpty);
                 }
-                
-                return this.latitude; 
+
+                return this.latitude;
             }
         }
 
@@ -150,6 +155,51 @@ namespace Microsoft.Data.Spatial
             get { return this.m; }
         }
 
+#if WINDOWS_PHONE
+        /// <summary>
+        /// internal property used to save state when this instance is serialized
+        /// </summary>
+        [DataMember]
+        internal double LatitudeValue
+        {
+            get { return this.latitude; }
+
+            set { this.latitude = value; }
+        }
+
+        /// <summary>
+        /// internal property used to save state when this instance is serialized
+        /// </summary>
+        [DataMember]
+        internal double LongitudeValue
+        {
+            get { return this.longitude; }
+
+            set { this.longitude = value; }
+        }
+
+        /// <summary>
+        /// internal property used to save state when this instance is serialized
+        /// </summary>
+        [DataMember]
+        internal double? ZValue
+        {
+            get { return this.z; }
+
+            set { this.z = value; }
+        }
+
+        /// <summary>
+        /// internal property used to save state when this instance is serialized
+        /// </summary>
+        [DataMember]
+        internal double? MValue
+        {
+            get { return this.m; }
+
+            set { this.m = value; }
+        }
+#endif
         /// <summary>
         /// Sends the current spatial object to the given sink
         /// </summary>

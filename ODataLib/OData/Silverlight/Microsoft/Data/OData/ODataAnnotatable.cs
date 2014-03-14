@@ -16,22 +16,36 @@ namespace Microsoft.Data.OData
 {
     #region Namespaces
     using System;
+    using System.Collections.Generic;
+    using System.Collections.ObjectModel;
     using System.Diagnostics;
     #endregion Namespaces
 
     /// <summary>
     /// Base class for all annotatable types in OData library.
     /// </summary>
+#if !WINDOWS_PHONE && !SILVERLIGHT  && !PORTABLELIB
+    [Serializable]
+#endif
     public abstract class ODataAnnotatable
     {
         /// <summary>The map of annotationsAsArray keyed by type.</summary>
+#if !WINDOWS_PHONE && !SILVERLIGHT  && !PORTABLELIB
+        [NonSerialized]
+#endif
         private object annotations;
 
         /// <summary>
-        /// Get an annotation by type.
+        /// Collection of custom instance annotations.
         /// </summary>
-        /// <typeparam name="T">The type of the annotation .</typeparam>
+#if !WINDOWS_PHONE && !SILVERLIGHT && !PORTABLELIB
+        [NonSerialized]
+#endif
+        private ICollection<ODataInstanceAnnotation> instanceAnnotations = new Collection<ODataInstanceAnnotation>();
+
+        /// <summary>Gets or sets the annotation by type.</summary>
         /// <returns>The annotation of type T or null if not present.</returns>
+        /// <typeparam name="T">The type of the annotation.</typeparam>
         public T GetAnnotation<T>() where T : class
         {
             if (this.annotations != null)
@@ -61,13 +75,13 @@ namespace Microsoft.Data.OData
             return null;
         }
 
-        /// <summary>
-        /// Sets an annotation of type T.
-        /// </summary>
-        /// <typeparam name="T">The type of the annotation .</typeparam>
+        /// <summary>Sets an annotation of type T.</summary>
         /// <param name="annotation">The annotation to set.</param>
+        /// <typeparam name="T">The type of the annotation.</typeparam>
         public void SetAnnotation<T>(T annotation) where T : class
         {
+            this.VerifySetAnnotation(annotation);
+
             if (annotation == null)
             {
                 RemoveAnnotation<T>();
@@ -76,6 +90,63 @@ namespace Microsoft.Data.OData
             {
                 this.AddOrReplaceAnnotation(annotation);
             }
+        }
+
+        /// <summary>
+        /// Verifies that <paramref name="annotation"/> can be added as an annotation of this.
+        /// </summary>
+        /// <param name="annotation">Annotation instance.</param>
+        internal virtual void VerifySetAnnotation(object annotation)
+        {
+            DebugUtils.CheckNoExternalCallers();
+#pragma warning disable 618 // Disable "obsolete" warning for the InstanceAnnotationCollection. Used for backwards compatibilty.
+            if (annotation is InstanceAnnotationCollection)
+#pragma warning restore 618
+            {
+                throw new NotSupportedException(Strings.ODataAnnotatable_InstanceAnnotationsOnlyOnODataError);
+            }
+        }
+
+        /// <summary>
+        /// Get the annotation of type <typeparamref name="T"/>. If the annotation is not found, create a new
+        /// instance of the annotation and call SetAnnotation on it then return the newly created instance.
+        /// </summary>
+        /// <typeparam name="T">The type of the annotation.</typeparam>
+        /// <returns>The annotation of type <typeparamref name="T"/>.</returns>
+        internal T GetOrCreateAnnotation<T>() where T : class, new()
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            T annotation = this.GetAnnotation<T>();
+            if (annotation == null)
+            {
+                annotation = new T();
+                this.SetAnnotation(annotation);
+            }
+
+            return annotation;
+        }
+
+        /// <summary>
+        /// Gets the custom instance annotations.
+        /// </summary>
+        /// <returns>The custom instance annotations.</returns>
+        internal ICollection<ODataInstanceAnnotation> GetInstanceAnnotations()
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(this.instanceAnnotations != null, "this.instanceAnnotations != null");
+            return this.instanceAnnotations;
+        }
+
+        /// <summary>
+        /// Sets the custom instance annotations.
+        /// </summary>
+        /// <param name="value">The new value to set.</param>
+        internal void SetInstanceAnnotations(ICollection<ODataInstanceAnnotation> value)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            ExceptionUtils.CheckArgumentNotNull(value, "value");
+            this.instanceAnnotations = value;
         }
 
         /// <summary>

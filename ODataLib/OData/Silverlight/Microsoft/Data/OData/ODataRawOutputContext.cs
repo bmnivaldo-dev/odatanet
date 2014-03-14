@@ -24,6 +24,7 @@ namespace Microsoft.Data.OData
     using System.Threading.Tasks;
 #endif
     using Microsoft.Data.Edm;
+    using Microsoft.Data.OData.Json;
     #endregion Namespaces
 
     /// <summary>
@@ -43,11 +44,11 @@ namespace Microsoft.Data.OData
         /// <summary>The output stream to write to (both sync and async cases).</summary>
         private Stream outputStream;
 
-        /// <summary>The text writer created for the output stream. If we have any.</summary>
-        private TextWriter textWriter;
-
         /// <summary>Listener to notify when writing in-stream errors.</summary>
         private IODataOutputInStreamErrorListener outputInStreamErrorListener;
+
+        /// <summary>RawValueWriter used to write actual values to the stream.</summary>
+        private RawValueWriter rawValueWriter;
 
         /// <summary>
         /// Constructor.
@@ -60,7 +61,7 @@ namespace Microsoft.Data.OData
         /// <param name="synchronous">true if the output should be written synchronously; false if it should be written asynchronously.</param>
         /// <param name="model">The model to use.</param>
         /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        private ODataRawOutputContext(
+        internal ODataRawOutputContext(
             ODataFormat format,
             Stream messageStream,
             Encoding encoding,
@@ -71,6 +72,9 @@ namespace Microsoft.Data.OData
             IODataUrlResolver urlResolver)
             : base(format, messageWriterSettings, writingResponse, synchronous, model, urlResolver)
         {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(messageStream != null, "messageStream != null");
+
             try
             {
                 this.messageOutputStream = messageStream;
@@ -108,92 +112,20 @@ namespace Microsoft.Data.OData
         /// <summary>
         /// The text writer to use to write text into the payload.
         /// </summary>
-        /// <remarks>InitializeTextWriter must be called before this is used.</remarks>
+        /// <remarks>
+        /// InitializeRawValueWriter must be called before this is used.
+        /// 
+        /// Also, within this class we should be using RawValueWriter for everything. Ideally we wouldn't leak the TextWriter out, but
+        /// the Batch writer needs it at the moment.
+        /// </remarks>
         internal TextWriter TextWriter
         {
             get
             {
                 DebugUtils.CheckNoExternalCallers();
-                return this.textWriter;
+                return this.rawValueWriter.TextWriter;
             }
         }
-
-        /// <summary>
-        /// Create RAW output context.
-        /// </summary>
-        /// <param name="format">The format to create the output context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>The newly created output context.</returns>
-        internal static ODataOutputContext Create(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.RawValue || format == ODataFormat.Batch, "This method only supports the RAW value or batch format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
-
-            Stream messageStream = message.GetStream();
-            return new ODataRawOutputContext(
-                format,
-                messageStream,
-                encoding,
-                messageWriterSettings,
-                writingResponse,
-                true,
-                model,
-                urlResolver);
-        }
-
-#if ODATALIB_ASYNC
-        /// <summary>
-        /// Asynchronously create RAW output context.
-        /// </summary>
-        /// <param name="format">The format to create the outpu context for.</param>
-        /// <param name="message">The message to use.</param>
-        /// <param name="encoding">The encoding to use.</param>
-        /// <param name="messageWriterSettings">Configuration settings of the OData writer.</param>
-        /// <param name="writingResponse">true if writing a response message; otherwise false.</param>
-        /// <param name="model">The model to use.</param>
-        /// <param name="urlResolver">The optional URL resolver to perform custom URL resolution for URLs written to the payload.</param>
-        /// <returns>Task which when completed returns the newly created output context.</returns>
-        internal static Task<ODataOutputContext> CreateAsync(
-            ODataFormat format,
-            ODataMessage message,
-            Encoding encoding,
-            ODataMessageWriterSettings messageWriterSettings,
-            bool writingResponse,
-            IEdmModel model,
-            IODataUrlResolver urlResolver)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(format == ODataFormat.RawValue || format == ODataFormat.Batch, "This method only supports the RAW value or batch format.");
-            Debug.Assert(message != null, "message != null");
-            Debug.Assert(messageWriterSettings != null, "messageWriterSettings != null");
-
-            return message.GetStreamAsync()
-                .FollowOnSuccessWith(
-                    (streamTask) => (ODataOutputContext)new ODataRawOutputContext(
-                        format,
-                        streamTask.Result,
-                        encoding,
-                        messageWriterSettings,
-                        writingResponse,
-                        false,
-                        model,
-                        urlResolver));
-        }
-#endif
 
         /// <summary>
         /// Synchronously flush the writer.
@@ -203,11 +135,9 @@ namespace Microsoft.Data.OData
             DebugUtils.CheckNoExternalCallers();
             this.AssertSynchronous();
 
-            if (this.textWriter != null)
+            if (this.rawValueWriter != null)
             {
-                // The TextWriter.Flush (Which is in fact StreamWriter.Flush) will call the underlying Stream.Flush.
-                // In the synchronous case the underlying stream is the message stream itself, which will then Flush as well.
-                this.textWriter.Flush();
+                this.rawValueWriter.Flush();
             }
         }
 
@@ -225,11 +155,9 @@ namespace Microsoft.Data.OData
             return TaskUtils.GetTaskForSynchronousOperationReturningTask(
                 () =>
                 {
-                    if (this.textWriter != null)
+                    if (this.rawValueWriter != null)
                     {
-                        // The TextWriter.Flush (Which is in fact StreamWriter.Flush) will call the underlying Stream.Flush.
-                        // In the async case the underlying stream is the async buffered stream, which ignores Flush call.
-                        this.textWriter.Flush();
+                        this.rawValueWriter.Flush();
                     }
 
                     Debug.Assert(this.asynchronousOutputStream != null, "In async writing we must have the async buffered stream.");
@@ -367,39 +295,26 @@ namespace Microsoft.Data.OData
         /// Initialized a new text writer over the message payload stream.
         /// </summary>
         /// <remarks>This can only be called if the text writer was not yet initialized or it has been closed.
-        /// It can be called several times with CloseTextWriter calls in between though.</remarks>
+        /// It can be called several times with CloseWriter calls in between though.</remarks>
         [SuppressMessage("Microsoft.Reliability", "CA2000:Dispose objects before losing scope", Justification = "We create a NonDisposingStream which doesn't need to be disposed, even though it's IDisposable.")]
-        internal void InitializeTextWriter()
+        internal void InitializeRawValueWriter()
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(this.textWriter == null, "The text writer has already been initialized.");
+            Debug.Assert(this.rawValueWriter == null, "The rawValueWriter has already been initialized.");
 
-            // We must create the text writer over a stream which will ignore Dispose, since we need to be able to Dispose 
-            // the writer without disposing the underlying message stream.
-            Stream nonDisposingStream;
-            if (MessageStreamWrapper.IsNonDisposingStream(this.outputStream) || this.outputStream is AsyncBufferedStream)
-            {
-                // AsynBufferedStream ignores Dispose
-                nonDisposingStream = this.outputStream;
-            }
-            else
-            {
-                nonDisposingStream = MessageStreamWrapper.CreateNonDisposingStream(this.outputStream);
-            }
-
-            this.textWriter = new StreamWriter(nonDisposingStream, this.encoding);
+            this.rawValueWriter = new RawValueWriter(this.MessageWriterSettings, this.outputStream, this.encoding);
         }
 
         /// <summary>
         /// Closes the text writer.
         /// </summary>
-        internal void CloseTextWriter()
+        internal void CloseWriter()
         {
             DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(this.textWriter != null, "The text writer has not been initialized yet.");
+            Debug.Assert(this.rawValueWriter != null, "The text writer has not been initialized yet.");
 
-            this.textWriter.Dispose();
-            this.textWriter = null;
+            this.rawValueWriter.Dispose();
+            this.rawValueWriter = null;
         }
 
         /// <summary>
@@ -452,7 +367,7 @@ namespace Microsoft.Data.OData
         /// Perform the actual cleanup work.
         /// </summary>
         /// <param name="disposing">If 'true' this method is called from user code; if 'false' it is called by the runtime.</param>
-        [SuppressMessage("Microsoft.Usage", "CA2213:DisposableFieldsShouldBeDisposed", MessageId = "textWriter", Justification = "We intentionally don't dispose textWriter, we instead dispose the underlying stream manually.")]
+        [SuppressMessage("Microsoft.Usage", "CA2213:DisposableFieldsShouldBeDisposed", MessageId = "rawValueWriter", Justification = "We intentionally don't dispose rawValueWriter, we instead dispose the underlying stream manually.")]
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
@@ -460,9 +375,9 @@ namespace Microsoft.Data.OData
             {
                 if (this.messageOutputStream != null)
                 {
-                    if (this.textWriter != null)
+                    if (this.rawValueWriter != null)
                     {
-                        this.textWriter.Flush();
+                        this.rawValueWriter.Flush();
                     }
 
                     // In the async case the underlying stream is the async buffered stream, so we have to flush that explicitely.
@@ -481,7 +396,7 @@ namespace Microsoft.Data.OData
                 this.messageOutputStream = null;
                 this.asynchronousOutputStream = null;
                 this.outputStream = null;
-                this.textWriter = null;
+                this.rawValueWriter = null;
             }
         }
 
@@ -493,13 +408,18 @@ namespace Microsoft.Data.OData
         private void WriteValueImplementation(object value)
         {
             byte[] binaryValue = value as byte[];
+
             if (binaryValue != null)
             {
-                this.WriteBinaryValue(binaryValue);
+                // write the bytes directly
+                this.OutputStream.Write(binaryValue, 0, binaryValue.Length);
             }
             else
             {
-                this.WriteRawValue(value);
+                this.InitializeRawValueWriter();
+                this.rawValueWriter.Start();
+                this.rawValueWriter.WriteRawValue(value);
+                this.rawValueWriter.End();
             }
         }
 
@@ -515,40 +435,6 @@ namespace Microsoft.Data.OData
             ODataBatchWriter batchWriter = new ODataBatchWriter(this, batchBoundary);
             this.outputInStreamErrorListener = batchWriter;
             return batchWriter;
-        }
-
-        /// <summary>
-        /// Writes the specified binary value to the output.
-        /// </summary>
-        /// <param name="bytes">The binary value to write.</param>
-        private void WriteBinaryValue(byte[] bytes)
-        {
-            Debug.Assert(bytes != null, "bytes != null");
-
-            // write the bytes directly
-            this.OutputStream.Write(bytes, 0, bytes.Length);
-        }
-
-        /// <summary>
-        /// Converts the specified <paramref name="value"/> into its raw format and writes it to the output.
-        /// The value has to be of primitive type.
-        /// </summary>
-        /// <param name="value">The (non-binary) value to write.</param>
-        /// <remarks>We do not accept binary values here; WriteBinaryValue should be used for binary data.</remarks>
-        private void WriteRawValue(object value)
-        {
-            DebugUtils.CheckNoExternalCallers();
-            Debug.Assert(!(value is byte[]), "!(value is byte[])");
-
-            string valueAsString;
-            if (!AtomValueUtils.TryConvertPrimitiveToString(value, out valueAsString))
-            {
-                // throw an exception because the value is not primitive
-                throw new ODataException(Strings.ODataUtils_CannotConvertValueToRawPrimitive(value.GetType().FullName));
-            }
-
-            this.InitializeTextWriter();
-            this.TextWriter.Write(valueAsString);
         }
     }
 }

@@ -17,6 +17,7 @@ namespace Microsoft.Data.OData.Atom
     #region Namespaces
     using System;
     using System.Diagnostics;
+    using System.Linq;
     using System.Xml;
     using Microsoft.Data.Edm;
     #endregion Namespaces
@@ -201,17 +202,18 @@ namespace Microsoft.Data.OData.Atom
             DebugUtils.CheckNoExternalCallers();
 
             ValidationUtils.ValidateAssociationLinkNotNull(associationLink);
-            if (projectedProperties.ShouldSkipProperty(associationLink.Name))
+            string associationLinkName = associationLink.Name;
+            if (projectedProperties.ShouldSkipProperty(associationLinkName))
             {
                 return;
             }
 
             this.ValidateAssociationLink(associationLink, owningType);
-            duplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(associationLink);
+            duplicatePropertyNamesChecker.CheckForDuplicateAssociationLinkNames(associationLink);
 
             AtomLinkMetadata linkMetadata = associationLink.GetAnnotation<AtomLinkMetadata>();
             string linkRelation = AtomUtils.ComputeODataAssociationLinkRelation(associationLink);
-            AtomLinkMetadata mergedLinkMetadata = ODataAtomWriterMetadataUtils.MergeLinkMetadata(linkMetadata, linkRelation, associationLink.Url, associationLink.Name, MimeConstants.MimeApplicationXml);
+            AtomLinkMetadata mergedLinkMetadata = ODataAtomWriterMetadataUtils.MergeLinkMetadata(linkMetadata, linkRelation, associationLink.Url, associationLinkName, MimeConstants.MimeApplicationXml);
             this.atomEntryMetadataSerializer.WriteAtomLink(mergedLinkMetadata, null /* etag*/);
         }
 
@@ -316,15 +318,53 @@ namespace Microsoft.Data.OData.Atom
             if (nextPageLink != null)
             {
                 // <atom:link rel="next" href="next-page-link" />
-                AtomFeedMetadata feedMetadata = feed.GetAnnotation<AtomFeedMetadata>();
-                AtomLinkMetadata mergedLink = ODataAtomWriterMetadataUtils.MergeLinkMetadata(
-                    feedMetadata == null ? null : feedMetadata.NextPageLink,
+                this.WriteFeedLink(
+                    feed,
                     AtomConstants.AtomNextRelationAttributeValue,
-                    nextPageLink,
+                    nextPageLink, 
+                    (feedMetadata) => feedMetadata == null ? null : feedMetadata.NextPageLink);
+            }
+        }
+
+        /// <summary>
+        /// Writes the delta link for a feed.
+        /// </summary>
+        /// <param name="feed">The feed to write the delta link for.</param>
+        internal void WriteFeedDeltaLink(ODataFeed feed)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(feed != null, "feed != null");
+
+            Uri deltaLink = feed.DeltaLink;
+            if (deltaLink != null)
+            {
+                // <atom:link rel="http://docs.oasis-open.org/odata/ns/delta" href="delta-link" />
+                this.WriteFeedLink(
+                    feed, 
+                    AtomConstants.AtomDeltaRelationAttributeValue, 
+                    deltaLink, 
+                    (feedMetadata) => feedMetadata == null ? null : feedMetadata.Links.FirstOrDefault(link => link.Relation == AtomConstants.AtomDeltaRelationAttributeValue));
+            }
+        }
+
+        /// <summary>
+        /// Writes a feed link.
+        /// </summary>
+        /// <param name="feed">The feed that contains the link.</param>
+        /// <param name="relation">Relation attribute of the link.</param>
+        /// <param name="href">href attribute of the link.</param>
+        /// <param name="getLinkMetadata">Function to get the AtomLinkMetadata for the feed link.</param>
+        internal void WriteFeedLink(ODataFeed feed, string relation, Uri href, Func<AtomFeedMetadata, AtomLinkMetadata> getLinkMetadata)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            AtomFeedMetadata feedMetadata = feed.GetAnnotation<AtomFeedMetadata>();
+            AtomLinkMetadata mergedLink = ODataAtomWriterMetadataUtils.MergeLinkMetadata(
+                    getLinkMetadata(feedMetadata),
+                    relation,
+                    href,
                     null, /*title*/
                     null /*mediaType*/);
-                this.atomFeedMetadataSerializer.WriteAtomLink(mergedLink, null);
-            }
+            this.atomFeedMetadataSerializer.WriteAtomLink(mergedLink, null);
         }
 
         /// <summary>
@@ -351,11 +391,12 @@ namespace Microsoft.Data.OData.Atom
                 return;
             }
 
-            WriterValidationUtils.ValidateProperty(streamProperty);
+            WriterValidationUtils.ValidatePropertyName(propertyName);
             duplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(streamProperty);
             IEdmProperty edmProperty = WriterValidationUtils.ValidatePropertyDefined(streamProperty.Name, owningType);
             WriterValidationUtils.ValidateStreamReferenceProperty(streamProperty, edmProperty, this.Version, this.WritingResponse);
             ODataStreamReferenceValue streamReferenceValue = (ODataStreamReferenceValue)streamProperty.Value;
+            WriterValidationUtils.ValidateStreamReferenceValue(streamReferenceValue, false /*isDefaultStream*/);
             if (owningType != null && owningType.IsOpen && edmProperty == null)
             {
                 ValidationUtils.ValidateOpenPropertyValue(streamProperty.Name, streamReferenceValue);
@@ -395,7 +436,9 @@ namespace Microsoft.Data.OData.Atom
             DebugUtils.CheckNoExternalCallers();
 
             // checks for null and validates its properties
-            WriterValidationUtils.ValidateOperation(operation, this.WritingResponse);
+            WriterValidationUtils.ValidateCanWriteOperation(operation, this.WritingResponse);
+            ValidationUtils.ValidateOperationMetadataNotNull(operation);
+            ValidationUtils.ValidateOperationTargetNotNull(operation);
 
             string elementName;
             if (operation is ODataAction)

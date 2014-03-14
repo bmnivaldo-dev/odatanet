@@ -270,7 +270,7 @@ namespace Microsoft.Data.Spatial
                     this.writer.WriteStartElement(GmlConstants.FullGlobe, GmlConstants.FullGlobeNamespace);
                     break;
                 default:
-                    throw new NotSupportedException("Unknown type " + type);
+                    throw new NotSupportedException(Strings.Validator_InvalidType(type));
             }
 
             this.WriteCoordinateSystem();

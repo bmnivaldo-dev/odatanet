@@ -19,7 +19,9 @@ namespace System.Spatial {
     using System.Resources;
     using System.Text;
     using System.Threading;
+#if !PORTABLELIB
     using System.Security.Permissions;
+#endif
 
     
 
@@ -131,12 +133,13 @@ namespace System.Spatial {
             usedFallback = false;
             return GetString(name);
         }
-
+#if !PORTABLELIB
         public static object GetObject(string name) {
             TextRes sys = GetLoader();
             if (sys == null)
                 return null;
             return sys.resources.GetObject(name, TextRes.Culture);
         }
+#endif
     }
 }

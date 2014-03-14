@@ -23,7 +23,7 @@ namespace Microsoft.Data.OData.Atom
     using Microsoft.Data.Edm;
     using Microsoft.Data.Edm.Library;
     using Microsoft.Data.OData.Metadata;
-    using o = Microsoft.Data.OData;
+    using ODataErrorStrings = Microsoft.Data.OData.Strings;
     #endregion Namespaces
 
     /// <summary>
@@ -87,7 +87,7 @@ namespace Microsoft.Data.OData.Atom
         protected void SetEntryEpmValue(EntityPropertyMappingInfo epmInfo, object propertyValue)
         {
             this.SetEpmValue(
-                ReaderUtils.GetPropertiesList(this.entryState.Entry.Properties),
+                this.entryState.Entry.Properties.ToReadOnlyEnumerable("Properties"),
                 this.entryState.EntityType.ToTypeReference(),
                 epmInfo,
                 propertyValue);
@@ -103,7 +103,7 @@ namespace Microsoft.Data.OData.Atom
         /// if the value was missing the method should not be called at all.
         /// For primitive properties this should be the string value, for all other properties this should be the exact value type.</param>
         protected void SetEpmValue(
-            IList targetList,
+            ReadOnlyEnumerable<ODataProperty> targetList,
             IEdmTypeReference targetTypeReference,
             EntityPropertyMappingInfo epmInfo,
             object propertyValue)
@@ -119,7 +119,7 @@ namespace Microsoft.Data.OData.Atom
                 epmInfo,
                 0,
                 targetTypeReference.AsStructuredOrNull(),
-                (List<ODataProperty>)targetList,
+                targetList,
                 propertyValue);
         }
 
@@ -138,7 +138,7 @@ namespace Microsoft.Data.OData.Atom
             EntityPropertyMappingInfo epmInfo,
             int propertyValuePathIndex,
             IEdmStructuredTypeReference segmentStructuralTypeReference,
-            List<ODataProperty> existingProperties,
+            ReadOnlyEnumerable<ODataProperty> existingProperties,
             object propertyValue)
         {
             Debug.Assert(epmInfo != null, "epmInfo != null");
@@ -176,7 +176,7 @@ namespace Microsoft.Data.OData.Atom
 
             if (propertyMetadata == null && propertyValuePathIndex != epmInfo.PropertyValuePath.Length - 1)
             {
-                throw new ODataException(o.Strings.EpmReader_OpenComplexOrCollectionEpmProperty(epmInfo.Attribute.SourcePath));
+                throw new ODataException(ODataErrorStrings.EpmReader_OpenComplexOrCollectionEpmProperty(epmInfo.Attribute.SourcePath));
             }
 
             // Open properties in EPM are by default of type Edm.String - there's no way to specify a typename in EPM
@@ -204,13 +204,20 @@ namespace Microsoft.Data.OData.Atom
                     {
                         if (propertyType.IsStream())
                         {
-                            throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmReader_SetEpmValueForSegment_StreamProperty));
+                            throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmReader_SetEpmValueForSegment_StreamProperty));
                         }
 
                         object primitiveValue;
                         if (propertyValue == null)
                         {
-                            ReaderValidationUtils.ValidateNullValue(this.atomInputContext.Model, propertyType, this.atomInputContext.MessageReaderSettings, /*validateNullValue*/ true, this.atomInputContext.Version);
+                            ReaderValidationUtils.ValidateNullValue(
+                                this.atomInputContext.Model, 
+                                propertyType, 
+                                this.atomInputContext.MessageReaderSettings,
+                                /*validateNullValue*/ true, 
+                                this.atomInputContext.Version, 
+                                propertyName);
+
                             primitiveValue = null;
                         }
                         else
@@ -260,13 +267,13 @@ namespace Microsoft.Data.OData.Atom
                         epmInfo,
                         propertyValuePathIndex + 1,
                         complexPropertyTypeReference,
-                        ReaderUtils.GetPropertiesList(existingComplexValue.Properties),
+                        existingComplexValue.Properties.ToReadOnlyEnumerable("Properties"),
                         propertyValue);
 
                     break;
 
                 case EdmTypeKind.Collection:
-                    Debug.Assert(propertyType.IsNonEntityODataCollectionTypeKind(), "Collection types in EPM must be atomic.");
+                    Debug.Assert(propertyType.IsNonEntityCollectionType(), "Collection types in EPM must be atomic.");
 
                     // In this case the property value is the internal list of items.
                     // Create a new collection value and set the list as the list of items on it.
@@ -280,7 +287,7 @@ namespace Microsoft.Data.OData.Atom
 
                     break;
                 default:
-                    throw new ODataException(o.Strings.General_InternalError(InternalErrorCodes.EpmReader_SetEpmValueForSegment_TypeKind));
+                    throw new ODataException(ODataErrorStrings.General_InternalError(InternalErrorCodes.EpmReader_SetEpmValueForSegment_TypeKind));
             }
         }
 
@@ -292,7 +299,7 @@ namespace Microsoft.Data.OData.Atom
         /// <param name="propertyValue">The value of the property to add.</param>
         /// <param name="checkDuplicateEntryPropertyNames">true if the new property should be checked for duplicates against the entry properties; false otherwise.
         /// This should be true if the <paramref name="properties"/> is the list of properties for the entry, and false in all other cases.</param>
-        private void AddEpmPropertyValue(List<ODataProperty> properties, string propertyName, object propertyValue, bool checkDuplicateEntryPropertyNames)
+        private void AddEpmPropertyValue(ReadOnlyEnumerable<ODataProperty> properties, string propertyName, object propertyValue, bool checkDuplicateEntryPropertyNames)
         {
             Debug.Assert(properties != null, "properties != null");
             Debug.Assert(!string.IsNullOrEmpty(propertyName), "propertyName must not be null or empty.");
@@ -309,7 +316,7 @@ namespace Microsoft.Data.OData.Atom
                 this.entryState.DuplicatePropertyNamesChecker.CheckForDuplicatePropertyNames(property);
             }
 
-            properties.Add(property);
+            properties.AddToSourceList(property);
         }
     }
 }

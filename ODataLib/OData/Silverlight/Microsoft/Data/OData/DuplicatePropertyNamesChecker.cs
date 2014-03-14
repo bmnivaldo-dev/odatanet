@@ -15,8 +15,12 @@
 namespace Microsoft.Data.OData
 {
     #region Namespaces
+    using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Linq;
+    using Microsoft.Data.OData.JsonLight;
+
     #endregion Namespaces
 
     /// <summary>
@@ -24,6 +28,9 @@ namespace Microsoft.Data.OData
     /// </summary>
     internal sealed class DuplicatePropertyNamesChecker
     {
+        /// <summary>Special value for the property annotations which is used to mark the annotations as processed.</summary>
+        private static readonly Dictionary<string, object> propertyAnnotationsProcessedToken = new Dictionary<string, object>(0, StringComparer.Ordinal);
+
         /// <summary>true if duplicate properties are allowed; otherwise false.</summary>
         /// <remarks>
         /// See the comment on ODataWriterBehavior.AllowDuplicatePropertyNames or
@@ -70,6 +77,9 @@ namespace Microsoft.Data.OData
         /// </remarks>
         private enum DuplicationKind
         {
+            /// <summary>We don't know enough about the property to determine its duplication kind yet, we've just seen a property annotation for it.</summary>
+            PropertyAnnotationSeen,
+
             /// <summary>Duplicates for this property name are not allowed.</summary>
             Prohibited,
 
@@ -102,6 +112,10 @@ namespace Microsoft.Data.OData
             {
                 this.propertyNameCache.Add(propertyName, new DuplicationRecord(duplicationKind));
             }
+            else if (existingDuplicationRecord.DuplicationKind == DuplicationKind.PropertyAnnotationSeen)
+            {
+                existingDuplicationRecord.DuplicationKind = duplicationKind;
+            }
             else
             {
                 // If either of them prohibits duplication, fail
@@ -109,7 +123,7 @@ namespace Microsoft.Data.OData
                 // If we don't allow duplication in the first place, fail, since there is no valid case where a simple property coexists with anything else with the same name.
                 if (existingDuplicationRecord.DuplicationKind == DuplicationKind.Prohibited ||
                     duplicationKind == DuplicationKind.Prohibited ||
-                    (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && existingDuplicationRecord.AssociationLinkFound) ||
+                    (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && existingDuplicationRecord.AssociationLink != null) ||
                     !this.allowDuplicateProperties)
                 {
                     throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicatePropertyNamesNotAllowed(propertyName));
@@ -156,7 +170,8 @@ namespace Microsoft.Data.OData
         /// <param name="navigationLink">The navigation link to be checked.</param>
         /// <param name="isExpanded">true if the link is expanded, false otherwise.</param>
         /// <param name="isCollection">true if the navigation link is a collection, false if it's a singleton or null if we don't know.</param>
-        internal void CheckForDuplicatePropertyNames(ODataNavigationLink navigationLink, bool isExpanded, bool? isCollection)
+        /// <returns>The association link with the same name if there already was one.</returns>
+        internal ODataAssociationLink CheckForDuplicatePropertyNames(ODataNavigationLink navigationLink, bool isExpanded, bool? isCollection)
         {
             DebugUtils.CheckNoExternalCallers();
 #if DEBUG
@@ -168,20 +183,22 @@ namespace Microsoft.Data.OData
             if (!this.TryGetDuplicationRecord(propertyName, out existingDuplicationRecord))
             {
                 DuplicationRecord duplicationRecord = new DuplicationRecord(DuplicationKind.NavigationProperty);
-                ApplyNavigationLinkToDuplicationRecord(duplicationRecord, isExpanded, isCollection);
+                ApplyNavigationLinkToDuplicationRecord(duplicationRecord, navigationLink, isExpanded, isCollection);
                 this.propertyNameCache.Add(propertyName, duplicationRecord);
+                return null;
             }
             else
             {
                 // First check for duplication without expansion knowledge.
                 this.CheckNavigationLinkDuplicateNameForExistingDuplicationRecord(propertyName, existingDuplicationRecord);
 
-                if (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty &&
-                    existingDuplicationRecord.AssociationLinkFound &&
-                    !existingDuplicationRecord.NavigationLinkFound)
+                if (existingDuplicationRecord.DuplicationKind == DuplicationKind.PropertyAnnotationSeen ||
+                    (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty &&
+                    existingDuplicationRecord.AssociationLink != null &&
+                    existingDuplicationRecord.NavigationLink == null))
                 {
                     // If the existing one is just an association link, update it to include the navigation link portion as well
-                    ApplyNavigationLinkToDuplicationRecord(existingDuplicationRecord, isExpanded, isCollection);
+                    ApplyNavigationLinkToDuplicationRecord(existingDuplicationRecord, navigationLink, isExpanded, isCollection);
                 }
                 else if (this.allowDuplicateProperties)
                 {
@@ -191,13 +208,13 @@ namespace Microsoft.Data.OData
 
                     // If the configuration explicitly allows duplication, then just turn the existing property into a nav link with all the information we have
                     existingDuplicationRecord.DuplicationKind = DuplicationKind.NavigationProperty;
-                    ApplyNavigationLinkToDuplicationRecord(existingDuplicationRecord, isExpanded, isCollection);
+                    ApplyNavigationLinkToDuplicationRecord(existingDuplicationRecord, navigationLink, isExpanded, isCollection);
                 }
                 else
                 {
                     // We've found two navigation links in a request
                     Debug.Assert(
-                        existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && existingDuplicationRecord.NavigationLinkFound && !this.isResponse,
+                        existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && existingDuplicationRecord.NavigationLink != null && !this.isResponse,
                         "We can only get here if we've found two navigation links in a request.");
 
                     bool? isCollectionEffectiveValue = GetIsCollectionEffectiveValue(isExpanded, isCollection);
@@ -216,6 +233,8 @@ namespace Microsoft.Data.OData
                         existingDuplicationRecord.NavigationPropertyIsCollection = isCollectionEffectiveValue;
                     }
                 }
+
+                return existingDuplicationRecord.AssociationLink;
             }
         }
 
@@ -226,7 +245,8 @@ namespace Microsoft.Data.OData
         /// or ODataReaderBehavior.AllowDuplicatePropertyNames for further details.
         /// </summary>
         /// <param name="associationLink">The association link to be checked.</param>
-        internal void CheckForDuplicatePropertyNames(ODataAssociationLink associationLink)
+        /// <returns>The navigation link with the same name as the association link if there's one.</returns>
+        internal ODataNavigationLink CheckForDuplicateAssociationLinkNames(ODataAssociationLink associationLink)
         {
             DebugUtils.CheckNoExternalCallers();
             Debug.Assert(associationLink != null, "associationLink != null");
@@ -234,31 +254,37 @@ namespace Microsoft.Data.OData
             Debug.Assert(this.startNavigationLinkName == null, "CheckForDuplicatePropertyNamesOnNavigationLinkStart was followed by a CheckForDuplicatePropertyNames(ODataProperty).");
 #endif
 
-            string propertyName = associationLink.Name;
             DuplicationRecord existingDuplicationRecord;
-            if (!this.TryGetDuplicationRecord(propertyName, out existingDuplicationRecord))
+            string associationLinkName = associationLink.Name;
+            if (!this.TryGetDuplicationRecord(associationLinkName, out existingDuplicationRecord))
             {
                 this.propertyNameCache.Add(
-                    propertyName,
+                    associationLinkName,
                     new DuplicationRecord(DuplicationKind.NavigationProperty)
                     {
-                        AssociationLinkFound = true
+                        AssociationLink = associationLink
                     });
+
+                return null;
             }
             else
             {
-                if (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && !existingDuplicationRecord.AssociationLinkFound)
+                if (existingDuplicationRecord.DuplicationKind == DuplicationKind.PropertyAnnotationSeen ||
+                    (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty && existingDuplicationRecord.AssociationLink == null))
                 {
                     // The only valid case for a duplication with association link is if the existing record is for a navigation property
                     // which doesn't have its association link yet.
                     // In this case just mark the navigation property as having found its association link.
-                    existingDuplicationRecord.AssociationLinkFound = true;
+                    existingDuplicationRecord.DuplicationKind = DuplicationKind.NavigationProperty;
+                    existingDuplicationRecord.AssociationLink = associationLink;
                 }
                 else
                 {
                     // In all other cases fail.
-                    throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicatePropertyNamesNotAllowed(propertyName));
+                    throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicatePropertyNamesNotAllowed(associationLinkName));
                 }
+
+                return existingDuplicationRecord.NavigationLink;
             }
         }
 
@@ -273,6 +299,159 @@ namespace Microsoft.Data.OData
             {
                 this.propertyNameCache.Clear();
             }
+        }
+
+        /// <summary>
+        /// Adds an OData annotation to a property.
+        /// </summary>
+        /// <param name="propertyName">The name of the property to add annotation to. string.empty means the annotation is for the current scope.</param>
+        /// <param name="annotationName">The name of the annotation to add.</param>
+        /// <param name="annotationValue">The valud of the annotation to add.</param>
+        internal void AddODataPropertyAnnotation(string propertyName, string annotationName, object annotationValue)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
+            Debug.Assert(!string.IsNullOrEmpty(annotationName), "!string.IsNullOrEmpty(annotationName)");
+            Debug.Assert(JsonLight.ODataJsonLightReaderUtils.IsODataAnnotationName(annotationName), "annotationName must be an OData annotation.");
+
+            DuplicationRecord duplicationRecord = this.GetDuplicationRecordToAddPropertyAnnotation(propertyName, annotationName);
+            Dictionary<string, object> odataAnnotations = duplicationRecord.PropertyODataAnnotations;
+            if (odataAnnotations == null)
+            {
+                odataAnnotations = new Dictionary<string, object>(StringComparer.Ordinal);
+                duplicationRecord.PropertyODataAnnotations = odataAnnotations;
+            }
+            else if (odataAnnotations.ContainsKey(annotationName))
+            {
+                if (ODataJsonLightReaderUtils.IsAnnotationProperty(propertyName))
+                {
+                    throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicateAnnotationForInstanceAnnotationNotAllowed(annotationName, propertyName));
+                }
+
+                throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicateAnnotationForPropertyNotAllowed(annotationName, propertyName));
+            }
+
+            odataAnnotations.Add(annotationName, annotationValue);
+        }
+
+        /// <summary>
+        /// Adds a custom annotation to a property.
+        /// </summary>
+        /// <param name="propertyName">The name of the property to add annotation to. string.empty means the annotation is for the current scope.</param>
+        /// <param name="annotationName">The name of the annotation to add.</param>
+        internal void AddCustomPropertyAnnotation(string propertyName, string annotationName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(!string.IsNullOrEmpty(propertyName), "!string.IsNullOrEmpty(propertyName)");
+            Debug.Assert(!string.IsNullOrEmpty(annotationName), "!string.IsNullOrEmpty(annotationName)");
+            Debug.Assert(!JsonLight.ODataJsonLightReaderUtils.IsODataAnnotationName(annotationName), "annotationName must not be an OData annotation.");
+
+            DuplicationRecord duplicationRecord = this.GetDuplicationRecordToAddPropertyAnnotation(propertyName, annotationName);
+            HashSet<string> customAnnotations = duplicationRecord.PropertyCustomAnnotations;
+            if (customAnnotations == null)
+            {
+                customAnnotations = new HashSet<string>(StringComparer.Ordinal);
+                duplicationRecord.PropertyCustomAnnotations = customAnnotations;
+            }
+            else if (customAnnotations.Contains(annotationName))
+            {
+                throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicateAnnotationForPropertyNotAllowed(annotationName, propertyName));
+            }
+
+            customAnnotations.Add(annotationName);
+        }
+
+        /// <summary>
+        /// Returns OData annotations for the specified property with name <paramref name="propertyName"/>.
+        /// </summary>
+        /// <param name="propertyName">The name of the property to return the annotations for.</param>
+        /// <returns>Enumeration of pairs of OData annotation name and and the annotation value, or null if there are no OData annotations for the property.</returns>
+        internal Dictionary<string, object> GetODataPropertyAnnotations(string propertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(propertyName != null, "propertyName != null");
+
+            DuplicationRecord duplicationRecord;
+            if (!this.TryGetDuplicationRecord(propertyName, out duplicationRecord))
+            {
+                return null;
+            }
+
+            // TODO TASK 901253: Refactor the duplicate property names checker and use different implementations for JSON Light
+            //      and the other formats (most of the logic is not needed for JSON Light).
+            //      Once we create a JSON Light specific duplicate property names checker, we will check for duplicates in
+            //      the ParseProperty method and thus detect duplicates before we get here.
+            ThrowIfPropertyIsProcessed(propertyName, duplicationRecord);
+            return duplicationRecord.PropertyODataAnnotations;
+        }
+
+        /// <summary>
+        /// Marks the <paramref name="propertyName"/> property to note that all its annotations were already processed.
+        /// </summary>
+        /// <param name="propertyName">The property name to mark.</param>
+        /// <remarks>
+        /// Properties marked like this will fail if there are more annotations found for them in the payload.
+        /// </remarks>
+        internal void MarkPropertyAsProcessed(string propertyName)
+        {
+            DebugUtils.CheckNoExternalCallers();
+            Debug.Assert(propertyName != null, "propertyName != null");
+
+            DuplicationRecord duplicationRecord;
+            if (!this.TryGetDuplicationRecord(propertyName, out duplicationRecord))
+            {
+                duplicationRecord = new DuplicationRecord(DuplicationKind.PropertyAnnotationSeen);
+                this.propertyNameCache.Add(propertyName, duplicationRecord);
+            }
+
+            ThrowIfPropertyIsProcessed(propertyName, duplicationRecord);
+            duplicationRecord.PropertyODataAnnotations = propertyAnnotationsProcessedToken;
+        }
+
+        /// <summary>
+        /// Returns the names of all properties which have not been marked as processed through <see cref="MarkPropertyAsProcessed"/>.
+        /// </summary>
+        /// <returns>A set of property names.</returns>
+        internal IEnumerable<string> GetAllUnprocessedProperties()
+        {
+            DebugUtils.CheckNoExternalCallers();
+
+            if (this.propertyNameCache == null)
+            {
+                return Enumerable.Empty<string>();
+            }
+            
+            return this.propertyNameCache
+                .Where(IsPropertyUnprocessed)
+                .Select(property => property.Key);
+        }
+
+        /// <summary>
+        /// Throw if property is processed already.
+        /// </summary>
+        /// <param name="propertyName">Name of the property.</param>
+        /// <param name="duplicationRecord">DuplicationRecord of the property.</param>
+        private static void ThrowIfPropertyIsProcessed(string propertyName, DuplicationRecord duplicationRecord)
+        {
+            if (object.ReferenceEquals(duplicationRecord.PropertyODataAnnotations, propertyAnnotationsProcessedToken))
+            {
+                if (ODataJsonLightReaderUtils.IsAnnotationProperty(propertyName) && !ODataJsonLightUtils.IsMetadataReferenceProperty(propertyName))
+                {
+                    throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicateAnnotationNotAllowed(propertyName));
+                }
+
+                throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicatePropertyNamesNotAllowed(propertyName));
+            }
+        }
+
+        /// <summary>
+        /// Indicates whether a property's annotations have not yet been processed.
+        /// </summary>
+        /// <param name="property">The name of the property to check.</param>
+        /// <returns>true if the property associated with the given name has unprocessed annotations.</returns>
+        private static bool IsPropertyUnprocessed(KeyValuePair<string, DuplicationRecord> property)
+        {
+            return !string.IsNullOrEmpty(property.Key) && !object.ReferenceEquals(property.Value.PropertyODataAnnotations, propertyAnnotationsProcessedToken);
         }
 
         /// <summary>
@@ -305,11 +484,13 @@ namespace Microsoft.Data.OData
         /// Sets the properties on a duplication record for a navigation link.
         /// </summary>
         /// <param name="duplicationRecord">The duplication record to modify.</param>
+        /// <param name="navigationLink">The navigation link found for this property.</param>
         /// <param name="isExpanded">true if the navigation link is expanded, false otherwise.</param>
         /// <param name="isCollection">true if the navigation link is marked as collection, false if it's marked as singletong or null if we don't know.</param>
-        private static void ApplyNavigationLinkToDuplicationRecord(DuplicationRecord duplicationRecord, bool isExpanded, bool? isCollection)
+        private static void ApplyNavigationLinkToDuplicationRecord(DuplicationRecord duplicationRecord, ODataNavigationLink navigationLink, bool isExpanded, bool? isCollection)
         {
-            duplicationRecord.NavigationLinkFound = true;
+            duplicationRecord.DuplicationKind = DuplicationKind.NavigationProperty;
+            duplicationRecord.NavigationLink = navigationLink;
 
             // We only take the cardinality of the link for granted if it was expanded or if it is a collection.
             // We can't rely on singleton deferred links to know the cardinality since they can be used for binding even if the actual link is a collection.
@@ -327,7 +508,7 @@ namespace Microsoft.Data.OData
         {
             if (this.propertyNameCache == null)
             {
-                this.propertyNameCache = new Dictionary<string, DuplicationRecord>(EqualityComparer<string>.Default);
+                this.propertyNameCache = new Dictionary<string, DuplicationRecord>(StringComparer.Ordinal);
                 duplicationRecord = null;
                 return false;
             }
@@ -344,8 +525,8 @@ namespace Microsoft.Data.OData
         private void CheckNavigationLinkDuplicateNameForExistingDuplicationRecord(string propertyName, DuplicationRecord existingDuplicationRecord)
         {
             if (existingDuplicationRecord.DuplicationKind == DuplicationKind.NavigationProperty &&
-                existingDuplicationRecord.AssociationLinkFound &&
-                !existingDuplicationRecord.NavigationLinkFound)
+                existingDuplicationRecord.AssociationLink != null &&
+                existingDuplicationRecord.NavigationLink == null)
             {
                 // Existing one is just an association link, so the new one is a navigation link portion which is OK always.
             }
@@ -359,6 +540,33 @@ namespace Microsoft.Data.OData
                 // fail.
                 throw new ODataException(Strings.DuplicatePropertyNamesChecker_DuplicatePropertyNamesNotAllowed(propertyName));
             }
+        }
+
+        /// <summary>
+        /// Gets a duplication record to use for adding property annotation.
+        /// </summary>
+        /// <param name="propertyName">The name of the property to get the duplication record for.</param>
+        /// <param name="annotationName">The name of the annotation being added (only for error reporting).</param>
+        /// <returns>The duplication record to use. This will never be null.</returns>
+        private DuplicationRecord GetDuplicationRecordToAddPropertyAnnotation(string propertyName, string annotationName)
+        {
+            Debug.Assert(propertyName != null, "propertyName != null");
+            Debug.Assert(!string.IsNullOrEmpty(annotationName), "!string.IsNullOrEmpty(annotationName)");
+
+            DuplicationRecord duplicationRecord;
+            if (!this.TryGetDuplicationRecord(propertyName, out duplicationRecord))
+            {
+                duplicationRecord = new DuplicationRecord(DuplicationKind.PropertyAnnotationSeen);
+                this.propertyNameCache.Add(propertyName, duplicationRecord);
+            }
+
+            if (object.ReferenceEquals(duplicationRecord.PropertyODataAnnotations, propertyAnnotationsProcessedToken))
+            {
+                throw new ODataException(Strings.DuplicatePropertyNamesChecker_PropertyAnnotationAfterTheProperty(annotationName, propertyName));
+            }
+
+            Debug.Assert(duplicationRecord != null, "duplicationRecord != null");
+            return duplicationRecord;
         }
 
         /// <summary>
@@ -381,14 +589,14 @@ namespace Microsoft.Data.OData
             public DuplicationKind DuplicationKind { get; set; }
 
             /// <summary>
-            /// true if the navigation link for this property name was already found; false if it was not found (yet).
+            /// The navigation link if it was already found for this property.
             /// </summary>
-            public bool NavigationLinkFound { get; set; }
+            public ODataNavigationLink NavigationLink { get; set; }
 
             /// <summary>
-            /// true if the association link for this property name was already found; false if it was not found (yet).
+            /// The association link if it was already found for this property.
             /// </summary>
-            public bool AssociationLinkFound { get; set; }
+            public ODataAssociationLink AssociationLink { get; set; }
 
             /// <summary>
             /// true if we know for sure that the navigation property with the property name is a collection,
@@ -396,6 +604,23 @@ namespace Microsoft.Data.OData
             /// null if we don't know the cardinality of the navigation property for sure (yet).
             /// </summary>
             public bool? NavigationPropertyIsCollection { get; set; }
+
+            /// <summary>
+            /// Dictionary of OData annotations for the property for which the duplication record is stored.
+            /// </summary>
+            /// <remarks>
+            /// The key of the dictionary is the fully qualified annotation name (i.e. odata.type),
+            /// the value is the parsed value of the annotation (this is annotation specific).
+            /// </remarks>
+            public Dictionary<string, object> PropertyODataAnnotations { get; set; }
+
+            /// <summary>
+            /// Hashset of custom annotations for the property for which the duplication record is stored.
+            /// </summary>
+            /// <remarks>
+            /// This is just a hashset for now since we don't read custom annotations, we just need to check for duplicates.
+            /// </remarks>
+            public HashSet<string> PropertyCustomAnnotations { get; set; }
         }
     }
 }
