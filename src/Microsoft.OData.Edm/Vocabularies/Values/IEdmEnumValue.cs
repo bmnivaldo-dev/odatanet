@@ -14,6 +14,6 @@ namespace Microsoft.OData.Edm.Vocabularies
         /// <summary>
         /// Gets the underlying type value of the enumeration type.
         /// </summary>
-        IEdmPrimitiveValue Value { get; }
+        IEdmEnumMemberValue Value { get; }
     }
 }
