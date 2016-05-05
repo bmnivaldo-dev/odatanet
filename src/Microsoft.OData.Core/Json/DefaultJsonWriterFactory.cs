@@ -8,11 +8,11 @@ using System.IO;
 
 namespace Microsoft.OData.Json
 {
-    internal class DefaultJsonWriterFactory : IJsonWriterFactory
+    internal sealed class DefaultJsonWriterFactory : IJsonWriterFactory
     {
-        public IJsonWriter CreateJsonWriter(TextWriter textWriter, bool indent, ODataFormat jsonFormat, bool isIeee754Compatible)
+        public IJsonWriter CreateJsonWriter(TextWriter textWriter, bool indent, bool isIeee754Compatible)
         {
-            return new JsonWriter(textWriter, indent, jsonFormat, isIeee754Compatible);
+            return new JsonWriter(textWriter, indent, isIeee754Compatible);
         }
     }
 }
