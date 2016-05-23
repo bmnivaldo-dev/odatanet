@@ -182,7 +182,7 @@
                 writer.WriteEnd();
             });
 
-            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredFloatId\":12.3,\"Address\":{\"Street\":\"No.999,Zixing Rd Minhang\",\"UndeclaredStreet\":\"No.10000000999,Zixing Rd Minhang\"}}");
+            result.Should().Be(payload);
         }
 
         [Fact]
@@ -220,7 +220,7 @@
                 writer.WriteEnd();
             });
 
-            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredFloatId\":12.3,\"Address\":{\"Street\":\"No.999,Zixing Rd Minhang\",\"UndeclaredStreetNo\":12.0}}");
+            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredFloatId\":12.3,\"Address\":{\"Street\":\"No.999,Zixing Rd Minhang\",\"UndeclaredStreetNo@odata.type\":\"Edm.Double\",\"UndeclaredStreetNo\":12.0}}");
         }
 
         [Fact]
@@ -245,12 +245,12 @@
                 }
             });
 
-            entry.Properties.Count().Should().Be(2);
-            // complex1.TypeName.Should().Be("Server.NS.Address"); // TODO type name should be read.
-            // complex1.Properties.Count().Should().Be(2);
-            // complex1.Properties
-            //    .First(s => string.Equals("UndeclaredStreet", s.Name)).Value.As<ODataUntypedValue>()
-            //    .RawValue.Should().Be(@"""No.10000000999,Zixing Rd Minhang""");
+            entry.Properties.Count().Should().Be(1);
+            complex1.TypeName.Should().Be("Server.NS.Address");
+            complex1.Properties.Count().Should().Be(2);
+            complex1.Properties
+                .First(s => string.Equals("UndeclaredStreet", s.Name)).Value.As<ODataUntypedValue>()
+                .RawValue.Should().Be(@"""No.10000000999,Zixing Rd Minhang""");
 
             return; // TODO when can write complex as resource // roundtrip test: writer
             entry.MetadataBuilder = new Microsoft.OData.Evaluation.NoOpResourceMetadataBuilder(entry);
@@ -298,7 +298,7 @@
                 writer.WriteEnd();
             });
 
-            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredFloatId\":12.3,\"UndeclaredCollection1\":[\"email1@163.com\",\"email2@gmail.com\",\"email3@gmail2.com\"],\"Address\":{\"Street\":\"No.999,Zixing Rd Minhang\",\"UndeclaredStreet\":\"No.10000000999,Zixing Rd Minhang\"}}");
+            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredFloatId\":12.3,\"UndeclaredCollection1@odata.type\":\"Collection(Edm.String)\",\"UndeclaredCollection1\":[\"email1@163.com\",\"email2@gmail.com\",\"email3@gmail2.com\"],\"Address\":{\"Street\":\"No.999,Zixing Rd Minhang\",\"UndeclaredStreet\":\"No.10000000999,Zixing Rd Minhang\"}}");
         }
         #endregion
 
@@ -327,7 +327,7 @@
                 writer.WriteEnd();
             });
 
-            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredAddress1\":null}");
+            result.Should().Be("{\"@odata.context\":\"http://www.sampletest.com/$metadata#serverEntitySet/$entity\",\"Id\":61880128,\"UndeclaredAddress1@odata.type\":\"Server.NS.UndefComplex1\",\"UndeclaredAddress1\":null}");
         }
 
         [Fact]
@@ -499,10 +499,7 @@
                 }
             });
 
-            entry.Properties.Count().Should().Be(3);
-            var tmp = entry.Properties.Single(s => string.Equals(s.Name, "undeclaredComplex1"));
-            entry.Properties.Single(s => string.Equals(s.Name, "undeclaredComplex1")).ODataValue.As<ODataComplexValue>()
-                .Properties.Count().Should().Be(2);
+            entry.Properties.Count().Should().Be(2);
             complex1.Properties.Count().Should().Be(2);
         }
 
