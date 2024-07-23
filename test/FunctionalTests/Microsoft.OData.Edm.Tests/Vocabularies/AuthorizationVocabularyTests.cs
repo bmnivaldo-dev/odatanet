@@ -18,7 +18,7 @@ namespace Microsoft.OData.Edm.Tests.Vocabularies
     /// <summary>
     /// Test authorization vocabulary
     /// </summary>
-    public class AuthorizationVocabularyTests
+    public partial class AuthorizationVocabularyTests
     {
         private readonly IEdmModel _authorizationModel = AuthorizationVocabularyModel.Instance;
 

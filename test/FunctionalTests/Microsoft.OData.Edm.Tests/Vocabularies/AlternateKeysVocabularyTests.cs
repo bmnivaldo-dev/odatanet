@@ -17,7 +17,7 @@ using Xunit;
 
 namespace Microsoft.OData.Edm.Tests.Vocabularies
 {
-    public class AlternateKeysVocabularyTests
+    public partial class AlternateKeysVocabularyTests
     {
         private readonly IEdmModel model = AlternateKeysVocabularyModel.Instance;
 

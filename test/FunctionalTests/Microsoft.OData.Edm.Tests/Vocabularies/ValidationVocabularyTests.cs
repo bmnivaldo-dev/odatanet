@@ -20,7 +20,7 @@ namespace Microsoft.OData.Edm.Tests.Vocabularies
     /// <summary>
     /// Test validation vocabulary
     /// </summary>
-    public class ValidationVocabularyTests
+    public partial class ValidationVocabularyTests
     {
         private readonly IEdmModel _validationModel = ValidationVocabularyModel.Instance;
 
@@ -140,7 +140,7 @@ namespace Microsoft.OData.Edm.Tests.Vocabularies
         }
 
         [Fact]
-        public void TestOpenTypePropertyConstraint() 
+        public void TestOpenTypePropertyConstraint()
         {
             var modelCsdl = @"
 <edmx:Edmx xmlns:edmx=""http://docs.oasis-open.org/odata/ns/edmx"" Version=""4.0"">

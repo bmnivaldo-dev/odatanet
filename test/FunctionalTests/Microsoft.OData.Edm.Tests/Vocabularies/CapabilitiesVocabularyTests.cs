@@ -21,7 +21,7 @@ namespace Microsoft.OData.Edm.Tests.Vocabularies
     /// <summary>
     /// Test capabilities vocabulary
     /// </summary>
-    public class CapabilitiesVocabularyTests
+    public partial class CapabilitiesVocabularyTests
     {
         private readonly IEdmModel capVocModel = CapabilitiesVocabularyModel.Instance;
 

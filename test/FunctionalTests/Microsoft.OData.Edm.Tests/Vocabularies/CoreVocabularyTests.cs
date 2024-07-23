@@ -18,7 +18,7 @@ namespace Microsoft.OData.Edm.Tests.Vocabularies
     /// <summary>
     /// Test core vocabulary
     /// </summary>
-    public class CoreVocabularyTests
+    public partial class CoreVocabularyTests
     {
         private readonly IEdmModel coreVocModel = CoreVocabularyModel.Instance;
 
